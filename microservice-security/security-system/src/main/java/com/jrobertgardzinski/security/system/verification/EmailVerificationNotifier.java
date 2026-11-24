@@ -1,4 +1,4 @@
-package com.jrobertgardzinski.security.domain.port;
+package com.jrobertgardzinski.security.system.verification;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;

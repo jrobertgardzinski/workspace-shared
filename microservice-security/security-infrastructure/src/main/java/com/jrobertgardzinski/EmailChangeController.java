@@ -36,12 +36,12 @@ final class EmailChangeController {
 
     private final RequestEmailChange requestEmailChange;
     private final TransactionBoundary transactionBoundary;
-    private final com.jrobertgardzinski.security.domain.port.RegistrationNoticeNotifier noticeNotifier;
+    private final com.jrobertgardzinski.security.system.registration.RegistrationNoticeNotifier noticeNotifier;
     private final StepUpGuard stepUpGuard;
     private final EmailPolicy emailPolicy;
 
     EmailChangeController(RequestEmailChange requestEmailChange, TransactionBoundary transactionBoundary,
-                          com.jrobertgardzinski.security.domain.port.RegistrationNoticeNotifier noticeNotifier,
+                          com.jrobertgardzinski.security.system.registration.RegistrationNoticeNotifier noticeNotifier,
                           StepUpGuard stepUpGuard, EmailPolicy emailPolicy) {
         this.requestEmailChange = requestEmailChange;
         this.transactionBoundary = transactionBoundary;

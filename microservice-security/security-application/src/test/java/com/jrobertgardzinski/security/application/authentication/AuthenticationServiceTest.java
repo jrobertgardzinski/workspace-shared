@@ -8,7 +8,7 @@ import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgori
 import com.jrobertgardzinski.security.config.bruteforce.BruteForceConfig;
 import com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig;
 import com.jrobertgardzinski.security.domain.entity.User;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.repository.FakeAuthenticationBlockRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeEmailVerificationRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
@@ -81,7 +81,7 @@ class AuthenticationServiceTest {
                         new SessionTokensConfig(new RefreshTokenValidityInHours(24), new AccessTokenValidityInHours(1)),
                         clock,
                         () -> BLOCK_MINUTES,
-                        AccessTokenMint.RANDOM,
+                        AccessTokenMintPort.RANDOM,
                         new FakeEnrolledFactorRepository(),
                         mfaChain,
                         pendingStore,

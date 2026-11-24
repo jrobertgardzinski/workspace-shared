@@ -142,7 +142,7 @@ class AuthenticationTest {
     @Example
     @Label("Authenticated when the guard allows and credentials are valid")
     void authenticated_when_guard_allows_and_credentials_valid() throws Exception {
-        SessionTokens sessionTokens = SessionTokens.createFor(GIVEN.email, CONFIG, CLOCK, com.jrobertgardzinski.security.domain.port.AccessTokenMint.RANDOM);
+        SessionTokens sessionTokens = SessionTokens.createFor(GIVEN.email, CONFIG, CLOCK, com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM);
         Mockito.when(bruteForceGuard.execute(Mockito.any()))
                 .thenReturn(Optional.empty());
         Mockito.when(verifyPassword.verify(GIVEN.email, GIVEN.password))

@@ -1,4 +1,4 @@
-package com.jrobertgardzinski.security.domain.port;
+package com.jrobertgardzinski.security.domain;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
@@ -11,10 +11,10 @@ import com.jrobertgardzinski.security.domain.vo.token.expiration.AccessTokenExpi
  * claims other services can verify offline without calling back.
  */
 @FunctionalInterface
-public interface AccessTokenMint {
+public interface AccessTokenMintPort {
 
     AccessToken mint(Email email, AccessTokenExpiration expiration);
 
     /** Opaque random values — the minimal mint, right for unit tests and fallbacks. */
-    AccessTokenMint RANDOM = (email, expiration) -> AccessToken.random();
+    AccessTokenMintPort RANDOM = (email, expiration) -> AccessToken.random();
 }

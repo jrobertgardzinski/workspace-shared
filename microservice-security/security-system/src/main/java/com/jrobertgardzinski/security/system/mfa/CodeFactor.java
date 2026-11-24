@@ -2,7 +2,6 @@ package com.jrobertgardzinski.security.system.mfa;
 
 import com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
-import com.jrobertgardzinski.security.domain.port.CodeChannel;
 
 import java.security.SecureRandom;
 import java.time.Clock;

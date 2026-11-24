@@ -2,7 +2,7 @@ package com.jrobertgardzinski.security.system.session;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.entity.SessionTokens;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.repository.SessionRepository;
 import com.jrobertgardzinski.security.domain.vo.SessionRefreshRequest;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
@@ -19,14 +19,14 @@ public class RefreshSession {
     private final SessionRepository sessionRepository;
     private final Clock clock;
     private final SessionTokensConfig config;
-    private final AccessTokenMint accessTokenMint;
+    private final AccessTokenMintPort accessTokenMint;
     private final Duration maxSessionLifetime;
 
     public RefreshSession(
                     SessionRepository sessionRepository,
                     Clock clock,
                     SessionTokensConfig config,
-                    AccessTokenMint accessTokenMint,
+                    AccessTokenMintPort accessTokenMint,
                     Duration maxSessionLifetime) {
         this.sessionRepository = sessionRepository;
         this.clock = clock;

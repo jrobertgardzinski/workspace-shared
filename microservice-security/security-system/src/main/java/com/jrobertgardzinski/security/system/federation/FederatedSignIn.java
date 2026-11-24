@@ -7,7 +7,7 @@ import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
 import com.jrobertgardzinski.security.domain.entity.SessionTokens;
 import com.jrobertgardzinski.security.domain.entity.User;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository;
 import com.jrobertgardzinski.security.domain.repository.PasswordlessAccountRepository;
 import com.jrobertgardzinski.security.domain.repository.SessionRepository;
@@ -56,7 +56,7 @@ public class FederatedSignIn {
     private final HashAlgorithmPort hashAlgorithm;
     private final SessionTokensConfig config;
     private final Clock clock;
-    private final AccessTokenMint accessTokenMint;
+    private final AccessTokenMintPort accessTokenMint;
     private final PasswordlessAccountRepository passwordlessAccountRepository;
     private final EnrolledFactorRepository enrolledFactorRepository;
     private final OpenMfaChain openMfaChain;
@@ -69,7 +69,7 @@ public class FederatedSignIn {
                     HashAlgorithmPort hashAlgorithm,
                     SessionTokensConfig config,
                     Clock clock,
-                    AccessTokenMint accessTokenMint,
+                    AccessTokenMintPort accessTokenMint,
                     PasswordlessAccountRepository passwordlessAccountRepository,
                     EnrolledFactorRepository enrolledFactorRepository,
                     OpenMfaChain openMfaChain) {

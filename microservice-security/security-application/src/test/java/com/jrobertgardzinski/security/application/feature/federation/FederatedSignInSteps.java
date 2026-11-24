@@ -10,7 +10,7 @@ import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
 import com.jrobertgardzinski.security.domain.entity.SessionTokens;
 import com.jrobertgardzinski.security.domain.entity.User;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.repository.FakeFederatedIdentityRepository;
 import com.jrobertgardzinski.security.domain.vo.AccessTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.ProviderIdentity;
@@ -49,8 +49,8 @@ public class FederatedSignInSteps {
     // federated sign-in then owes it
     private final com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository enrolledFactors =
             new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository();
-    private final com.jrobertgardzinski.security.domain.port.CapturingCodeChannel emailChannel =
-            new com.jrobertgardzinski.security.domain.port.CapturingCodeChannel(
+    private final com.jrobertgardzinski.security.system.mfa.CapturingCodeChannel emailChannel =
+            new com.jrobertgardzinski.security.system.mfa.CapturingCodeChannel(
                     com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE);
     private final com.jrobertgardzinski.security.system.mfa.FactorRegistry registry =
             new com.jrobertgardzinski.security.system.mfa.FactorRegistry(java.util.List.of(
@@ -65,7 +65,7 @@ public class FederatedSignInSteps {
     private final FederatedSignIn federatedSignIn = new FederatedSignIn(
             identities, users, verifications, sessions, hashAlgorithm,
             new SessionTokensConfig(new RefreshTokenValidityInHours(24), new AccessTokenValidityInHours(1)),
-            Clock.systemUTC(), AccessTokenMint.RANDOM, passwordless, enrolledFactors,
+            Clock.systemUTC(), AccessTokenMintPort.RANDOM, passwordless, enrolledFactors,
             new com.jrobertgardzinski.security.system.mfa.OpenMfaChain(
                     new com.jrobertgardzinski.security.system.mfa.MfaChain(registry,
                             com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig.withDefaults(),
@@ -122,7 +122,7 @@ public class FederatedSignInSteps {
     public void anActiveSession(String email) {
         sessions.create(SessionTokens.createFor(Email.of(email),
                 new SessionTokensConfig(new RefreshTokenValidityInHours(24), new AccessTokenValidityInHours(1)),
-                Clock.systemUTC(), com.jrobertgardzinski.security.domain.port.AccessTokenMint.RANDOM),
+                Clock.systemUTC(), com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM),
                 SessionFamily.start());
         assertFalse(sessions.listActiveSessions(Email.of(email)).isEmpty(), "failed to seed a session");
     }

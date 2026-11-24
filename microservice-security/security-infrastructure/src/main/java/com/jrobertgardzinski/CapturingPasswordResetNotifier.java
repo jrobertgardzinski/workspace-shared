@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.email.domain.Email;
-import com.jrobertgardzinski.security.domain.port.PasswordResetNotifier;
+import com.jrobertgardzinski.security.system.passwordreset.PasswordResetNotifier;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
 import io.micronaut.context.annotation.Requires;
 import jakarta.inject.Singleton;

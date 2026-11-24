@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.security.application.feature.mfa;
 
-import com.jrobertgardzinski.security.domain.port.CapturingCodeChannel;
+import com.jrobertgardzinski.security.system.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.domain.repository.FakeAuthenticationBlockRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeEmailVerificationRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
@@ -17,7 +17,7 @@ import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgori
 import com.jrobertgardzinski.security.config.bruteforce.BruteForceConfig;
 import com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig;
 import com.jrobertgardzinski.security.domain.entity.User;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.vo.AccessTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.AuthenticationRequest;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
@@ -87,7 +87,7 @@ public class MfaSteps {
             users, verifications, rejections, blocks, sessions,
             new com.jrobertgardzinski.security.system.password.VerifyPassword(users, hashAlgorithm),
             BruteForceConfig.builder().build(), SESSION_TOKENS_CONFIG, clock,
-            () -> 5, AccessTokenMint.RANDOM,
+            () -> 5, AccessTokenMintPort.RANDOM,
             enrolledFactors,
             mfaChain,
             pendingStore,

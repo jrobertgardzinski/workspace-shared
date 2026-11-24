@@ -4,7 +4,7 @@ import com.jrobertgardzinski.closure.ClosureMessages;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.persistence.AccountDeletionSagaStore;
 import com.jrobertgardzinski.persistence.OutboxAppender;
-import com.jrobertgardzinski.security.domain.port.ContentPurge;
+import com.jrobertgardzinski.security.system.account.ContentPurge;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.vo.AccountClosure;

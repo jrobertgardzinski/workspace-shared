@@ -3,7 +3,7 @@ package com.jrobertgardzinski.security.infrastructure.persistence;
 import com.jrobertgardzinski.CapturingEmailVerificationNotifier;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.email.domain.NormalizedEmail;
-import com.jrobertgardzinski.security.domain.port.EmailVerificationNotifier;
+import com.jrobertgardzinski.security.system.verification.EmailVerificationNotifier;
 import com.jrobertgardzinski.security.domain.repository.EmailVerificationRepository;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
