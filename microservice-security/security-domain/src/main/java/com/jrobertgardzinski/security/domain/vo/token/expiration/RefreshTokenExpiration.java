@@ -15,6 +15,6 @@ public final class RefreshTokenExpiration extends AbstractTokenExpiration {
     }
 
     public static RefreshTokenExpiration validInHours(RefreshTokenValidityInHours hours, Clock clock) {
-        return new RefreshTokenExpiration(plusHours(hours, clock));
+        return new RefreshTokenExpiration(LocalDateTime.now(clock).plusHours(hours.value()));
     }
 }

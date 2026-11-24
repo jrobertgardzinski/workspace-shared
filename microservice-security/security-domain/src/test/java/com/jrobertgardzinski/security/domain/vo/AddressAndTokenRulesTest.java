@@ -2,11 +2,15 @@ package com.jrobertgardzinski.security.domain.vo;
 
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
+import com.jrobertgardzinski.security.domain.vo.token.expiration.AccessTokenExpiration;
+import com.jrobertgardzinski.security.domain.vo.token.expiration.RefreshTokenExpiration;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -150,6 +154,24 @@ class AddressAndTokenRulesTest {
                     .as("there used to be no ceiling at all: 87600 hours — a decade — came from one"
                             + " typo in a property and nothing noticed")
                     .isGreaterThan(AccessTokenValidityInHours.MAX);
+        }
+
+        @Test
+        @DisplayName("the same number is not the same validity, nor the same hour the same deadline, for two kinds of token")
+        void validities_and_deadlines_are_equal_only_within_their_kind() {
+            assertThat(new AccessTokenValidityInHours(24)).isEqualTo(new AccessTokenValidityInHours(24));
+            assertThat((Object) new AccessTokenValidityInHours(24))
+                    .as("24 hours of access is not 24 hours of refresh")
+                    .isNotEqualTo(new RefreshTokenValidityInHours(24));
+
+            LocalDateTime midnight = LocalDateTime.of(2026, 1, 1, 0, 0);
+            assertThat(new AccessTokenExpiration(midnight)).isEqualTo(new AccessTokenExpiration(midnight));
+            assertThat((Object) new AccessTokenExpiration(midnight))
+                    .as("a session carries both deadlines side by side — one must never pass for the other")
+                    .isNotEqualTo(new RefreshTokenExpiration(midnight));
+            assertThat(new AccessTokenExpiration(midnight).hashCode())
+                    .as("and they must not collide in a map either")
+                    .isNotEqualTo(new RefreshTokenExpiration(midnight).hashCode());
         }
     }
 }

@@ -1,11 +1,16 @@
 package com.jrobertgardzinski.security.domain.vo.token.expiration;
 
-import com.jrobertgardzinski.security.domain.vo.token.AbstractTokenValidityInHours;
-
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * The moment something stops being valid.
+ *
+ * <p>Each kind of deadline is a type of its own, so one cannot be handed in where another is
+ * expected — a session carries two of them side by side. What "expired" means is decided here,
+ * once, and it is {@code final}: no kind gets to answer that question its own way.
+ */
 public abstract class AbstractTokenExpiration {
 
     private final LocalDateTime value;
@@ -14,28 +19,24 @@ public abstract class AbstractTokenExpiration {
         this.value = value;
     }
 
-    public LocalDateTime value() {
+    public final LocalDateTime value() {
         return value;
     }
 
-    public boolean hasExpired(Clock clock) {
+    public final boolean hasExpired(Clock clock) {
         return LocalDateTime.now(clock).isAfter(value);
     }
 
-    protected static LocalDateTime plusHours(AbstractTokenValidityInHours hours, Clock clock) {
-        return LocalDateTime.now(clock).plusHours(hours.value());
-    }
-
+    /** Same KIND of deadline, same moment: an access token's expiry is never a refresh token's. */
     @Override
-    public boolean equals(Object o) {
+    public final boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof AbstractTokenExpiration other)) return false;
-        return value.equals(other.value);
+        return o != null && getClass() == o.getClass() && value.equals(((AbstractTokenExpiration) o).value);
     }
 
     @Override
-    public int hashCode() {
-        return Objects.hash(value);
+    public final int hashCode() {
+        return Objects.hash(getClass(), value);
     }
 
     @Override
