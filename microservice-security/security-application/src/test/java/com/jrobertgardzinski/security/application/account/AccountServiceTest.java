@@ -8,7 +8,6 @@ import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.password.policy.CreatePasswordHash;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;
 import com.jrobertgardzinski.security.application.OneShotElevations;
-import com.jrobertgardzinski.security.application.PassThroughTransactionBoundary;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
@@ -59,20 +58,19 @@ class AccountServiceTest {
         FakeSessionRepository sessions = new FakeSessionRepository(clock);
         CreatePasswordHash createPasswordHash = new CreatePasswordHash(hashAlgorithm, PasswordPolicy::withDefaults);
         return new AccountService(
-                new ChangePassword(users, new VerifyPassword(users, hashAlgorithm), createPasswordHash, sessions),
+                new ChangePassword(
+                        users, new VerifyPassword(users, hashAlgorithm), createPasswordHash, sessions,
+                        new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock)),
                 new RequestEmailChange(
                         users,
                         links,
                         (email, token) -> changeLinks.add(email.value()),
-                        new AdmitEmail(new EmailPolicy())),
+                        new AdmitEmail(new EmailPolicy()),
+                        elevations,
+                        email -> alreadyRegisteredNotices.add(email.value())),
                 new ConfirmEmailChange(
                         links, users, new FakeEnrolledFactorRepository(), sessions,
-                        Duration.ofMinutes(1440), clock),
-                email -> alreadyRegisteredNotices.add(email.value()),
-                elevations,
-                new EmailPolicy(),
-                new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock),
-                new PassThroughTransactionBoundary());
+                        Duration.ofMinutes(1440), clock));
     }
 
     private void theOwnerExists() {
@@ -83,10 +81,10 @@ class AccountServiceTest {
     void the_right_current_password_changes_it() {
         theOwnerExists();
 
-        AccountService.ChangePasswordOutcome outcome =
+        ChangePassword.Result result =
                 service.changePassword(OWNER, PASSWORD, "AnotherStrongPassword2!", SOURCE);
 
-        assertInstanceOf(AccountService.ChangePasswordOutcome.Changed.class, outcome);
+        assertInstanceOf(ChangePassword.Result.Changed.class, result);
     }
 
     @Test
@@ -94,22 +92,25 @@ class AccountServiceTest {
         theOwnerExists();
 
         assertInstanceOf(
-                AccountService.ChangePasswordOutcome.WrongPassword.class,
+                ChangePassword.Result.WrongPassword.class,
                 service.changePassword(OWNER, "WrongButStrongPassword1!", "AnotherStrongPassword2!", SOURCE));
         assertInstanceOf(
-                AccountService.ChangePasswordOutcome.AccountGone.class,
+                ChangePassword.Result.AccountGone.class,
                 service.changePassword("gone@example.com", PASSWORD, "AnotherStrongPassword2!", SOURCE));
     }
 
     @Test
-    void a_missing_or_blank_password_is_said_before_anything_is_checked() {
+    void a_missing_or_blank_password_is_the_edges_to_refuse_and_proves_or_sets_nothing_if_it_gets_here() {
         theOwnerExists();
 
+        // the controller answers a request with no password in it before it asks anything of the
+        // account; should one arrive all the same, a missing current password is not the right
+        // one, and a blank new password is a broken rule
         assertInstanceOf(
-                AccountService.ChangePasswordOutcome.MissingPassword.class,
+                ChangePassword.Result.WrongPassword.class,
                 service.changePassword(OWNER, null, "AnotherStrongPassword2!", SOURCE));
         assertInstanceOf(
-                AccountService.ChangePasswordOutcome.MissingPassword.class,
+                ChangePassword.Result.Rejected.class,
                 service.changePassword(OWNER, PASSWORD, "   ", SOURCE));
     }
 
@@ -117,8 +118,8 @@ class AccountServiceTest {
     void a_weak_new_password_comes_back_as_broken_rules() {
         theOwnerExists();
 
-        AccountService.ChangePasswordOutcome.Rejected rejected = assertInstanceOf(
-                AccountService.ChangePasswordOutcome.Rejected.class,
+        ChangePassword.Result.Rejected rejected = assertInstanceOf(
+                ChangePassword.Result.Rejected.class,
                 service.changePassword(OWNER, PASSWORD, "weak", SOURCE));
 
         assertFalse(rejected.passwordErrors().isEmpty());
@@ -130,9 +131,9 @@ class AccountServiceTest {
         AccountService throttled = service(1);
         throttled.changePassword(OWNER, PASSWORD, "AnotherStrongPassword2!", SOURCE);
 
-        // the window is counted first: a request with nothing in it still spends an attempt
+        // the window is counted first: an attempt with nothing in it would still find it spent
         assertInstanceOf(
-                AccountService.ChangePasswordOutcome.Throttled.class,
+                ChangePassword.Result.Throttled.class,
                 throttled.changePassword(OWNER, null, null, SOURCE));
     }
 
@@ -140,20 +141,20 @@ class AccountServiceTest {
     void a_change_of_address_needs_a_fresh_elevation_and_spends_it() {
         theOwnerExists();
 
-        AccountService.RequestEmailChangeOutcome.StepUpRequired refused = assertInstanceOf(
-                AccountService.RequestEmailChangeOutcome.StepUpRequired.class,
+        RequestEmailChange.Result.StepUpRequired refused = assertInstanceOf(
+                RequestEmailChange.Result.StepUpRequired.class,
                 service.requestEmailChange(OWNER, ACCESS_TOKEN, "new@example.com"));
-        assertEquals("change-email", refused.action());
+        assertEquals(StepUpAction.CHANGE_EMAIL, refused.action());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.CHANGE_EMAIL);
         assertInstanceOf(
-                AccountService.RequestEmailChangeOutcome.Requested.class,
+                RequestEmailChange.Result.Requested.class,
                 service.requestEmailChange(OWNER, ACCESS_TOKEN, "new@example.com"));
         assertEquals(List.of("new@example.com"), changeLinks);
 
         // one-shot: the same token does not open the door twice
         assertInstanceOf(
-                AccountService.RequestEmailChangeOutcome.StepUpRequired.class,
+                RequestEmailChange.Result.StepUpRequired.class,
                 service.requestEmailChange(OWNER, ACCESS_TOKEN, "other@example.com"));
     }
 
@@ -162,7 +163,7 @@ class AccountServiceTest {
         theOwnerExists();
 
         assertInstanceOf(
-                AccountService.RequestEmailChangeOutcome.StepUpRequired.class,
+                RequestEmailChange.Result.StepUpRequired.class,
                 service.requestEmailChange(OWNER, null, "new@example.com"));
     }
 
@@ -172,12 +173,12 @@ class AccountServiceTest {
         elevations.elevate(ACCESS_TOKEN, StepUpAction.CHANGE_EMAIL);
 
         assertInstanceOf(
-                AccountService.RequestEmailChangeOutcome.InvalidEmail.class,
+                RequestEmailChange.Result.InvalidEmail.class,
                 service.requestEmailChange(OWNER, ACCESS_TOKEN, "not-an-address"));
 
         // the elevation is still there for the corrected attempt
         assertInstanceOf(
-                AccountService.RequestEmailChangeOutcome.Requested.class,
+                RequestEmailChange.Result.Requested.class,
                 service.requestEmailChange(OWNER, ACCESS_TOKEN, "new@example.com"));
     }
 
@@ -188,7 +189,7 @@ class AccountServiceTest {
         elevations.elevate(ACCESS_TOKEN, StepUpAction.CHANGE_EMAIL);
 
         assertInstanceOf(
-                AccountService.RequestEmailChangeOutcome.EmailTaken.class,
+                RequestEmailChange.Result.EmailTaken.class,
                 service.requestEmailChange(OWNER, ACCESS_TOKEN, "taken@example.com"));
 
         assertEquals(List.of("taken@example.com"), alreadyRegisteredNotices);
@@ -198,10 +199,10 @@ class AccountServiceTest {
     @Test
     void a_token_that_cannot_be_constructed_is_unreadable_not_an_exception() {
         assertInstanceOf(
-                AccountService.ConfirmEmailChangeOutcome.UnreadableToken.class,
+                ConfirmEmailChange.Result.UnreadableToken.class,
                 service.confirmEmailChange(null));
         assertInstanceOf(
-                AccountService.ConfirmEmailChangeOutcome.TokenNotFound.class,
+                ConfirmEmailChange.Result.TokenNotFound.class,
                 service.confirmEmailChange("nobody-was-sent-this"));
     }
 }

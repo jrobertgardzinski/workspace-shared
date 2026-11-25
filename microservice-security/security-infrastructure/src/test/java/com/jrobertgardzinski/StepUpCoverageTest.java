@@ -36,14 +36,20 @@ class StepUpCoverageTest {
     private static final List<Path> CONTROLLERS = List.of(Path.of("src/main/java/com/jrobertgardzinski"));
 
     /**
-     * Where the application services live. No controller spends the elevation itself: the service
-     * it hands its work to does, and answers {@code StepUpRequired} when there was none to spend.
-     * So the gate is looked for there, and the controller is asked only to render the refusal.
+     * Where the application services and the use cases live. No controller spends the elevation
+     * itself: it hands its work to a bridge service, the service hands it to a use case, and the
+     * use case spends the elevation and answers {@code StepUpRequired} when there was none to
+     * spend. So the gate is looked for behind the controller, in the services it imports and in
+     * the use cases those import, and the controller is asked only to render the refusal.
      */
     private static final Path APPLICATION = Path.of("../security-application/src/main/java");
+    private static final Path SYSTEM = Path.of("../security-system/src/main/java");
 
     private static final java.util.regex.Pattern APPLICATION_SERVICE_IMPORT = java.util.regex.Pattern.compile(
             "import (com\\.jrobertgardzinski\\.security\\.application\\.[\\w.]+Service);");
+
+    private static final java.util.regex.Pattern SYSTEM_IMPORT = java.util.regex.Pattern.compile(
+            "import (com\\.jrobertgardzinski\\.security\\.system\\.[\\w.]+);");
 
     /**
      * Endpoints that must be behind a step-up, each with the durable access it would otherwise
@@ -126,7 +132,7 @@ class StepUpCoverageTest {
      */
     @Test
     void the_catalogue_of_actions_and_the_endpoints_agree() throws IOException {
-        // the application services each endpoint that must step up hands its work to
+        // what stands behind each endpoint that must step up
         Map<String, String> services = new java.util.TreeMap<>();
         try (Stream<Path> files = walkAll()) {
             files.filter(path -> path.getFileName().toString().endsWith("Controller.java"))
@@ -149,7 +155,7 @@ class StepUpCoverageTest {
                 "these endpoints step up without spending an action from the catalogue: " + unnamed);
     }
 
-    /** The call that spends a one-shot elevation for this action, as the services write it. */
+    /** The call that spends a one-shot elevation for this action, as the use cases write it. */
     private static String spending(com.jrobertgardzinski.security.domain.vo.StepUpAction action) {
         return "sessionElevation.consume(accessToken, StepUpAction." + action.name() + ")";
     }
@@ -178,23 +184,34 @@ class StepUpCoverageTest {
                     .findFirst()
                     .orElseThrow(() -> new IllegalStateException("no such controller: " + controller));
             String text = Files.readString(source);
-            // the gate is in the application service the controller calls: the service spends the
-            // elevation, and the controller must render the refusal, which an exhaustive switch
-            // over the outcome forces it to
+            // the gate is behind the controller, in the use case its service fires: the use case
+            // spends the elevation, and the controller must render the refusal, which an
+            // exhaustive switch over the result forces it to
             return text.contains("StepUpRequired") && servicesOf(text).contains("sessionElevation.consume(");
         } catch (IOException unreadable) {
             throw new IllegalStateException("cannot read " + controller, unreadable);
         }
     }
 
-    /** The sources of the application services this controller imports, concatenated. */
+    /**
+     * What stands behind this controller, concatenated: the sources of the application services it
+     * imports, and of the use cases those services import.
+     */
     private static String servicesOf(String controllerSource) {
-        StringBuilder services = new StringBuilder();
-        java.util.regex.Matcher imported = APPLICATION_SERVICE_IMPORT.matcher(controllerSource);
-        while (imported.find()) {
-            services.append(read(APPLICATION.resolve(imported.group(1).replace('.', '/') + ".java")));
+        StringBuilder behind = new StringBuilder();
+        java.util.regex.Matcher service = APPLICATION_SERVICE_IMPORT.matcher(controllerSource);
+        while (service.find()) {
+            String serviceSource = read(APPLICATION.resolve(service.group(1).replace('.', '/') + ".java"));
+            behind.append(serviceSource);
+            java.util.regex.Matcher useCase = SYSTEM_IMPORT.matcher(serviceSource);
+            while (useCase.find()) {
+                Path source = SYSTEM.resolve(useCase.group(1).replace('.', '/') + ".java");
+                if (Files.exists(source)) {
+                    behind.append(read(source));
+                }
+            }
         }
-        return services.toString();
+        return behind.toString();
     }
 
     private static Stream<Path> walkAll() throws IOException {

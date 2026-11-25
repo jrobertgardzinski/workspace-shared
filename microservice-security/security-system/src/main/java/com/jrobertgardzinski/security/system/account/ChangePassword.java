@@ -9,7 +9,9 @@ import com.jrobertgardzinski.password.policy.CreatePasswordHash;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;
 import com.jrobertgardzinski.security.domain.repository.SessionRepository;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
+import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.system.password.VerifyPassword;
+import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -34,16 +36,19 @@ public class ChangePassword {
     private final VerifyPassword verifyPassword;
     private final CreatePasswordHash createPasswordHash;
     private final SessionRepository sessionRepository;
+    private final SourceThrottle sourceThrottle;
 
     public ChangePassword(
                     UserRepository userRepository,
                     VerifyPassword verifyPassword,
                     CreatePasswordHash createPasswordHash,
-                    SessionRepository sessionRepository) {
+                    SessionRepository sessionRepository,
+                    SourceThrottle sourceThrottle) {
         this.userRepository = userRepository;
         this.verifyPassword = verifyPassword;
         this.createPasswordHash = createPasswordHash;
         this.sessionRepository = sessionRepository;
+        this.sourceThrottle = sourceThrottle;
     }
 
     public sealed interface Result {
@@ -60,6 +65,12 @@ public class ChangePassword {
 
         record WrongPassword() implements Result {}
 
+        /** The source has guessed too often in its window; nothing was hashed. */
+        record Throttled(long retryAfterSeconds) implements Result {}
+
+        /** The request came from nowhere this service can name, so it has no window to count in. */
+        record UnreadableIpAddress() implements Result {}
+
         /**
          * The rules the new password broke, never empty, and the policy it was judged against,
          * because that policy can change between attempts: the password half of what registration
@@ -75,7 +86,27 @@ public class ChangePassword {
     public Result execute(
                     Caller caller,
                     Supplier<PlaintextPassword> currentPasswordCandidate,
-                    Supplier<PlaintextPassword> newPasswordCandidate) {
+                    Supplier<PlaintextPassword> newPasswordCandidate,
+                    Supplier<IpAddress> sourceCandidate) {
+
+        IpAddress source;
+        try {
+            source = sourceCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableIpAddress();
+        }
+
+        // Authorized is not the same as unlimited. Checking the current password runs a full hash
+        // and answers whether the guess was right, so with a stolen access token this is a password
+        // oracle — and a hit is a takeover, because changing the password revokes every session
+        SourceThrottle.Decision decision = sourceThrottle.check(source);
+
+        if (
+                !decision.allowed()
+        ) {
+            return new Result.Throttled(
+                    decision.retryAfterSeconds());
+        }
 
         Email email = caller.email();
 

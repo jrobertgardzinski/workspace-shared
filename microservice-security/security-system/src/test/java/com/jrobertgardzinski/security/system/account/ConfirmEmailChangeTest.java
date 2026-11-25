@@ -55,7 +55,7 @@ class ConfirmEmailChangeTest {
     void matching_token_changes_the_email() {
         Mockito.when(mailedLinkRepository.confirmChange(TOKEN)).thenReturn(Optional.of(fresh(new EmailChange(OLD, NEW))));
 
-        assertEquals(new ConfirmEmailChange.Result.EmailChanged(OLD, NEW), confirmEmailChange.execute(TOKEN));
+        assertEquals(new ConfirmEmailChange.Result.EmailChanged(OLD, NEW), confirmEmailChange.execute(() -> TOKEN));
         Mockito.verify(userRepository).updateEmail(OLD, NEW);
         Mockito.verify(userRepository).markVerified(NEW);
     }
@@ -67,7 +67,7 @@ class ConfirmEmailChangeTest {
         Mockito.when(userRepository.existsBy(com.jrobertgardzinski.email.domain.NormalizedEmail.of(NEW)))
                 .thenReturn(true);
 
-        assertInstanceOf(ConfirmEmailChange.Result.EmailTaken.class, confirmEmailChange.execute(TOKEN));
+        assertInstanceOf(ConfirmEmailChange.Result.EmailTaken.class, confirmEmailChange.execute(() -> TOKEN));
         // the stores that follow the account are touched only once the move is known to be possible
         Mockito.verify(userRepository, Mockito.never()).updateEmail(Mockito.any(), Mockito.any());
         Mockito.verifyNoInteractions(enrolledFactorRepository, sessionRepository);
@@ -80,7 +80,7 @@ class ConfirmEmailChangeTest {
         Mockito.doThrow(new com.jrobertgardzinski.security.domain.repository.EmailAlreadyTakenException())
                 .when(userRepository).updateEmail(OLD, NEW);
 
-        assertInstanceOf(ConfirmEmailChange.Result.EmailTaken.class, confirmEmailChange.execute(TOKEN));
+        assertInstanceOf(ConfirmEmailChange.Result.EmailTaken.class, confirmEmailChange.execute(() -> TOKEN));
         // the account did not move, so nothing that follows it may have moved either
         Mockito.verifyNoInteractions(enrolledFactorRepository, sessionRepository);
         Mockito.verify(mailedLinkRepository, Mockito.never()).purge(Mockito.any());
@@ -92,7 +92,7 @@ class ConfirmEmailChangeTest {
     void sessions_do_not_survive_the_move() {
         Mockito.when(mailedLinkRepository.confirmChange(TOKEN)).thenReturn(Optional.of(fresh(new EmailChange(OLD, NEW))));
 
-        assertInstanceOf(ConfirmEmailChange.Result.EmailChanged.class, confirmEmailChange.execute(TOKEN));
+        assertInstanceOf(ConfirmEmailChange.Result.EmailChanged.class, confirmEmailChange.execute(() -> TOKEN));
         // a session remembers only the address, so one left alive keeps authorizing as OLD — and
         // starts resolving to whoever registers OLD next
         Mockito.verify(sessionRepository).revokeAllSessions(OLD);
@@ -104,7 +104,7 @@ class ConfirmEmailChangeTest {
         Mockito.when(mailedLinkRepository.confirmChange(TOKEN)).thenReturn(Optional.of(fresh(new EmailChange(OLD, NEW))));
         Mockito.when(userRepository.isPendingDeletion(OLD)).thenReturn(true);
 
-        assertInstanceOf(ConfirmEmailChange.Result.AccountClosing.class, confirmEmailChange.execute(TOKEN));
+        assertInstanceOf(ConfirmEmailChange.Result.AccountClosing.class, confirmEmailChange.execute(() -> TOKEN));
         // moving a locked user would hide them from both ends of the saga: the compensation that
         // unlocks them and the completion that deletes them both look under the old address
         Mockito.verify(userRepository, Mockito.never()).updateEmail(OLD, NEW);
@@ -136,7 +136,7 @@ class ConfirmEmailChangeTest {
         links.startChange(new EmailChange(OLD, NEW), TOKEN);
 
         new ConfirmEmailChange(links, users, factors, sessionRepository,
-                java.time.Duration.ofMinutes(TOKEN_TTL_MINUTES), systemClock).execute(TOKEN);
+                java.time.Duration.ofMinutes(TOKEN_TTL_MINUTES), systemClock).execute(() -> TOKEN);
 
         assertEquals(java.util.Optional.of(NEW), users.findEmailByFederatedIdentity("google", "subject-1"));
         assertEquals(true, users.isPasswordless(NEW));
@@ -167,7 +167,7 @@ class ConfirmEmailChangeTest {
         links.startChange(new EmailChange(OLD, NEW), TOKEN);
 
         new ConfirmEmailChange(links, users, enrolledFactorRepository, sessionRepository,
-                java.time.Duration.ofMinutes(TOKEN_TTL_MINUTES), systemClock).execute(TOKEN);
+                java.time.Duration.ofMinutes(TOKEN_TTL_MINUTES), systemClock).execute(() -> TOKEN);
 
         assertEquals(false, links.hasPendingResetFor(OLD));
         assertEquals(false, links.hasPendingChangeNaming(OLD));
@@ -180,7 +180,7 @@ class ConfirmEmailChangeTest {
     void unknown_token_is_rejected() {
         Mockito.when(mailedLinkRepository.confirmChange(TOKEN)).thenReturn(Optional.empty());
 
-        assertInstanceOf(ConfirmEmailChange.Result.TokenNotFound.class, confirmEmailChange.execute(TOKEN));
+        assertInstanceOf(ConfirmEmailChange.Result.TokenNotFound.class, confirmEmailChange.execute(() -> TOKEN));
         Mockito.verify(userRepository, Mockito.never()).updateEmail(Mockito.any(), Mockito.any());
         Mockito.verify(enrolledFactorRepository, Mockito.never()).reassign(Mockito.any(), Mockito.any());
         Mockito.verify(mailedLinkRepository, Mockito.never()).purge(Mockito.any());
@@ -200,7 +200,7 @@ class ConfirmEmailChangeTest {
                 new MailedLinkRepository.PendingEmailChange(new EmailChange(OLD, NEW),
                         NOW.minusMinutes(TOKEN_TTL_MINUTES + 1))));
 
-        assertEquals(new ConfirmEmailChange.Result.TokenExpired(), confirmEmailChange.execute(TOKEN));
+        assertEquals(new ConfirmEmailChange.Result.TokenExpired(), confirmEmailChange.execute(() -> TOKEN));
         Mockito.verify(userRepository, Mockito.never()).updateEmail(OLD, NEW);
     }
 }

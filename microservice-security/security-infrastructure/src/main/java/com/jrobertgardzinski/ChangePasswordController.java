@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.account.AccountService;
+import com.jrobertgardzinski.security.system.account.ChangePassword;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -37,7 +38,7 @@ import java.util.Map;
 // controllers do blocking work (JDBC, the mail service's HTTP client) — keep it off the event loop
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/account/password")
-final class ChangePasswordController {
+class ChangePasswordController {
 
     private final AccountService accountService;
     private final ClientIpResolver clientIpResolver;
@@ -48,25 +49,34 @@ final class ChangePasswordController {
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<?> change(HttpRequest<?> request, @Body Map<String, Object> body) {
-        AccountService.ChangePasswordOutcome outcome = accountService.changePassword(
+        // the request's shape, before anything is asked of the account: nothing to check, nothing
+        // to set
+        if (JsonBody.missing(body, "currentPassword") || JsonBody.missing(body, "newPassword")) {
+            return HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
+        }
+        ChangePassword.Result result = accountService.changePassword(
                 RequestCaller.email(request),
                 JsonBody.text(body, "currentPassword"),
                 JsonBody.text(body, "newPassword"),
                 clientIpResolver.resolve(request).value());
-        return switch (outcome) {
-            case AccountService.ChangePasswordOutcome.Changed _ ->
+        return switch (result) {
+            case ChangePassword.Result.Changed _ ->
                     HttpResponse.ok(Map.of("status", "PASSWORD_CHANGED"));
-            case AccountService.ChangePasswordOutcome.WrongPassword _ ->
+            case ChangePassword.Result.WrongPassword _ ->
                     HttpResponse.badRequest().body(Map.of("status", "FAILED_AUTHENTICATION_ATTEMPT"));
-            case AccountService.ChangePasswordOutcome.AccountGone _ ->
+            case ChangePassword.Result.AccountGone _ ->
                     HttpResponse.unauthorized().body(Map.of("status", "ACCOUNT_GONE"));
-            case AccountService.ChangePasswordOutcome.Rejected rejected ->
+            case ChangePassword.Result.Rejected rejected ->
                     HttpResponse.unprocessableEntity().body(Map.of(
-                            "passwordErrors", SecurityController.wire(rejected.passwordErrors())));
-            case AccountService.ChangePasswordOutcome.MissingPassword _ ->
+                            "passwordErrors",
+                            SecurityController.passwordErrors(rejected.passwordErrors(), rejected.policy())));
+            // what the edge has always said to input it cannot read; the resolver hands over an
+            // address it built itself, so this is not expected to be reached
+            case ChangePassword.Result.UnreadableIpAddress _ ->
                     HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
-            case AccountService.ChangePasswordOutcome.Throttled throttled ->
+            case ChangePassword.Result.Throttled throttled ->
                     HttpResponse.status(HttpStatus.TOO_MANY_REQUESTS)
                             .header("Retry-After", String.valueOf(throttled.retryAfterSeconds()))
                             .body(Map.of("status", "TOO_MANY_ATTEMPTS"));

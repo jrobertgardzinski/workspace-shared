@@ -1,6 +1,8 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.email.config.EmailPolicy;
 import com.jrobertgardzinski.security.application.account.AccountService;
+import com.jrobertgardzinski.security.system.account.RequestEmailChange;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
@@ -25,36 +27,39 @@ import java.util.Map;
 // controllers do blocking work (JDBC, the mail service's HTTP client) — keep it off the event loop
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/account/email")
-final class EmailChangeController {
+class EmailChangeController {
 
     private final AccountService accountService;
+    private final EmailPolicy emailPolicy;
 
-    EmailChangeController(AccountService accountService) {
+    EmailChangeController(AccountService accountService, EmailPolicy emailPolicy) {
         this.accountService = accountService;
+        this.emailPolicy = emailPolicy;
     }
 
     @Post(value = "/request", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<?> request(HttpRequest<?> request, @Body Map<String, Object> body) {
-        AccountService.RequestEmailChangeOutcome outcome = accountService.requestEmailChange(
+        RequestEmailChange.Result result = accountService.requestEmailChange(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 JsonBody.text(body, "newEmail"));
-        return switch (outcome) {
+        return switch (result) {
             // quiet refusal: a taken address looks like a fresh request on the wire; the address
             // owner is told by mail
-            case AccountService.RequestEmailChangeOutcome.Requested _,
-                 AccountService.RequestEmailChangeOutcome.EmailTaken _ ->
+            case RequestEmailChange.Result.Requested _,
+                 RequestEmailChange.Result.EmailTaken _ ->
                     HttpResponse.accepted().body(Map.of("status", "EMAIL_CHANGE_LINK_SENT"));
-            case AccountService.RequestEmailChangeOutcome.InvalidEmail _ ->
+            case RequestEmailChange.Result.InvalidEmail _ ->
                     HttpResponse.badRequest().body(Map.of("status", "INVALID_EMAIL"));
-            case AccountService.RequestEmailChangeOutcome.StepUpRequired stepUp ->
+            case RequestEmailChange.Result.StepUpRequired stepUp ->
                     HttpResponse.status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action()));
+                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action().wire()));
             // the policy's refusal is NOT quiet: it is about the address the caller typed, not
             // about who else holds it, so it says which rule was broken — exactly as /register does
-            case AccountService.RequestEmailChangeOutcome.Rejected rejected ->
+            case RequestEmailChange.Result.Rejected rejected ->
                     HttpResponse.unprocessableEntity().body(Map.of(
-                            "emailErrors", SecurityController.wire(rejected.emailErrors())));
+                            "emailErrors", SecurityController.emailErrors(rejected.emailErrors(), emailPolicy)));
         };
     }
 }

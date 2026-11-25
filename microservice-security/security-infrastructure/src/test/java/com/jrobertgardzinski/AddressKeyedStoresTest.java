@@ -172,7 +172,7 @@ class AddressKeyedStoresTest {
                     store.seed().accept(OLD);
                     f.links.startChange(new EmailChange(OLD, NEW), CHANGE_TOKEN);
 
-                    f.confirmEmailChange.execute(CHANGE_TOKEN);
+                    f.confirmEmailChange.execute(() -> CHANGE_TOKEN);
 
                     assertEquals(store.followsTheAccount() ? List.of(NEW) : List.of(),
                             store.heldUnder().get(),

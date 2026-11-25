@@ -12,6 +12,7 @@ import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Completes an email change: a matching, unused token applies the pending change (moving the user
@@ -110,9 +111,19 @@ public class ConfirmEmailChange {
          * alternative is an account stuck in a loop with no way to learn why.
          */
         record EmailTaken() implements Result {}
+
+        /** Missing or blank: a token that cannot even be constructed is simply not a valid token. */
+        record UnreadableToken() implements Result {}
     }
 
-    public Result execute(VerificationToken token) {
+    public Result execute(Supplier<VerificationToken> tokenCandidate) {
+
+        VerificationToken token;
+        try {
+            token = tokenCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableToken();
+        }
 
         Optional<MailedLinkRepository.PendingEmailChange> pendingEmailChange =
                 mailedLinkRepository.confirmChange(token);

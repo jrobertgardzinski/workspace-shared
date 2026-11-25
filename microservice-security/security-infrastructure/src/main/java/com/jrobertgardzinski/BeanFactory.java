@@ -314,15 +314,9 @@ public class BeanFactory {
     com.jrobertgardzinski.security.application.account.AccountService accountService(
             ChangePassword changePassword,
             RequestEmailChange requestEmailChange,
-            ConfirmEmailChange confirmEmailChange,
-            com.jrobertgardzinski.security.system.registration.RegistrationNoticeNotifier registrationNoticeNotifier,
-            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation,
-            EmailPolicy emailPolicy,
-            @Named("change-password") SourceThrottle changePasswordThrottle,
-            com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
+            ConfirmEmailChange confirmEmailChange) {
         return new com.jrobertgardzinski.security.application.account.AccountService(
-                changePassword, requestEmailChange, confirmEmailChange, registrationNoticeNotifier,
-                sessionElevation, emailPolicy, changePasswordThrottle, transactionBoundary);
+                changePassword, requestEmailChange, confirmEmailChange);
     }
 
     @Singleton
@@ -887,17 +881,22 @@ public class BeanFactory {
     @Singleton
     ChangePassword changePassword(UserRepository userRepository,
                                   com.jrobertgardzinski.security.system.password.VerifyPassword verifyPassword,
-                                  SessionRepository sessions, CreatePasswordHash createPasswordHash) {
-        return new ChangePassword(userRepository, verifyPassword, createPasswordHash, sessions);
+                                  SessionRepository sessions, CreatePasswordHash createPasswordHash,
+                                  @Named("change-password") SourceThrottle changePasswordThrottle) {
+        return new ChangePassword(userRepository, verifyPassword, createPasswordHash, sessions,
+                changePasswordThrottle);
     }
 
     @Singleton
     RequestEmailChange requestEmailChange(UserRepository userRepository,
                                           MailedLinkRepository mailedLinkRepository,
-                                          EmailVerificationNotifier notifier, AdmitEmail admitEmail) {
+                                          EmailVerificationNotifier notifier, AdmitEmail admitEmail,
+                                          com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation,
+                                          com.jrobertgardzinski.security.system.registration.RegistrationNoticeNotifier registrationNoticeNotifier) {
         // the same judge Register is given: one deployment, one answer to "may this address hold
         // an account here"
-        return new RequestEmailChange(userRepository, mailedLinkRepository, notifier, admitEmail);
+        return new RequestEmailChange(userRepository, mailedLinkRepository, notifier, admitEmail,
+                sessionElevation, registrationNoticeNotifier);
     }
 
     @Singleton
