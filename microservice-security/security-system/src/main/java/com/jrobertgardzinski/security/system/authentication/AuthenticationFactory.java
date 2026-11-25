@@ -14,6 +14,7 @@ import com.jrobertgardzinski.security.system.mfa.OpenMfaChain;
 import com.jrobertgardzinski.security.system.mfa.PendingAuthenticationStore;
 import com.jrobertgardzinski.security.system.mfa.PresentProof;
 import com.jrobertgardzinski.security.system.password.VerifyPassword;
+import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
 
 import java.time.Clock;
 
@@ -48,7 +49,8 @@ public final class AuthenticationFactory {
             EnrolledFactorRepository enrolledFactorRepository,
             com.jrobertgardzinski.security.system.mfa.MfaChain mfaChain,
             PendingAuthenticationStore pendingAuthenticationStore,
-            OpenMfaChain openMfaChain) {
+            OpenMfaChain openMfaChain,
+            SourceThrottle sourceThrottle) {
 
         var bruteForceGuard = new _BruteForceGuard(
                 rejectedAuthenticationRepository, authenticationBlockRepository,
@@ -63,12 +65,12 @@ public final class AuthenticationFactory {
         var authentication = new Authentication(
                 bruteForceGuard, verifyPassword, userRepository, requireVerifiedEmail, generateSession,
                 cleanBruteForceRecords, updateBruteForceRecords,
-                enrolledFactorRepository, openMfaChain);
+                enrolledFactorRepository, openMfaChain, sourceThrottle);
         var continueAuthentication = new ContinueAuthentication(
                 new PresentProof(mfaChain, pendingAuthenticationStore, clock),
                 generateSession,
                 new _AccountStillSignsIn(userRepository, requireVerifiedEmail),
-                updateBruteForceRecords);
+                updateBruteForceRecords, sourceThrottle);
 
         return new AuthenticationUseCases(authentication, continueAuthentication);
     }

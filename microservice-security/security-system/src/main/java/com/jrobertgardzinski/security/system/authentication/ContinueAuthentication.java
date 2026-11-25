@@ -2,8 +2,12 @@ package com.jrobertgardzinski.security.system.authentication;
 
 import com.jrobertgardzinski.security.domain.entity.SessionTokens;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
+import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.system.mfa.PendingAuthentication;
 import com.jrobertgardzinski.security.system.mfa.PresentProof;
+import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
+
+import java.util.function.Supplier;
 
 /**
  * Drives a sign-in that is past link #1 through its remaining factors, one proof at a time. Lives
@@ -19,16 +23,19 @@ public class ContinueAuthentication {
     private final _GenerateSession generateSession;
     private final _AccountStillSignsIn accountStillSignsIn;
     private final _UpdateBruteForceRecords updateBruteForceRecords;
+    private final SourceThrottle sourceThrottle;
 
     ContinueAuthentication(
                     PresentProof presentProof,
                     _GenerateSession generateSession,
                     _AccountStillSignsIn accountStillSignsIn,
-                    _UpdateBruteForceRecords updateBruteForceRecords) {
+                    _UpdateBruteForceRecords updateBruteForceRecords,
+                    SourceThrottle sourceThrottle) {
         this.presentProof = presentProof;
         this.generateSession = generateSession;
         this.accountStillSignsIn = accountStillSignsIn;
         this.updateBruteForceRecords = updateBruteForceRecords;
+        this.sourceThrottle = sourceThrottle;
     }
 
     /**
@@ -47,6 +54,49 @@ public class ContinueAuthentication {
         record TooManyAttempts() implements Result {}
 
         record InvalidTicket() implements Result {}
+
+        /** The source has tried too often in its window; the same window the password step counts in. */
+        record Throttled(long retryAfterSeconds) implements Result {}
+
+        /** No ticket or no proof: nothing to present and nothing to present it against. */
+        record MissingTicketOrProof() implements Result {}
+
+        /** The request came from nowhere this service can name, so it has no window to count in. */
+        record UnreadableIpAddress() implements Result {}
+    }
+
+    /**
+     * A proof as it arrives from outside, counted against its source before it is looked at. What
+     * it can present it hands to {@link #execute(String, String)}.
+     */
+    public Result execute(String ticket, String proof, Supplier<IpAddress> sourceCandidate) {
+
+        IpAddress source;
+        try {
+            source = sourceCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableIpAddress();
+        }
+
+        SourceThrottle.Decision decision = sourceThrottle.check(source);
+
+        if (
+                !decision.allowed()
+        ) {
+            return new Result.Throttled(
+                    decision.retryAfterSeconds());
+        }
+
+        if (
+                ticket == null ||
+                ticket.isBlank() ||
+                proof == null ||
+                proof.isBlank()
+        ) {
+            return new Result.MissingTicketOrProof();
+        }
+
+        return execute(ticket, proof);
     }
 
     public Result execute(String ticket, String proof) {

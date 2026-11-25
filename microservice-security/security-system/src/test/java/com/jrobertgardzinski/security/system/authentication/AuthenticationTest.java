@@ -88,7 +88,9 @@ class AuthenticationTest {
         authentication = new Authentication(
                 bruteForceGuard, verifyPassword, userRepository, requireVerifiedEmail, generateSession,
                 cleanBruteForceRecords, updateBruteForceRecords,
-                enrolledFactors, new OpenMfaChain(mfaChain, pendingStore));
+                enrolledFactors, new OpenMfaChain(mfaChain, pendingStore),
+                // these examples go in past the window, with a request already built
+                new com.jrobertgardzinski.security.system.throttle.SourceThrottle(0, java.time.Duration.ofMinutes(15), CLOCK));
     }
 
     @Example

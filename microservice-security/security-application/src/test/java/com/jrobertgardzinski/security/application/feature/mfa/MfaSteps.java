@@ -87,7 +87,9 @@ public class MfaSteps {
             enrolledFactors,
             mfaChain,
             pendingStore,
-            new com.jrobertgardzinski.security.system.mfa.OpenMfaChain(mfaChain, pendingStore));
+            new com.jrobertgardzinski.security.system.mfa.OpenMfaChain(mfaChain, pendingStore),
+            // the scenarios drive the use cases with requests already built, past the window
+            new com.jrobertgardzinski.security.system.throttle.SourceThrottle(0, java.time.Duration.ofMinutes(15), clock));
     private final Authentication authentication = useCases.authentication();
     private final ContinueAuthentication continueAuthentication = useCases.continueAuthentication();
 

@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.authentication.AuthenticationService;
+import com.jrobertgardzinski.security.system.authentication.Authentication;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -59,42 +60,47 @@ public class AuthenticationController {
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     public HttpResponse<Map<String, Object>> authenticate(@Body Map<String, String> body, HttpRequest<?> request) {
-        AuthenticationService.Outcome outcome = authenticationService.authenticate(
+        Authentication.Result result = authenticationService.authenticate(
                 body.get("email"),
                 body.get("password"),
                 ipResolver.resolve(request).value(),
                 request.getHeaders().findFirst("User-Agent").orElse(""));
 
-        return switch (outcome) {
-            case AuthenticationService.Outcome.Authenticated authenticated ->
-                    HttpResponse.ok(Map.<String, Object>of("accessToken", authenticated.accessToken()))
-                            .cookie(refreshCookies.issue(authenticated.refreshToken()));
-            case AuthenticationService.Outcome.Rejected rejected ->
+        return switch (result) {
+            case Authentication.Result.Authenticated authenticated ->
+                    HttpResponse.ok(Map.<String, Object>of("accessToken", authenticated.session().plainAccessToken()))
+                            .cookie(refreshCookies.issue(authenticated.session().plainRefreshToken()));
+            case Authentication.Result.Rejected rejected ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Refusal.of("WRONG_CREDENTIALS"));
             // A credential the domain cannot even construct used to escape as a 500 carrying the
             // domain's own sentence: an Internal Server Error for a typo, plus a stack trace in the
             // log for every one of them. It answers like a wrong password, and learns nothing the
             // 401 did not already say.
-            case AuthenticationService.Outcome.UnreadableCredentials unreadable ->
+            case Authentication.Result.UnreadableCredentials unreadable ->
                     HttpResponse.status(HttpStatus.UNAUTHORIZED);
-            case AuthenticationService.Outcome.EmailNotVerified notVerified ->
+            case Authentication.Result.EmailNotVerified notVerified ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
                             .body(Refusal.alsoAsError("EMAIL_NOT_VERIFIED"));
-            case AuthenticationService.Outcome.Blocked blocked ->
+            case Authentication.Result.Blocked blocked ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.TOO_MANY_REQUESTS)
-                            .header("Retry-After", Long.toString(secondsUntil(blocked.until())))
+                            .header("Retry-After", Long.toString(secondsUntil(blocked.authenticationBlock().expiryDate())))
                             .body(Refusal.alsoAsError("TOO_MANY_ATTEMPTS"));
             // password was right, but the user has factors — no session yet; the first challenge is out.
             // The refresh token is withheld until the chain completes (see AuthFactorController).
-            case AuthenticationService.Outcome.MfaRequired mfa ->
+            case Authentication.Result.MfaRequired mfa ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.ACCEPTED)
-                            .body(MfaBody.of(mfa.ticket(), mfa.nextFactor(), mfa.challengeData()));
-            case AuthenticationService.Outcome.Throttled throttled ->
+                            .body(MfaBody.of(mfa.ticket(), mfa.nextFactor().value(), mfa.challengeData()));
+            case Authentication.Result.Throttled throttled ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.TOO_MANY_REQUESTS)
                             .header("Retry-After", String.valueOf(throttled.retryAfterSeconds()))
                             .body(Refusal.alsoAsError("TOO_MANY_ATTEMPTS"));
+            // what the edge has always said to input it cannot read; the resolver hands over an
+            // address it built itself, so this is not expected to be reached
+            case Authentication.Result.UnreadableSource unreadable ->
+                    HttpResponse.<Map<String, Object>>badRequest().body(Map.of("status", "BAD_REQUEST"));
         };
     }
 

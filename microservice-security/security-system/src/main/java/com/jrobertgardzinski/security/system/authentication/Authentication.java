@@ -1,6 +1,7 @@
 package com.jrobertgardzinski.security.system.authentication;
 
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.entity.AuthenticationBlock;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
 import com.jrobertgardzinski.security.domain.entity.SessionTokens;
@@ -14,9 +15,11 @@ import com.jrobertgardzinski.security.domain.vo.LockoutSubject;
 import com.jrobertgardzinski.security.domain.vo.Source;
 import com.jrobertgardzinski.security.system.mfa.OpenMfaChain;
 import com.jrobertgardzinski.security.system.password.VerifyPassword;
+import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 public class Authentication {
 
@@ -29,6 +32,7 @@ public class Authentication {
     private final _UpdateBruteForceRecords updateBruteForceRecords;
     private final EnrolledFactorRepository enrolledFactorRepository;
     private final OpenMfaChain openMfaChain;
+    private final SourceThrottle sourceThrottle;
 
     Authentication(
                     _BruteForceGuard bruteForceGuard,
@@ -39,7 +43,8 @@ public class Authentication {
                     _CleanBruteForceRecords cleanBruteForceRecords,
                     _UpdateBruteForceRecords updateBruteForceRecords,
                     EnrolledFactorRepository enrolledFactorRepository,
-                    OpenMfaChain openMfaChain) {
+                    OpenMfaChain openMfaChain,
+                    SourceThrottle sourceThrottle) {
         this.bruteForceGuard = bruteForceGuard;
         this.verifyPassword = verifyPassword;
         this.userRepository = userRepository;
@@ -49,6 +54,7 @@ public class Authentication {
         this.updateBruteForceRecords = updateBruteForceRecords;
         this.enrolledFactorRepository = enrolledFactorRepository;
         this.openMfaChain = openMfaChain;
+        this.sourceThrottle = sourceThrottle;
     }
 
     public sealed interface Result {
@@ -68,6 +74,58 @@ public class Authentication {
          * factor's challenge (if any) has already been issued.
          */
         record MfaRequired(String ticket, FactorType nextFactor, String challengeData) implements Result {}
+
+        /** The source has started too many sign-ins in its window; nothing was looked up or hashed. */
+        record Throttled(long retryAfterSeconds) implements Result {}
+
+        /**
+         * No address, no password, or what was sent is neither: nothing to look up, and nothing to
+         * charge a failure to.
+         */
+        record UnreadableCredentials() implements Result {}
+
+        /** The request came from nowhere this service can name, so it has no window to count in. */
+        record UnreadableSource() implements Result {}
+    }
+
+    /**
+     * A sign-in as it arrives from outside: candidates, counted against their source before any of
+     * them is read. What it can read it hands to {@link #execute(AuthenticationRequest)}.
+     */
+    public Result execute(
+                    Supplier<Source> sourceCandidate,
+                    Supplier<Email> emailCandidate,
+                    Supplier<PlaintextPassword> passwordCandidate) {
+
+        Source source;
+        try {
+            source = sourceCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableSource();
+        }
+
+        // the per-account guard counts FAILURES and a correct password clears them, so it does not
+        // bound how many attempts one source may start — this does
+        SourceThrottle.Decision decision = sourceThrottle.check(source.ipAddress());
+
+        if (
+                !decision.allowed()
+        ) {
+            return new Result.Throttled(
+                    decision.retryAfterSeconds());
+        }
+
+        AuthenticationRequest request;
+        try {
+            request = new AuthenticationRequest(
+                    source,
+                    emailCandidate.get(),
+                    passwordCandidate.get());
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCredentials();
+        }
+
+        return execute(request);
     }
 
     public Result execute(AuthenticationRequest request) {

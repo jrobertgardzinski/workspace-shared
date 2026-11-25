@@ -195,7 +195,9 @@ public class AuthenticationSteps {
                     new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository(),
                     mfaChain,
                     pendingStore,
-                    new com.jrobertgardzinski.security.system.mfa.OpenMfaChain(mfaChain, pendingStore)
+                    new com.jrobertgardzinski.security.system.mfa.OpenMfaChain(mfaChain, pendingStore),
+                    // the scenarios drive the use case with requests already built, past the window
+                    new com.jrobertgardzinski.security.system.throttle.SourceThrottle(0, java.time.Duration.ofMinutes(15), clock)
                     ).authentication();
         }
         return authentication;

@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.authentication.AuthenticationService;
+import com.jrobertgardzinski.security.system.authentication.ContinueAuthentication;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -24,7 +25,7 @@ import java.util.Map;
  */
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/authenticate/factor")
-final class AuthFactorController {
+class AuthFactorController {
 
     private final AuthenticationService authenticationService;
     private final RefreshCookies refreshCookies;
@@ -38,34 +39,40 @@ final class AuthFactorController {
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<Map<String, Object>> submit(HttpRequest<?> request, @Body Map<String, String> body) {
-        AuthenticationService.FactorOutcome outcome = authenticationService.presentFactor(
-                JsonBody.text(body, "mfaTicket"),
+        String ticket = JsonBody.text(body, "mfaTicket");
+        ContinueAuthentication.Result result = authenticationService.presentFactor(
+                ticket,
                 JsonBody.text(body, "proof"),
                 clientIpResolver.resolve(request).value());
 
-        return switch (outcome) {
-            case AuthenticationService.FactorOutcome.Authenticated authenticated ->
-                    HttpResponse.ok(Map.<String, Object>of("accessToken", authenticated.accessToken()))
-                            .cookie(refreshCookies.issue(authenticated.refreshToken()));
-            case AuthenticationService.FactorOutcome.NextFactor next ->
+        return switch (result) {
+            case ContinueAuthentication.Result.Completed completed ->
+                    HttpResponse.ok(Map.<String, Object>of("accessToken", completed.session().plainAccessToken()))
+                            .cookie(refreshCookies.issue(completed.session().plainRefreshToken()));
+            case ContinueAuthentication.Result.NextFactor next ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.ACCEPTED)
-                            .body(MfaBody.of(next.ticket(), next.nextFactor(), next.challengeData()));
-            case AuthenticationService.FactorOutcome.WrongProof wrong ->
+                            .body(MfaBody.of(ticket, next.type().value(), next.challengeData()));
+            case ContinueAuthentication.Result.WrongProof wrong ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("status", "WRONG_CODE", "attemptsLeft", wrong.attemptsLeft()));
-            case AuthenticationService.FactorOutcome.TooManyAttempts tooMany ->
+            case ContinueAuthentication.Result.TooManyAttempts tooMany ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("status", "TOO_MANY_ATTEMPTS"));
-            case AuthenticationService.FactorOutcome.InvalidTicket invalid ->
+            case ContinueAuthentication.Result.InvalidTicket invalid ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("status", "INVALID_OR_EXPIRED_TICKET"));
-            case AuthenticationService.FactorOutcome.MissingTicketOrProof missing ->
+            case ContinueAuthentication.Result.MissingTicketOrProof missing ->
                     HttpResponse.<Map<String, Object>>badRequest().body(Map.of("status", "BAD_REQUEST"));
-            case AuthenticationService.FactorOutcome.Throttled throttled ->
+            case ContinueAuthentication.Result.Throttled throttled ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.TOO_MANY_REQUESTS)
                             .header("Retry-After", String.valueOf(throttled.retryAfterSeconds()))
                             .body(Map.of("status", "TOO_MANY_ATTEMPTS"));
+            // what the edge has always said to input it cannot read; the resolver hands over an
+            // address it built itself, so this is not expected to be reached
+            case ContinueAuthentication.Result.UnreadableIpAddress unreadable ->
+                    HttpResponse.<Map<String, Object>>badRequest().body(Map.of("status", "BAD_REQUEST"));
         };
     }
 }

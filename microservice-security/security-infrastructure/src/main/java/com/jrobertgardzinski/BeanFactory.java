@@ -269,11 +269,9 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.application.authentication.AuthenticationService authenticationService(
             Authentication authentication,
-            com.jrobertgardzinski.security.system.authentication.ContinueAuthentication continueAuthentication,
-            @Named("authentication") SourceThrottle throttle,
-            com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
+            com.jrobertgardzinski.security.system.authentication.ContinueAuthentication continueAuthentication) {
         return new com.jrobertgardzinski.security.application.authentication.AuthenticationService(
-                authentication, continueAuthentication, throttle, transactionBoundary);
+                authentication, continueAuthentication);
     }
 
     @Singleton
@@ -693,12 +691,13 @@ public class BeanFactory {
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
             com.jrobertgardzinski.security.system.mfa.MfaChain mfaChain,
             com.jrobertgardzinski.security.system.mfa.PendingAuthenticationStore pendingAuthenticationStore,
-            com.jrobertgardzinski.security.system.mfa.OpenMfaChain openMfaChain) {
+            com.jrobertgardzinski.security.system.mfa.OpenMfaChain openMfaChain,
+            @Named("authentication") SourceThrottle throttle) {
         return AuthenticationFactory.assemble(
                 userRepository, rejectedAuthenticationRepository,
                 authenticationBlockRepository, sessionRepository, verifyPassword,
                 bruteForceConfig, sessionTokensConfig, clock, blockDurationPolicy, accessTokenMint,
-                enrolledFactorRepository, mfaChain, pendingAuthenticationStore, openMfaChain);
+                enrolledFactorRepository, mfaChain, pendingAuthenticationStore, openMfaChain, throttle);
     }
 
     @Singleton
