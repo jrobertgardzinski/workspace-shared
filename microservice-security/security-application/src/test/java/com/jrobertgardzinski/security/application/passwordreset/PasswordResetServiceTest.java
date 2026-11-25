@@ -25,11 +25,11 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The bridge takes strings and answers in plain values; what it decides on its own is what an
- * unreadable address or token means, and when a source has asked too often.
+ * The bridge takes strings. Asking for the link, it builds the address and the source and hands
+ * both to the one use case, whose result comes back untouched; setting the password, it still
+ * decides on its own what an unreadable token means.
  */
 class PasswordResetServiceTest {
 
@@ -47,13 +47,15 @@ class PasswordResetServiceTest {
 
     private PasswordResetService service(int maxPerWindow) {
         return new PasswordResetService(
-                new RequestPasswordReset(links, users, (email, token) -> mailedTokens.add(token.value())),
+                new RequestPasswordReset(
+                        links, users,
+                        (email, token) -> mailedTokens.add(token.value()),
+                        new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock)),
                 new ResetPassword(
                         links, users,
                         new CreatePasswordHash(hashAlgorithm, PasswordPolicy::withDefaults),
                         new FakeSessionRepository(clock),
                         Duration.ofMinutes(60), clock),
-                new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock),
                 new PassThroughTransactionBoundary());
     }
 
@@ -62,35 +64,36 @@ class PasswordResetServiceTest {
     }
 
     @Test
-    void the_outcome_tells_a_known_address_from_an_unknown_and_an_unreadable_one() {
+    void the_strings_become_an_address_the_use_case_can_tell_apart() {
         theOwnerExists();
 
-        assertInstanceOf(PasswordResetService.RequestOutcome.LinkSent.class, service.requestLink(OWNER, SOURCE));
+        assertInstanceOf(RequestPasswordReset.Result.LinkSent.class, service.requestLink(OWNER, SOURCE));
         assertInstanceOf(
-                PasswordResetService.RequestOutcome.UserNotFound.class,
+                RequestPasswordReset.Result.UserNotFound.class,
                 service.requestLink("stranger@example.com", SOURCE));
         assertInstanceOf(
-                PasswordResetService.RequestOutcome.UnreadableEmail.class,
+                RequestPasswordReset.Result.UnreadableEmail.class,
                 service.requestLink("not-an-address", SOURCE));
         assertInstanceOf(
-                PasswordResetService.RequestOutcome.UnreadableEmail.class,
+                RequestPasswordReset.Result.UnreadableEmail.class,
                 service.requestLink(null, SOURCE));
 
         assertEquals(1, mailedTokens.size(), "only the known address was mailed");
     }
 
     @Test
-    void a_source_that_spent_its_window_is_throttled_and_nothing_is_mailed() {
+    void the_source_string_is_the_one_the_window_counts() {
         theOwnerExists();
         PasswordResetService throttled = service(1);
         throttled.requestLink(OWNER, SOURCE);
 
-        PasswordResetService.RequestOutcome.Throttled refusal = assertInstanceOf(
-                PasswordResetService.RequestOutcome.Throttled.class,
+        assertInstanceOf(
+                RequestPasswordReset.Result.Throttled.class,
                 throttled.requestLink(OWNER, SOURCE));
-
-        assertTrue(refusal.retryAfterSeconds() > 0);
-        assertEquals(1, mailedTokens.size());
+        assertInstanceOf(
+                RequestPasswordReset.Result.LinkSent.class,
+                throttled.requestLink(OWNER, "192.168.0.2"),
+                "another source has a window of its own");
     }
 
     @Test

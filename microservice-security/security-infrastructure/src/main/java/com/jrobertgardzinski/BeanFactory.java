@@ -310,10 +310,9 @@ public class BeanFactory {
     com.jrobertgardzinski.security.application.passwordreset.PasswordResetService passwordResetService(
             RequestPasswordReset requestPasswordReset,
             ResetPassword resetPassword,
-            @Named("password-reset") SourceThrottle throttle,
             com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
         return new com.jrobertgardzinski.security.application.passwordreset.PasswordResetService(
-                requestPasswordReset, resetPassword, throttle, transactionBoundary);
+                requestPasswordReset, resetPassword, transactionBoundary);
     }
 
     @Singleton
@@ -790,8 +789,9 @@ public class BeanFactory {
     RequestPasswordReset requestPasswordReset(
             MailedLinkRepository mailedLinkRepository,
             com.jrobertgardzinski.security.domain.repository.UserRepository users,
-            PasswordResetNotifier notifier) {
-        return new RequestPasswordReset(mailedLinkRepository, users, notifier);
+            PasswordResetNotifier notifier,
+            @Named("password-reset") SourceThrottle throttle) {
+        return new RequestPasswordReset(mailedLinkRepository, users, notifier, throttle);
     }
 
     @Singleton

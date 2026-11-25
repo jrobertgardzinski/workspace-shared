@@ -1,10 +1,15 @@
 package com.jrobertgardzinski.security.system.passwordreset;
 
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.email.domain.NormalizedEmail;
 import com.jrobertgardzinski.security.domain.repository.MailedLinkRepository;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
+import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
+import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
+
+import java.util.function.Supplier;
 
 /**
  * Starts a password reset: mints a single-use token, remembers it against the address, and e-mails
@@ -16,20 +21,26 @@ import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
  * register of addresses somebody was curious about. The caller is told the same thing either way —
  * anti-enumeration lives at the HTTP boundary, and this decides only whether there is anything to
  * reset.
+ *
+ * <p>The whole request is decided here, so the source is counted first: an attempt costs its
+ * source one of the window whatever it carried, an address nobody can read included.
  */
 public class RequestPasswordReset {
 
     private final MailedLinkRepository mailedLinkRepository;
     private final UserRepository userRepository;
     private final PasswordResetNotifier notifier;
+    private final SourceThrottle sourceThrottle;
 
     public RequestPasswordReset(
                     MailedLinkRepository mailedLinkRepository,
                     UserRepository userRepository,
-                    PasswordResetNotifier notifier) {
+                    PasswordResetNotifier notifier,
+                    SourceThrottle sourceThrottle) {
         this.mailedLinkRepository = mailedLinkRepository;
         this.userRepository = userRepository;
         this.notifier = notifier;
+        this.sourceThrottle = sourceThrottle;
     }
 
     public sealed interface Result {
@@ -38,9 +49,31 @@ public class RequestPasswordReset {
 
         /** Nothing to reset, and nobody to write to. */
         record UserNotFound() implements Result {}
+
+        /** Not an address at all, so nobody's: nothing was looked up or mailed. */
+        record UnreadableEmail() implements Result {}
+
+        /** The source has asked too often in its window; nothing was read, looked up or mailed. */
+        record Throttled(long retryAfterSeconds) implements Result {}
     }
 
-    public Result execute(Email email) {
+    public Result execute(Supplier<Email> emailCandidate, IpAddress source) {
+
+        SourceThrottle.Decision decision = sourceThrottle.check(source);
+
+        if (
+                !decision.allowed()
+        ) {
+            return new Result.Throttled(
+                    decision.retryAfterSeconds());
+        }
+
+        Email email;
+        try {
+            email = emailCandidate.get();
+        } catch (InvalidEmailException unreadable) {
+            return new Result.UnreadableEmail();
+        }
 
         if (
                 !userRepository.existsBy(

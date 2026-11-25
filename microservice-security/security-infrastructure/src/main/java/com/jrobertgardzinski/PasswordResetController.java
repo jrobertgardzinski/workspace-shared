@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.passwordreset.PasswordResetService;
+import com.jrobertgardzinski.security.system.passwordreset.RequestPasswordReset;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -35,18 +36,18 @@ final class PasswordResetController {
 
     @Post(value = "/request", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     HttpResponse<?> request(HttpRequest<?> httpRequest, @Body Map<String, Object> body) {
-        PasswordResetService.RequestOutcome outcome = passwordResetService.requestLink(
+        RequestPasswordReset.Result result = passwordResetService.requestLink(
                 JsonBody.text(body, "email"),
                 clientIpResolver.resolve(httpRequest).value());
-        return switch (outcome) {
+        return switch (result) {
             // One answer for all three, so that nobody can probe who is registered here. A
             // malformed address must be just as quiet: a different answer for it would be a
             // different answer for SOME inputs, and it used to be the loudest one of all — a 500
             // quoting the domain back at the caller.
-            case PasswordResetService.RequestOutcome.LinkSent _, PasswordResetService.RequestOutcome.UserNotFound _,
-                 PasswordResetService.RequestOutcome.UnreadableEmail _ ->
+            case RequestPasswordReset.Result.LinkSent _, RequestPasswordReset.Result.UserNotFound _,
+                 RequestPasswordReset.Result.UnreadableEmail _ ->
                     HttpResponse.accepted().body(Map.of("status", "RESET_LINK_SENT"));
-            case PasswordResetService.RequestOutcome.Throttled throttled ->
+            case RequestPasswordReset.Result.Throttled throttled ->
                     HttpResponse.status(HttpStatus.TOO_MANY_REQUESTS)
                             .header("Retry-After", String.valueOf(throttled.retryAfterSeconds()))
                             .body(Map.of("error", "TOO_MANY_RESET_REQUESTS"));

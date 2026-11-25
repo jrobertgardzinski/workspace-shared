@@ -1,7 +1,6 @@
 package com.jrobertgardzinski.security.application.passwordreset;
 
 import com.jrobertgardzinski.email.domain.Email;
-import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.application.BrokenRule;
 import com.jrobertgardzinski.security.application.TransactionBoundary;
@@ -9,46 +8,26 @@ import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
 import com.jrobertgardzinski.security.system.passwordreset.RequestPasswordReset;
 import com.jrobertgardzinski.security.system.passwordreset.ResetPassword;
-import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
 
 import java.util.List;
 
 /**
  * The bridge for a forgotten password: asking for the link, and setting a new password with the
- * token it carried. Strings in, plain values out.
+ * token it carried. Strings in; what comes back is what the use case decided.
  */
 public final class PasswordResetService {
 
     private final RequestPasswordReset requestPasswordReset;
     private final ResetPassword resetPassword;
-    private final SourceThrottle throttle;
     private final TransactionBoundary transactionBoundary;
 
     public PasswordResetService(
                     RequestPasswordReset requestPasswordReset,
                     ResetPassword resetPassword,
-                    SourceThrottle throttle,
                     TransactionBoundary transactionBoundary) {
         this.requestPasswordReset = requestPasswordReset;
         this.resetPassword = resetPassword;
-        this.throttle = throttle;
         this.transactionBoundary = transactionBoundary;
-    }
-
-    /**
-     * Every variant but {@link Throttled} is named for whoever reads the outcome; the wire must
-     * answer them alike, or it tells a stranger which addresses are registered.
-     */
-    public sealed interface RequestOutcome {
-
-        record LinkSent() implements RequestOutcome {}
-
-        record UserNotFound() implements RequestOutcome {}
-
-        /** Not an address the domain can construct, so nobody's: nothing was looked up or mailed. */
-        record UnreadableEmail() implements RequestOutcome {}
-
-        record Throttled(long retryAfterSeconds) implements RequestOutcome {}
     }
 
     public sealed interface ResetOutcome {
@@ -69,34 +48,12 @@ public final class PasswordResetService {
         record UnreadableToken() implements ResetOutcome {}
     }
 
-    public RequestOutcome requestLink(String email, String ipAddress) {
+    public RequestPasswordReset.Result requestLink(String email, String ipAddress) {
 
-        SourceThrottle.Decision decision = throttle.check(
-                new IpAddress(ipAddress));
-
-        if (
-                !decision.allowed()
-        ) {
-            return new RequestOutcome.Throttled(
-                    decision.retryAfterSeconds());
-        }
-
-        Email address;
-        try {
-            address = Email.of(email);
-        } catch (InvalidEmailException malformed) {
-            return new RequestOutcome.UnreadableEmail();
-        }
-
-        RequestPasswordReset.Result result = transactionBoundary.execute(
-                () -> requestPasswordReset.execute(address));
-
-        return switch (result) {
-            case RequestPasswordReset.Result.LinkSent linkSent ->
-                    new RequestOutcome.LinkSent();
-            case RequestPasswordReset.Result.UserNotFound userNotFound ->
-                    new RequestOutcome.UserNotFound();
-        };
+        return transactionBoundary.execute(
+                () -> requestPasswordReset.execute(
+                        () -> Email.of(email),
+                        new IpAddress(ipAddress)));
     }
 
     public ResetOutcome reset(String token, String newPassword) {
