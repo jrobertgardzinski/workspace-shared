@@ -309,10 +309,9 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.application.passwordreset.PasswordResetService passwordResetService(
             RequestPasswordReset requestPasswordReset,
-            ResetPassword resetPassword,
-            com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
+            ResetPassword resetPassword) {
         return new com.jrobertgardzinski.security.application.passwordreset.PasswordResetService(
-                requestPasswordReset, resetPassword, transactionBoundary);
+                requestPasswordReset, resetPassword);
     }
 
     @Singleton

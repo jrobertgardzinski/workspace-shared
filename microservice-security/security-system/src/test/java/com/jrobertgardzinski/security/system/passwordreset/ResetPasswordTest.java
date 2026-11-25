@@ -84,7 +84,7 @@ class ResetPasswordTest {
         Mockito.when(mailedLinkRepository.consumeReset(TOKEN)).thenReturn(
                 Optional.of(new MailedLinkRepository.PendingReset(EMAIL, NOW.minusMinutes(5))));
 
-        ResetPassword.Result result = resetPassword.execute(TOKEN, STRONG);
+        ResetPassword.Result result = resetPassword.execute(() -> TOKEN, STRONG);
 
         assertEquals(new ResetPassword.Result.PasswordReset(EMAIL), result);
         Mockito.verify(userRepository).updatePassword(EMAIL, new HashedPassword("hash:NewPassword1!"));
@@ -100,7 +100,7 @@ class ResetPasswordTest {
         Mockito.when(mailedLinkRepository.consumeReset(TOKEN)).thenReturn(
                 Optional.of(new MailedLinkRepository.PendingReset(EMAIL, NOW.minusMinutes(5))));
 
-        assertInstanceOf(ResetPassword.Result.PasswordReset.class, resetPassword.execute(TOKEN, STRONG));
+        assertInstanceOf(ResetPassword.Result.PasswordReset.class, resetPassword.execute(() -> TOKEN, STRONG));
 
         Mockito.verify(sessions).revokeAllSessions(EMAIL);
     }
@@ -114,7 +114,7 @@ class ResetPasswordTest {
         Mockito.when(mailedLinkRepository.consumeReset(TOKEN)).thenReturn(
                 Optional.of(new MailedLinkRepository.PendingReset(EMAIL, NOW.minusMinutes(5))));
 
-        assertInstanceOf(ResetPassword.Result.UserNotFound.class, resetPassword.execute(TOKEN, STRONG));
+        assertInstanceOf(ResetPassword.Result.UserNotFound.class, resetPassword.execute(() -> TOKEN, STRONG));
 
         Mockito.verify(userRepository, Mockito.never()).updatePassword(Mockito.any(), Mockito.any());
         Mockito.verify(sessions, Mockito.never()).revokeAllSessions(Mockito.any());
@@ -125,7 +125,7 @@ class ResetPasswordTest {
     void a_refused_reset_revokes_nothing() {
         Mockito.when(mailedLinkRepository.consumeReset(TOKEN)).thenReturn(Optional.empty());
 
-        assertInstanceOf(ResetPassword.Result.TokenNotFound.class, resetPassword.execute(TOKEN, STRONG));
+        assertInstanceOf(ResetPassword.Result.TokenNotFound.class, resetPassword.execute(() -> TOKEN, STRONG));
 
         Mockito.verify(sessions, Mockito.never()).revokeAllSessions(Mockito.any());
     }
@@ -135,7 +135,7 @@ class ResetPasswordTest {
     void unknown_token_is_rejected() {
         Mockito.when(mailedLinkRepository.consumeReset(TOKEN)).thenReturn(Optional.empty());
 
-        assertInstanceOf(ResetPassword.Result.TokenNotFound.class, resetPassword.execute(TOKEN, STRONG));
+        assertInstanceOf(ResetPassword.Result.TokenNotFound.class, resetPassword.execute(() -> TOKEN, STRONG));
 
         Mockito.verify(userRepository, Mockito.never()).updatePassword(Mockito.any(), Mockito.any());
     }
@@ -151,7 +151,7 @@ class ResetPasswordTest {
         Mockito.when(mailedLinkRepository.consumeReset(TOKEN)).thenReturn(
                 Optional.of(new MailedLinkRepository.PendingReset(EMAIL, NOW.minus(TTL).minusSeconds(1))));
 
-        assertInstanceOf(ResetPassword.Result.TokenExpired.class, resetPassword.execute(TOKEN, STRONG));
+        assertInstanceOf(ResetPassword.Result.TokenExpired.class, resetPassword.execute(() -> TOKEN, STRONG));
 
         // consumed all the same: an expired link must not stay redeemable after a failed attempt
         Mockito.verify(mailedLinkRepository).consumeReset(TOKEN);
@@ -161,7 +161,7 @@ class ResetPasswordTest {
     @Example
     @Label("A new password that breaks the policy is rejected, each rule by its code, naming the policy in force, without consuming the token")
     void weak_password_is_rejected() {
-        ResetPassword.Result result = resetPassword.execute(TOKEN, WEAK);
+        ResetPassword.Result result = resetPassword.execute(() -> TOKEN, WEAK);
 
         ResetPassword.Result.Rejected rejected = assertInstanceOf(ResetPassword.Result.Rejected.class, result);
         assertAll(
@@ -177,12 +177,26 @@ class ResetPasswordTest {
     @Example
     @Label("A blank new password is a code of its own, not an exception, and the token survives it")
     void blank_password_is_a_code() {
-        ResetPassword.Result result = resetPassword.execute(TOKEN, BLANK);
+        ResetPassword.Result result = resetPassword.execute(() -> TOKEN, BLANK);
 
         ResetPassword.Result.Rejected rejected = assertInstanceOf(ResetPassword.Result.Rejected.class, result);
         assertAll(
                 () -> assertEquals(List.of(PasswordError.PASSWORD_BLANK), rejected.passwordErrors()),
                 () -> Mockito.verify(mailedLinkRepository, Mockito.never()).consumeReset(Mockito.any())
         );
+    }
+
+    @Example
+    @Label("A token that cannot be constructed is a named refusal, and nothing is consumed or judged")
+    void an_unreadable_token_is_a_refusal() {
+        assertAll(
+                () -> assertInstanceOf(
+                        ResetPassword.Result.UnreadableToken.class,
+                        resetPassword.execute(() -> new PasswordResetToken(null), STRONG)),
+                () -> assertInstanceOf(
+                        ResetPassword.Result.UnreadableToken.class,
+                        resetPassword.execute(() -> new PasswordResetToken("  "), STRONG)));
+
+        Mockito.verifyNoInteractions(mailedLinkRepository);
     }
 }

@@ -5,7 +5,6 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.password.policy.CreatePasswordHash;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;
-import com.jrobertgardzinski.security.application.PassThroughTransactionBoundary;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeMailedLinkRepository;
@@ -27,9 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 /**
- * The bridge takes strings. Asking for the link, it builds the address and the source and hands
- * both to the one use case, whose result comes back untouched; setting the password, it still
- * decides on its own what an unreadable token means.
+ * The bridge takes strings, builds from them what each use case asks for, and hands back what the
+ * use case decided, untouched. What is checked here is that the right string reaches the right
+ * place; what each decision IS belongs to the use cases' own tests.
  */
 class PasswordResetServiceTest {
 
@@ -55,8 +54,7 @@ class PasswordResetServiceTest {
                         links, users,
                         new CreatePasswordHash(hashAlgorithm, PasswordPolicy::withDefaults),
                         new FakeSessionRepository(clock),
-                        Duration.ofMinutes(60), clock),
-                new PassThroughTransactionBoundary());
+                        Duration.ofMinutes(60), clock));
     }
 
     private void theOwnerExists() {
@@ -113,13 +111,13 @@ class PasswordResetServiceTest {
         service.requestLink(OWNER, SOURCE);
         String token = mailedTokens.get(0);
 
-        PasswordResetService.ResetOutcome.PasswordReset reset = assertInstanceOf(
-                PasswordResetService.ResetOutcome.PasswordReset.class,
+        ResetPassword.Result.PasswordReset reset = assertInstanceOf(
+                ResetPassword.Result.PasswordReset.class,
                 service.reset(token, "AnotherStrongPassword2!"));
-        assertEquals(OWNER, reset.email());
+        assertEquals(OWNER, reset.email().value());
 
         assertInstanceOf(
-                PasswordResetService.ResetOutcome.TokenNotFound.class,
+                ResetPassword.Result.TokenNotFound.class,
                 service.reset(token, "YetAnotherStrongPassword3!"));
     }
 
@@ -128,8 +126,8 @@ class PasswordResetServiceTest {
         theOwnerExists();
         service.requestLink(OWNER, SOURCE);
 
-        PasswordResetService.ResetOutcome.Rejected rejected = assertInstanceOf(
-                PasswordResetService.ResetOutcome.Rejected.class,
+        ResetPassword.Result.Rejected rejected = assertInstanceOf(
+                ResetPassword.Result.Rejected.class,
                 service.reset(mailedTokens.get(0), "weak"));
 
         assertFalse(rejected.passwordErrors().isEmpty());
@@ -138,10 +136,10 @@ class PasswordResetServiceTest {
     @Test
     void a_token_that_cannot_be_constructed_is_unreadable_not_an_exception() {
         assertInstanceOf(
-                PasswordResetService.ResetOutcome.UnreadableToken.class,
+                ResetPassword.Result.UnreadableToken.class,
                 service.reset(null, "AnotherStrongPassword2!"));
         assertInstanceOf(
-                PasswordResetService.ResetOutcome.UnreadableToken.class,
+                ResetPassword.Result.UnreadableToken.class,
                 service.reset("  ", "AnotherStrongPassword2!"));
     }
 }

@@ -1,5 +1,10 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.email.domain.DomainPart;
+import com.jrobertgardzinski.email.domain.EmailError;
+import com.jrobertgardzinski.email.config.EmailPolicy;
+import com.jrobertgardzinski.password.domain.PasswordError;
+import com.jrobertgardzinski.password.policy.PasswordPolicy;
 import com.jrobertgardzinski.security.application.BrokenRule;
 import com.jrobertgardzinski.security.application.registration.RegistrationService;
 import io.micronaut.http.HttpRequest;
@@ -84,5 +89,34 @@ public class SecurityController {
      */
     static List<Map<String, Object>> wire(List<BrokenRule> rules) {
         return rules.stream().map(rule -> Map.of(rule.code(), rule.parameter())).toList();
+    }
+
+    /**
+     * One {@code {"CODE": parameter}} per rule the address broke. Only the company rule carries a
+     * parameter: the domains an employee MAY register from are the hint the caller needs. The
+     * blocked and disposable rules stay {@code true}: those lists are denylists, and enumerating
+     * them would only tell an abuser which domains to try next.
+     */
+    static List<Map<String, Object>> emailErrors(List<EmailError> errors, EmailPolicy policy) {
+        // exhaustive on purpose: a new rule does not compile until it says what parameter it carries
+        return errors.stream().map(error -> Map.<String, Object>of(error.name(), switch (error) {
+            case NOT_A_COMPANY_DOMAIN -> policy.companyDomains().values().stream()
+                    .map(DomainPart::value).sorted().toList();
+            case EMAIL_BLANK, EMAIL_FORMAT_INVALID, LOCAL_PART_EMPTY, LOCAL_PART_DOT_AT_EDGE,
+                 LOCAL_PART_CONSECUTIVE_DOTS, DOMAIN_EMPTY, DOMAIN_MISSING_DOT,
+                 RFC_FORMAT_INVALID, DOMAIN_BLOCKED, DISPOSABLE_DOMAIN -> Boolean.TRUE;
+        })).toList();
+    }
+
+    /**
+     * The same for a password, valued by the policy in force for this very attempt. Digit,
+     * uppercase and lowercase say everything in their code already.
+     */
+    static List<Map<String, Object>> passwordErrors(List<PasswordError> errors, PasswordPolicy policy) {
+        return errors.stream().map(error -> Map.<String, Object>of(error.name(), switch (error) {
+            case MIN_LENGTH_NOT_MET -> policy.minLength().value();
+            case SPECIAL_CHAR_REQUIRED -> policy.specialChars().value();
+            case PASSWORD_BLANK, LOWERCASE_REQUIRED, UPPERCASE_REQUIRED, DIGIT_REQUIRED -> Boolean.TRUE;
+        })).toList();
     }
 }

@@ -2,6 +2,7 @@ package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.passwordreset.PasswordResetService;
 import com.jrobertgardzinski.security.system.passwordreset.RequestPasswordReset;
+import com.jrobertgardzinski.security.system.passwordreset.ResetPassword;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -60,22 +61,24 @@ class PasswordResetController {
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<?> reset(@Body Map<String, Object> body) {
-        PasswordResetService.ResetOutcome outcome = passwordResetService.reset(
+        ResetPassword.Result result = passwordResetService.reset(
                 JsonBody.text(body, "token"),
                 JsonBody.text(body, "password"));
-        return switch (outcome) {
-            case PasswordResetService.ResetOutcome.PasswordReset reset ->
-                    HttpResponse.ok(Map.of("status", "PASSWORD_RESET", "email", reset.email()));
+        return switch (result) {
+            case ResetPassword.Result.PasswordReset reset ->
+                    HttpResponse.ok(Map.of("status", "PASSWORD_RESET", "email", reset.email().value()));
             // the password half of what /register answers: one code per broken rule, valued by the
             // parameter in force for this very attempt
-            case PasswordResetService.ResetOutcome.Rejected rejected ->
+            case ResetPassword.Result.Rejected rejected ->
                     HttpResponse.unprocessableEntity().body(Map.of(
-                            "passwordErrors", SecurityController.wire(rejected.passwordErrors())));
+                            "passwordErrors",
+                            SecurityController.passwordErrors(rejected.passwordErrors(), rejected.policy())));
             // one answer for all four: telling them apart would confirm to a stranger that the
             // address has, or had, an account
-            case PasswordResetService.ResetOutcome.TokenNotFound _, PasswordResetService.ResetOutcome.TokenExpired _,
-                 PasswordResetService.ResetOutcome.UserNotFound _, PasswordResetService.ResetOutcome.UnreadableToken _ ->
+            case ResetPassword.Result.TokenNotFound _, ResetPassword.Result.TokenExpired _,
+                 ResetPassword.Result.UserNotFound _, ResetPassword.Result.UnreadableToken _ ->
                     HttpResponse.badRequest().body(Map.of("status", "INVALID_TOKEN"));
         };
     }

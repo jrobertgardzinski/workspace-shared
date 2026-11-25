@@ -73,6 +73,9 @@ public class ResetPassword {
 
         record UserNotFound() implements Result {}
 
+        /** Missing or blank: a token that cannot even be constructed is simply not a valid token. */
+        record UnreadableToken() implements Result {}
+
         /**
          * The rules the new password broke, never empty, and the policy it was judged against,
          * because that policy can change between attempts: the password half of what registration
@@ -85,7 +88,16 @@ public class ResetPassword {
         }
     }
 
-    public Result execute(PasswordResetToken token, Supplier<PlaintextPassword> newPasswordCandidate) {
+    public Result execute(
+                    Supplier<PasswordResetToken> tokenCandidate,
+                    Supplier<PlaintextPassword> newPasswordCandidate) {
+
+        PasswordResetToken token;
+        try {
+            token = tokenCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableToken();
+        }
 
         HashedPassword hashedPassword;
         try {
