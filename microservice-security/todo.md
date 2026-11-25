@@ -1240,10 +1240,12 @@ jak w `273f693`.
         `Begun`, więc `StartAccountDeletion` dostaje `Result`. Czyściej (żadnego adaptera w
         infrze), drożej: zmienia sygnaturę portu domeny i use case'u, które dziś są `void`.
       - krok 8: DO PONOWNEJ DECYZJI ROBERTA. Plan chciał porty MFA z `system` do `domain`, a gałąź
-        `worktree-domain-ports-move` (inna sesja, 2026-11-24, 3 commity, niescalona, worktree
-        w `.claude/worktrees/`) przenosi porty odwrotnie: z `domain.port` do `system`. Scalenie jej
-        z mainem da konflikty importów w nowych serwisach i testach (`CapturingCodeChannel`,
-        `RegistrationNoticeNotifier`, `AccessTokenMint`), czysto mechaniczne.
+        `worktree-domain-ports-move` (inna sesja, 2026-11-24) przeniosła porty odwrotnie: z
+        `domain.port` do pakietów use case'ów w `system`. Gałąź SCALONA z mainem 2026-11-25 na
+        polecenie Roberta („ja na main siedzę, więc wolałbym mieć wszystko w jednym miejscu"), więc
+        kod na mainie idzie dziś w jej kierunku: pakietu `domain.port` nie ma, w domenie został
+        jeden port (`AccessTokenMintPort`). Robert nie rozstrzygał przy tym samego kroku 8: §5
+        planu jest z tym kierunkiem sprzeczny i czeka na skreślenie albo potwierdzenie.
       - glue Cucumbera w `security-application` nadal woła use case'y wprost, nie serwisy.
 - [x] JEDNO REPOZYTORIUM PER ENCJA (2026-11-24; werdykt Roberta: „jedno repo per encja wystarczy.
       Teraz jest jedno repo per usecase i wygląda chujowo", plan zatwierdzony „w 100%"). Było 11

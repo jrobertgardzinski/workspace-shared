@@ -1,4 +1,4 @@
-package com.jrobertgardzinski.security.domain.port;
+package com.jrobertgardzinski.security.system.account;
 
 import com.jrobertgardzinski.security.domain.vo.AccountClosure;
 

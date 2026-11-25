@@ -2,14 +2,14 @@ package com.jrobertgardzinski.security.domain.vo;
 
 import com.jrobertgardzinski.config.ConfigValue;
 
-import com.jrobertgardzinski.security.domain.vo.token.AbstractTokenValidityInHours;
-
 /** How long a refresh token stays valid, in hours; the deployment's property over the code default. */
-public final class RefreshTokenValidityInHours extends AbstractTokenValidityInHours implements ConfigValue<Integer> {
+public record RefreshTokenValidityInHours(Integer value) implements ConfigValue<Integer> {
 
     /** The name this validity goes by on every level of a deployment's configuration ladder. */
     public static final String KEY = "security.session.refresh.token.validity.hours";
-    public static final RefreshTokenValidityInHours DEFAULT = new RefreshTokenValidityInHours(24);
+
+    /** A token valid for zero hours is one nobody can use, minted on every sign-in. */
+    public static final int MIN = 1;
 
     /**
      * A year. This one is legitimately long — "stay signed in on my phone" is a refresh token
@@ -18,8 +18,11 @@ public final class RefreshTokenValidityInHours extends AbstractTokenValidityInHo
      */
     public static final int MAX = 8760;
 
-    public RefreshTokenValidityInHours(int value) {
-        super(value, MAX);
+    public static final RefreshTokenValidityInHours DEFAULT = new RefreshTokenValidityInHours(24);
+
+    public RefreshTokenValidityInHours {
+        if (value < MIN) throw new IllegalArgumentException("TokenValidityInHours must be >= " + MIN);
+        if (value > MAX) throw new IllegalArgumentException("TokenValidityInHours must be <= " + MAX);
     }
 
     @Override

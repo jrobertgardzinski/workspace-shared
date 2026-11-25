@@ -8,7 +8,7 @@ import com.jrobertgardzinski.security.config.mfa.MfaPolicy;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
 import com.jrobertgardzinski.security.domain.entity.SessionTokens;
 import com.jrobertgardzinski.security.domain.entity.User;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
@@ -66,7 +66,7 @@ class AuthorizationServiceTest {
                                 new RefreshTokenValidityInHours(24),
                                 new AccessTokenValidityInHours(ACCESS_TOKEN_HOURS)),
                         clock,
-                        AccessTokenMint.RANDOM),
+                        AccessTokenMintPort.RANDOM),
                 SessionFamily.start()).plainAccessToken();
     }
 

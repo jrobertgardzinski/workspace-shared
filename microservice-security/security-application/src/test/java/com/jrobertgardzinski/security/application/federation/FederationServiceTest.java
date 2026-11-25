@@ -6,8 +6,7 @@ import com.jrobertgardzinski.security.application.PassThroughTransactionBoundary
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
 import com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
-import com.jrobertgardzinski.security.domain.port.CapturingCodeChannel;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
@@ -16,6 +15,7 @@ import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
 import com.jrobertgardzinski.security.system.federation.FederatedSignIn;
+import com.jrobertgardzinski.security.system.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.system.mfa.CodeFactor;
 import com.jrobertgardzinski.security.system.mfa.FactorRegistry;
 import com.jrobertgardzinski.security.system.mfa.FakePendingAuthenticationStore;
@@ -61,7 +61,7 @@ class FederationServiceTest {
                     new FakeHashAlgorithm(),
                     new SessionTokensConfig(new RefreshTokenValidityInHours(24), new AccessTokenValidityInHours(1)),
                     clock,
-                    AccessTokenMint.RANDOM,
+                    AccessTokenMintPort.RANDOM,
                     enrolledFactors,
                     new OpenMfaChain(mfaChain, new FakePendingAuthenticationStore())),
             new PassThroughTransactionBoundary());

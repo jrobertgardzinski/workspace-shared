@@ -3,6 +3,11 @@ package com.jrobertgardzinski.security.domain.vo.token;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * A secret a caller presents to prove something. Each kind is a type of its own; what all of them
+ * owe — never blank, never printed, equal only to their own kind — is decided here and is
+ * {@code final}, so a new kind cannot opt out of it.
+ */
 public abstract class AbstractToken {
 
     private final String value;
@@ -14,7 +19,7 @@ public abstract class AbstractToken {
         this.value = value;
     }
 
-    public String value() {
+    public final String value() {
         return value;
     }
 
@@ -31,13 +36,13 @@ public abstract class AbstractToken {
      * half of what makes a token that token.
      */
     @Override
-    public boolean equals(Object o) {
+    public final boolean equals(Object o) {
         if (this == o) return true;
         return o != null && getClass() == o.getClass() && value.equals(((AbstractToken) o).value);
     }
 
     @Override
-    public int hashCode() {
+    public final int hashCode() {
         return Objects.hash(getClass(), value);
     }
 
@@ -50,7 +55,7 @@ public abstract class AbstractToken {
      * this is the rule. Whoever genuinely needs the secret asks for {@link #value()}, which says so.
      */
     @Override
-    public String toString() {
+    public final String toString() {
         return getClass().getSimpleName() + "(hidden)";
     }
 }

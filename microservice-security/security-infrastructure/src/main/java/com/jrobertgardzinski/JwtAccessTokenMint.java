@@ -2,7 +2,7 @@ package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.entity.User;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
@@ -53,7 +53,7 @@ import java.util.UUID;
  * Only public halves ride along: a retired private key can be destroyed at rotation time.
  */
 @Singleton
-class JwtAccessTokenMint implements AccessTokenMint {
+class JwtAccessTokenMint implements AccessTokenMintPort {
 
     private static final org.slf4j.Logger LOG =
             org.slf4j.LoggerFactory.getLogger(JwtAccessTokenMint.class);

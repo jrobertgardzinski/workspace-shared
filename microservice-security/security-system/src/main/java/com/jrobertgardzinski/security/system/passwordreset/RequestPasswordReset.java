@@ -2,7 +2,6 @@ package com.jrobertgardzinski.security.system.passwordreset;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.email.domain.NormalizedEmail;
-import com.jrobertgardzinski.security.domain.port.PasswordResetNotifier;
 import com.jrobertgardzinski.security.domain.repository.MailedLinkRepository;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;

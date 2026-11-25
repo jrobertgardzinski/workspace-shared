@@ -24,8 +24,8 @@ to most między frameworkiem, który zna tylko javowe klasy standardowe i prymit
   są w serwisach. `OidcClient` oddaje napisy (`Asserted`), `ProviderIdentity` buduje
   `FederationService`.
 - krok 8 w tej postaci jest do ponownej decyzji: gałąź `worktree-domain-ports-move` (inna sesja,
-  2026-11-24, niescalona) przenosi porty w PRZECIWNĄ stronę, z `domain.port` do pakietów use
-  case'ów w `system`.
+  2026-11-24, scalona z mainem 2026-11-25) przeniosła porty w PRZECIWNĄ stronę, z `domain.port` do
+  pakietów use case'ów w `system`. §5 poniżej opisuje kierunek, w którym kod już nie idzie.
 
 ## Reguła właściciela (cel, nie propozycja)
 

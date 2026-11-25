@@ -1,4 +1,4 @@
-package com.jrobertgardzinski.security.domain.port;
+package com.jrobertgardzinski.security.system.registration;
 
 import com.jrobertgardzinski.email.domain.Email;
 

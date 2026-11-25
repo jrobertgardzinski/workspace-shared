@@ -9,8 +9,7 @@ import com.jrobertgardzinski.security.config.bruteforce.BruteForceConfig;
 import com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
 import com.jrobertgardzinski.security.domain.entity.User;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
-import com.jrobertgardzinski.security.domain.port.CapturingCodeChannel;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.repository.FakeAuthenticationBlockRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeRejectedAuthenticationRepository;
@@ -21,6 +20,7 @@ import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
 import com.jrobertgardzinski.security.system.authentication.AuthenticationFactory;
+import com.jrobertgardzinski.security.system.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.system.mfa.CodeFactor;
 import com.jrobertgardzinski.security.system.mfa.FactorRegistry;
 import com.jrobertgardzinski.security.system.mfa.FakePendingAuthenticationStore;
@@ -86,7 +86,7 @@ class AuthenticationServiceTest {
                 new SessionTokensConfig(new RefreshTokenValidityInHours(24), new AccessTokenValidityInHours(1)),
                 clock,
                 () -> BLOCK_MINUTES,
-                AccessTokenMint.RANDOM,
+                AccessTokenMintPort.RANDOM,
                 enrolledFactors,
                 mfaChain,
                 pendingStore,

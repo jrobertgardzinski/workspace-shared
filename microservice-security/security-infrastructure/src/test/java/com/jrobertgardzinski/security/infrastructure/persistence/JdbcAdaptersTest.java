@@ -182,7 +182,7 @@ class JdbcAdaptersTest {
         SessionFamily family = SessionFamily.start();
         SessionTokens session = SessionTokens.createFor(
                 Email.of("jdbc-session@example.com"), SESSION_CONFIG, Clock.systemUTC(),
-                com.jrobertgardzinski.security.domain.port.AccessTokenMint.RANDOM);
+                com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM);
 
         sessions.create(session, family);
 
@@ -205,7 +205,7 @@ class JdbcAdaptersTest {
         SessionRepository sessions = context.getBean(SessionRepository.class);
         SessionTokens session = SessionTokens.createFor(
                 Email.of("jdbc-access@example.com"), SESSION_CONFIG, Clock.systemUTC(),
-                com.jrobertgardzinski.security.domain.port.AccessTokenMint.RANDOM);
+                com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM);
 
         sessions.create(session, SessionFamily.start());
 
@@ -224,13 +224,13 @@ class JdbcAdaptersTest {
         SessionRepository sessions = context.getBean(SessionRepository.class);
         Email email = Email.of("jdbc-lineage@example.com");
         SessionFamily family = SessionFamily.start();
-        SessionTokens first = SessionTokens.createFor(email, SESSION_CONFIG, Clock.systemUTC(), com.jrobertgardzinski.security.domain.port.AccessTokenMint.RANDOM);
+        SessionTokens first = SessionTokens.createFor(email, SESSION_CONFIG, Clock.systemUTC(), com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM);
 
         sessions.create(first, family);
         LocalDateTime started = sessions.findByRefreshToken(first.refreshToken()).orElseThrow().familyStartedAt();
 
         SessionTokens second = sessions.rotateAndCreate(first.refreshToken(),
-                () -> SessionTokens.createFor(email, SESSION_CONFIG, Clock.systemUTC(), com.jrobertgardzinski.security.domain.port.AccessTokenMint.RANDOM), family).orElseThrow();
+                () -> SessionTokens.createFor(email, SESSION_CONFIG, Clock.systemUTC(), com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM), family).orElseThrow();
 
         assertThat(sessions.findByRefreshToken(second.refreshToken()).orElseThrow().familyStartedAt())
                 .as("if each refresh started the clock again, an absolute session lifetime would be"

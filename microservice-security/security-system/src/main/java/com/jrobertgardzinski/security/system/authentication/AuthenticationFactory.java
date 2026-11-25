@@ -2,7 +2,7 @@ package com.jrobertgardzinski.security.system.authentication;
 
 import com.jrobertgardzinski.security.config.bruteforce.BruteForceConfig;
 import com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.repository.AuthenticationBlockRepository;
 import com.jrobertgardzinski.security.domain.repository.SessionRepository;
 import com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository;
@@ -44,7 +44,7 @@ public final class AuthenticationFactory {
             SessionTokensConfig sessionTokensConfig,
             Clock clock,
             BlockDurationPolicy blockDurationPolicy,
-            AccessTokenMint accessTokenMint,
+            AccessTokenMintPort accessTokenMint,
             EnrolledFactorRepository enrolledFactorRepository,
             com.jrobertgardzinski.security.system.mfa.MfaChain mfaChain,
             PendingAuthenticationStore pendingAuthenticationStore,

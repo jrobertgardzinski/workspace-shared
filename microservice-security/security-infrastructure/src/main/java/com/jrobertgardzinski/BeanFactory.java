@@ -38,9 +38,9 @@ import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.system.roles.BootstrapAdmins;
 import com.jrobertgardzinski.security.system.roles.RequireRole;
 import com.jrobertgardzinski.security.system.roles.RolesOf;
-import com.jrobertgardzinski.security.domain.port.AccessTokenMint;
-import com.jrobertgardzinski.security.domain.port.EmailVerificationNotifier;
-import com.jrobertgardzinski.security.domain.port.PasswordResetNotifier;
+import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
+import com.jrobertgardzinski.security.system.verification.EmailVerificationNotifier;
+import com.jrobertgardzinski.security.system.passwordreset.PasswordResetNotifier;
 import com.jrobertgardzinski.security.domain.repository.AuthenticationBlockRepository;
 import com.jrobertgardzinski.security.domain.repository.SessionRepository;
 import com.jrobertgardzinski.security.domain.repository.MailedLinkRepository;
@@ -62,7 +62,7 @@ import com.jrobertgardzinski.security.system.session.RefreshSession;
 import com.jrobertgardzinski.security.system.session.RevokeAllSessions;
 import com.jrobertgardzinski.security.system.account.ChangePassword;
 import com.jrobertgardzinski.security.system.account.ConfirmEmailChange;
-import com.jrobertgardzinski.security.domain.port.ContentPurge;
+import com.jrobertgardzinski.security.system.account.ContentPurge;
 import com.jrobertgardzinski.security.system.account.DeleteAccount;
 import com.jrobertgardzinski.security.system.account.StartAccountDeletion;
 import com.jrobertgardzinski.security.system.account.RequestEmailChange;
@@ -257,7 +257,7 @@ public class BeanFactory {
             Register register,
             RequestEmailVerification requestEmailVerification,
             UserRepository userRepository,
-            com.jrobertgardzinski.security.domain.port.RegistrationNoticeNotifier registrationNoticeNotifier,
+            com.jrobertgardzinski.security.system.registration.RegistrationNoticeNotifier registrationNoticeNotifier,
             EmailPolicy emailPolicy,
             @Named("registration") SourceThrottle throttle,
             com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
@@ -321,7 +321,7 @@ public class BeanFactory {
             ChangePassword changePassword,
             RequestEmailChange requestEmailChange,
             ConfirmEmailChange confirmEmailChange,
-            com.jrobertgardzinski.security.domain.port.RegistrationNoticeNotifier registrationNoticeNotifier,
+            com.jrobertgardzinski.security.system.registration.RegistrationNoticeNotifier registrationNoticeNotifier,
             com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation,
             EmailPolicy emailPolicy,
             @Named("change-password") SourceThrottle changePasswordThrottle,
@@ -568,7 +568,7 @@ public class BeanFactory {
      *  (e-mail, SMS): the channel decides the factor type, so a new channel bean is a new factor. */
     @Singleton
     java.util.List<com.jrobertgardzinski.security.system.mfa.CodeFactor> codeFactors(
-            java.util.List<com.jrobertgardzinski.security.domain.port.CodeChannel> channels,
+            java.util.List<com.jrobertgardzinski.security.system.mfa.CodeChannel> channels,
             com.jrobertgardzinski.security.system.mfa.CodeHasher codeHasher,
             com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig challengeCodeConfig,
             Clock clock) {
@@ -699,7 +699,7 @@ public class BeanFactory {
             SessionTokensConfig sessionTokensConfig,
             Clock clock,
             BlockDurationPolicy blockDurationPolicy,
-            AccessTokenMint accessTokenMint,
+            AccessTokenMintPort accessTokenMint,
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
             com.jrobertgardzinski.security.system.mfa.MfaChain mfaChain,
             com.jrobertgardzinski.security.system.mfa.PendingAuthenticationStore pendingAuthenticationStore,
@@ -727,7 +727,7 @@ public class BeanFactory {
             SessionRepository sessionRepository,
             Clock clock,
             SessionTokensConfig sessionTokensConfig,
-            AccessTokenMint accessTokenMint,
+            AccessTokenMintPort accessTokenMint,
             com.jrobertgardzinski.security.config.session.vo.MaxSessionLifetimeHours maxLifetime) {
         return new RefreshSession(sessionRepository, clock, sessionTokensConfig, accessTokenMint,
                 java.time.Duration.ofHours(maxLifetime.value()));
@@ -930,7 +930,7 @@ public class BeanFactory {
             HashAlgorithmPort hashAlgorithm,
             SessionTokensConfig sessionTokensConfig,
             Clock clock,
-            AccessTokenMint accessTokenMint,
+            AccessTokenMintPort accessTokenMint,
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactors,
             com.jrobertgardzinski.security.system.mfa.OpenMfaChain openMfaChain) {
         return new com.jrobertgardzinski.security.system.federation.FederatedSignIn(

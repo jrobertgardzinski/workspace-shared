@@ -38,13 +38,13 @@ class _GenerateSessionTest {
     @BeforeTry
     void init() {
         sessionRepository = Mockito.mock(SessionRepository.class);
-        generateSession = new _GenerateSession(sessionRepository, CLOCK, CONFIG, com.jrobertgardzinski.security.domain.port.AccessTokenMint.RANDOM);
+        generateSession = new _GenerateSession(sessionRepository, CLOCK, CONFIG, com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM);
     }
 
     @Example
     @Label("Creates session tokens for the email and returns the persisted result")
     void creates_session_tokens_for_email() {
-        SessionTokens persisted = SessionTokens.createFor(EMAIL, CONFIG, CLOCK, com.jrobertgardzinski.security.domain.port.AccessTokenMint.RANDOM);
+        SessionTokens persisted = SessionTokens.createFor(EMAIL, CONFIG, CLOCK, com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM);
         Mockito.when(sessionRepository.create(Mockito.any(), Mockito.any())).thenReturn(persisted);
 
         SessionTokens result = generateSession.create(EMAIL);

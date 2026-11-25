@@ -191,7 +191,7 @@ public class AuthenticationSteps {
                     users, rejections, blocks, sessions,
                     new com.jrobertgardzinski.security.system.password.VerifyPassword(users, hashAlgorithm),
                     config, SESSION_TOKENS_CONFIG, clock, blockDuration,
-                    com.jrobertgardzinski.security.domain.port.AccessTokenMint.RANDOM,
+                    com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM,
                     new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository(),
                     mfaChain,
                     pendingStore,

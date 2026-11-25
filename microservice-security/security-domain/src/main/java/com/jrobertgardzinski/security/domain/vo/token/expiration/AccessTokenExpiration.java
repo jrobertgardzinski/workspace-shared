@@ -16,6 +16,6 @@ public final class AccessTokenExpiration extends AbstractTokenExpiration {
     }
 
     public static AccessTokenExpiration validInHours(AccessTokenValidityInHours hours, Clock clock) {
-        return new AccessTokenExpiration(plusHours(hours, clock));
+        return new AccessTokenExpiration(LocalDateTime.now(clock).plusHours(hours.value()));
     }
 }
