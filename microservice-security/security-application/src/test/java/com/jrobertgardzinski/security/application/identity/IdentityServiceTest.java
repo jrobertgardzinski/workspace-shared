@@ -9,6 +9,7 @@ import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorReposi
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.system.identity.DisplayNames;
+import com.jrobertgardzinski.security.system.identity.DescribeCaller;
 import com.jrobertgardzinski.security.system.mfa.MfaCompliance;
 import com.jrobertgardzinski.security.system.roles.BootstrapAdmins;
 import com.jrobertgardzinski.security.system.roles.RequireRole;
@@ -42,13 +43,15 @@ class IdentityServiceTest {
 
     private IdentityService service(int maxPerWindow) {
         return new IdentityService(
-                new RequireRole(
-                        BootstrapAdmins.none(),
-                        email -> users.findBy(email).map(User::roles).orElse(Set.of())),
-                new MfaCompliance(new FakeEnrolledFactorRepository(), users, MfaPolicy.withDefaults(), Set.of()),
-                users,
-                new DisplayNames(users),
-                new SourceThrottle(maxPerWindow, Duration.ofMinutes(1), clock));
+                new DescribeCaller(
+                        users,
+                        new RequireRole(
+                                BootstrapAdmins.none(),
+                                email -> users.findBy(email).map(User::roles).orElse(Set.of())),
+                        new MfaCompliance(new FakeEnrolledFactorRepository(), users, MfaPolicy.withDefaults(), Set.of())),
+                new DisplayNames(
+                        users,
+                        new SourceThrottle(maxPerWindow, Duration.ofMinutes(1), clock)));
     }
 
     private User aUser(String email) {
@@ -56,14 +59,14 @@ class IdentityServiceTest {
     }
 
     @Test
-    void the_caller_is_described_in_plain_values() {
+    void the_caller_named_by_a_string_is_the_one_described() {
         User user = aUser("user@example.com");
 
-        IdentityService.Me me = service.me("user@example.com");
+        DescribeCaller.Profile me = service.me("user@example.com");
 
-        assertEquals(user.id().toString(), me.id());
-        assertEquals("user@example.com", me.email());
-        assertEquals(List.of(Role.USER.name()), me.roles());
+        assertEquals(user.id(), me.id());
+        assertEquals("user@example.com", me.email().value());
+        assertEquals(Set.of(Role.USER), me.roles());
     }
 
     @Test
@@ -72,20 +75,20 @@ class IdentityServiceTest {
         User second = aUser("second@example.com");
         String unknown = UUID.randomUUID().toString();
 
-        IdentityService.DisplayNamesOutcome.Names names = assertInstanceOf(
-                IdentityService.DisplayNamesOutcome.Names.class,
+        DisplayNames.Result.Names names = assertInstanceOf(
+                DisplayNames.Result.Names.class,
                 service.displayNames(second.id() + ", " + unknown + ",," + first.id() + "," + second.id(), SOURCE));
 
         assertEquals(
-                List.of(second.id().toString(), first.id().toString()),
-                names.users().stream().map(IdentityService.NamedUser::id).toList(),
+                List.of(second.id(), first.id()),
+                names.users().stream().map(DisplayNames.Named::id).toList(),
                 "blanks and repeats are dropped, an unknown id is simply absent");
     }
 
     @Test
     void no_ids_is_an_empty_answer_not_an_error() {
-        IdentityService.DisplayNamesOutcome.Names names = assertInstanceOf(
-                IdentityService.DisplayNamesOutcome.Names.class,
+        DisplayNames.Result.Names names = assertInstanceOf(
+                DisplayNames.Result.Names.class,
                 service.displayNames("", SOURCE));
 
         assertEquals(List.of(), names.users());
@@ -94,21 +97,21 @@ class IdentityServiceTest {
     @Test
     void something_that_is_not_an_id_is_said_so() {
         assertInstanceOf(
-                IdentityService.DisplayNamesOutcome.InvalidId.class,
+                DisplayNames.Result.InvalidId.class,
                 service.displayNames("not-an-id", SOURCE));
     }
 
     @Test
     void more_ids_than_one_question_may_carry_is_refused_with_the_limit() {
-        String tooMany = IntStream.rangeClosed(0, IdentityService.MAX_IDS)
+        String tooMany = IntStream.rangeClosed(0, DisplayNames.MAX_IDS)
                 .mapToObj(i -> UUID.randomUUID().toString())
                 .collect(Collectors.joining(","));
 
-        IdentityService.DisplayNamesOutcome.TooManyIds refusal = assertInstanceOf(
-                IdentityService.DisplayNamesOutcome.TooManyIds.class,
+        DisplayNames.Result.TooManyIds refusal = assertInstanceOf(
+                DisplayNames.Result.TooManyIds.class,
                 service.displayNames(tooMany, SOURCE));
 
-        assertEquals(IdentityService.MAX_IDS, refusal.max());
+        assertEquals(DisplayNames.MAX_IDS, refusal.max());
     }
 
     @Test
@@ -117,7 +120,7 @@ class IdentityServiceTest {
         throttled.displayNames("", SOURCE);
 
         assertInstanceOf(
-                IdentityService.DisplayNamesOutcome.Throttled.class,
+                DisplayNames.Result.Throttled.class,
                 throttled.displayNames("", SOURCE));
     }
 }

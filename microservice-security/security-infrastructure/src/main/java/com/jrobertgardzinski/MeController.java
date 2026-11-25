@@ -1,6 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.identity.IdentityService;
+import com.jrobertgardzinski.security.domain.vo.Role;
+import com.jrobertgardzinski.security.system.identity.DescribeCaller;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
@@ -31,11 +33,11 @@ final class MeController {
 
     @Get(produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> me(HttpRequest<?> request) {
-        IdentityService.Me me = identityService.me(RequestCaller.email(request));
+        DescribeCaller.Profile me = identityService.me(RequestCaller.email(request));
         return HttpResponse.ok(Map.of(
-                "id", me.id(),
-                "email", me.email(),
-                "roles", me.roles(),
+                "id", me.id().toString(),
+                "email", me.email().value(),
+                "roles", me.roles().stream().map(Role::name).sorted().toList(),
                 "mfaCompliant", me.mfaCompliant(),
                 "requiredFactors", me.requiredFactors(),
                 "haveFactors", me.haveFactors()));

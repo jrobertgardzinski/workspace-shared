@@ -20,7 +20,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 public class DisplayNamesSteps {
 
     private final FakeUserRepository users = new FakeUserRepository();
-    private final DisplayNames displayNames = new DisplayNames(users);
+    private final DisplayNames displayNames = new DisplayNames(
+            users,
+            // the scenarios ask with ids already in hand, past the stranger's window
+            new com.jrobertgardzinski.security.system.throttle.SourceThrottle(
+                    0, java.time.Duration.ofMinutes(1), java.time.Clock.systemUTC()));
     private final UserId nobody = UserId.random();
     private Map<UserId, DisplayName> answer;
 

@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.identity.IdentityService;
+import com.jrobertgardzinski.security.system.identity.DisplayNames;
 import com.jrobertgardzinski.identity.UserId;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
@@ -36,26 +37,30 @@ final class UsersController {
 
     @Get(produces = MediaType.APPLICATION_JSON)
     HttpResponse<?> names(HttpRequest<?> request, @QueryValue(defaultValue = "") String ids) {
-        IdentityService.DisplayNamesOutcome outcome =
+        DisplayNames.Result result =
                 identityService.displayNames(ids, ipResolver.resolve(request).value());
-        return switch (outcome) {
-            case IdentityService.DisplayNamesOutcome.Names names ->
+        return switch (result) {
+            case DisplayNames.Result.Names names ->
                     HttpResponse.ok(names.users().stream()
                             .map(user -> {
                                 Map<String, String> entry = new java.util.LinkedHashMap<>();
-                                entry.put("id", user.id());
-                                entry.put("displayName", user.displayName());
+                                entry.put("id", user.id().toString());
+                                entry.put("displayName", user.displayName().value());
                                 return entry;
                             })
                             .toList());
-            case IdentityService.DisplayNamesOutcome.InvalidId _ ->
+            case DisplayNames.Result.InvalidId _ ->
                     HttpResponse.badRequest(Map.of("status", "INVALID_ID"));
-            case IdentityService.DisplayNamesOutcome.TooManyIds tooMany ->
+            case DisplayNames.Result.TooManyIds tooMany ->
                     HttpResponse.badRequest(Map.of("status", "TOO_MANY_IDS", "max", tooMany.max()));
-            case IdentityService.DisplayNamesOutcome.Throttled throttled ->
+            case DisplayNames.Result.Throttled throttled ->
                     HttpResponse.status(HttpStatus.TOO_MANY_REQUESTS)
                             .header("Retry-After", String.valueOf(throttled.retryAfterSeconds()))
                             .body(Refusal.alsoAsError("TOO_MANY_ATTEMPTS"));
+            // what the edge has always said to input it cannot read; the resolver hands over an
+            // address it built itself, so this is not expected to be reached
+            case DisplayNames.Result.UnreadableIpAddress _ ->
+                    HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
         };
     }
 }

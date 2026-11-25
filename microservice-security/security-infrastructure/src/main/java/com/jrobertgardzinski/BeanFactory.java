@@ -319,13 +319,19 @@ public class BeanFactory {
 
     @Singleton
     com.jrobertgardzinski.security.application.identity.IdentityService identityService(
-            RequireRole requireRole,
-            com.jrobertgardzinski.security.system.mfa.MfaCompliance mfaCompliance,
-            UserRepository userRepository,
-            com.jrobertgardzinski.security.system.identity.DisplayNames displayNames,
-            @Named("display-names") SourceThrottle displayNamesThrottle) {
+            com.jrobertgardzinski.security.system.identity.DescribeCaller describeCaller,
+            com.jrobertgardzinski.security.system.identity.DisplayNames displayNames) {
         return new com.jrobertgardzinski.security.application.identity.IdentityService(
-                requireRole, mfaCompliance, userRepository, displayNames, displayNamesThrottle);
+                describeCaller, displayNames);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.system.identity.DescribeCaller describeCaller(
+            UserRepository userRepository,
+            RequireRole requireRole,
+            com.jrobertgardzinski.security.system.mfa.MfaCompliance mfaCompliance) {
+        return new com.jrobertgardzinski.security.system.identity.DescribeCaller(
+                userRepository, requireRole, mfaCompliance);
     }
 
     @Singleton
@@ -437,8 +443,9 @@ public class BeanFactory {
     // not a person, and it is the same window for /authenticate and /authenticate/factor.
     @Singleton
     com.jrobertgardzinski.security.system.identity.DisplayNames displayNames(
-            com.jrobertgardzinski.security.domain.repository.UserRepository users) {
-        return new com.jrobertgardzinski.security.system.identity.DisplayNames(users);
+            com.jrobertgardzinski.security.domain.repository.UserRepository users,
+            @Named("display-names") SourceThrottle displayNamesThrottle) {
+        return new com.jrobertgardzinski.security.system.identity.DisplayNames(users, displayNamesThrottle);
     }
 
     // the display-name lookup is anonymous and cheap, but it is a way to enumerate which ids exist;
