@@ -1,6 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.TransactionBoundary;
+import com.jrobertgardzinski.security.application.account.AccountDeletionService;
+import com.jrobertgardzinski.security.system.account.AccountDeletionSaga;
 
 import com.jrobertgardzinski.closure.ClosureMessages;
 import io.micronaut.configuration.kafka.annotation.ErrorStrategy;
@@ -78,17 +80,17 @@ class OffboardingOutcomeListener {
 
     private static final Logger LOG = LoggerFactory.getLogger(OffboardingOutcomeListener.class);
 
-    private final AccountDeletionOrchestrator orchestrator;
+    private final AccountDeletionService accountDeletionService;
     private final TransactionBoundary transactionBoundary;
     private final JsonMapper json;
     private final com.jrobertgardzinski.persistence.ProcessedOutcomes processedOutcomes;
     private final java.time.Clock clock;
 
-    OffboardingOutcomeListener(AccountDeletionOrchestrator orchestrator, TransactionBoundary transactionBoundary,
+    OffboardingOutcomeListener(AccountDeletionService accountDeletionService, TransactionBoundary transactionBoundary,
                                JsonMapper json,
                                com.jrobertgardzinski.persistence.ProcessedOutcomes processedOutcomes,
                                java.time.Clock clock) {
-        this.orchestrator = orchestrator;
+        this.accountDeletionService = accountDeletionService;
         this.transactionBoundary = transactionBoundary;
         this.json = json;
         this.processedOutcomes = processedOutcomes;
@@ -150,16 +152,86 @@ class OffboardingOutcomeListener {
                 return null;
             }
             if (ClosureMessages.PORTAL_CONTENT_PURGED.equals(type)) {
-                orchestrator.completePurge(sagaId, email);
+                report(email, accountDeletionService.completePurge(sagaId, email));
             } else {
                 // the partial-purge disclosure the portal has always sent and nobody read
                 Object confirmed = event.get("confirmed");
-                orchestrator.compensate(sagaId, email, confirmed instanceof java.util.List<?> participants
-                        ? participants.stream().map(String::valueOf).toList()
-                        : java.util.List.of());
+                report(email, accountDeletionService.compensate(sagaId, email),
+                        confirmed instanceof java.util.List<?> participants
+                                ? participants.stream().map(String::valueOf).toList()
+                                : java.util.List.of());
             }
             return null;
         });
+    }
+
+    /** What an operator reads about a PORTAL_CONTENT_PURGED outcome, by what it led to. */
+    private static void report(String email, AccountDeletionSaga.Completion completion) {
+        switch (completion) {
+            case AccountDeletionSaga.Completion.Completed _ ->
+                    LOG.info("account deletion completed for {}", masked(email));
+            // Two very different reasons for an outcome to settle nothing, and they used to share
+            // one INFO line.
+            //
+            // A duplicate of an outcome already applied is routine. A genuine purge confirmation
+            // arriving after we COMPENSATED is not: it means the portal erased the content anyway,
+            // after this service had given up, unlocked the account and sent an apology. The user
+            // keeps their account and loses every meme, comment and collection they had, and
+            // nothing anywhere said so — the whole event was an INFO line nobody greps for.
+            case AccountDeletionSaga.Completion.ContentErasedAfterCompensation _ ->
+                    LOG.error("CONTENT ERASED AFTER COMPENSATION for {}: the portal confirmed the purge"
+                                    + " after this service had already given up, unlocked the account and"
+                                    + " apologised. The account exists; its content does not. This needs"
+                                    + " a human — the deletion timeout here and the portal's retry budget"
+                                    + " are independent dials in separate repositories.",
+                            masked(email));
+            // an address nobody can read names no deletion either: the same line, the same shrug
+            case AccountDeletionSaga.Completion.NoRunningDeletion _,
+                 AccountDeletionSaga.Completion.UnreadableEmail _ ->
+                    LOG.info("portal-purged outcome for {} matched no running deletion; ignoring",
+                            masked(email));
+        }
+    }
+
+    /**
+     * The same for PORTAL_PURGE_FAILED, told which participants DID purge before the failure.
+     *
+     * <p>The portal has always disclosed that list on {@code PORTAL_PURGE_FAILED} — it is the
+     * difference between "nothing happened, try again" and "your memes are gone, your comments are
+     * not" — and nobody on this side read it. The apology mail says the deletion failed, full stop,
+     * while some of the user's content really was erased. Naming the participants in the log is the
+     * cheap half of the fix and closes the operator's blind spot; putting it in front of the USER
+     * means a new field on the mail request and a wider pact, which belongs with that decision.
+     */
+    private static void report(String email, AccountDeletionSaga.Compensation compensation,
+                               java.util.List<String> alreadyPurged) {
+        switch (compensation) {
+            case AccountDeletionSaga.Compensation.Compensated _ -> {
+                if (alreadyPurged.isEmpty()) {
+                    LOG.warn("account deletion compensated (portal reported a failed purge) for {}",
+                            masked(email));
+                } else {
+                    // The list is who CONFIRMED, and since ADR 0007 that means "reserved", not
+                    // "destroyed": a portal participant marks the leaver's content, hides it from
+                    // every read and keeps it, and the same capitulation that produced this outcome
+                    // commands the restore. So this line no longer cries about content that will
+                    // not come back — it says who had it hidden, which is still worth an operator's
+                    // eye if the restore itself goes missing. (The old wording — "already erased
+                    // this user's content and will not put it back" — was true when the
+                    // participants deleted on the first command, and became a lie the day they
+                    // stopped. It fired on every compensated saga, so it would have sent someone
+                    // hunting a data loss that had not happened.)
+                    LOG.warn("account deletion compensated for {}; the portal had already RESERVED the"
+                                    + " content at {} and is restoring it — if it does not come back,"
+                                    + " that is a portal-side problem, not a lost purge",
+                            masked(email), alreadyPurged);
+                }
+            }
+            case AccountDeletionSaga.Compensation.NoRunningDeletion _,
+                 AccountDeletionSaga.Compensation.UnreadableEmail _ ->
+                    LOG.info("purge-failed outcome for {} matched no running deletion; ignoring",
+                            masked(email));
+        }
     }
 
     /**

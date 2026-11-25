@@ -1,9 +1,8 @@
 package com.jrobertgardzinski.persistence;
 
 import com.jrobertgardzinski.security.application.TransactionBoundary;
-import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.security.application.account.AccountDeletionService;
 import com.jrobertgardzinski.security.config.retention.vo.UnverifiedAccountDays;
-import com.jrobertgardzinski.security.system.account.DeleteAccount;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.scheduling.annotation.Scheduled;
 import jakarta.inject.Singleton;
@@ -22,9 +21,10 @@ import java.time.LocalDateTime;
  * an address and never confirmed it, nothing of the attempt remains — which is what makes the
  * period one number rather than two rules.
  *
- * <p>It goes through {@link DeleteAccount}, not a DELETE: an account is not one row. Sessions,
- * factors, recovery codes, federated links and every address-keyed pending token belong to it, and
- * the use case is the one place that knows the whole list. There is nothing to purge in the portal
+ * <p>It goes through the account-deletion service and so through the {@code DeleteAccount} use
+ * case, not a DELETE: an account is not one row. Sessions, factors, recovery codes, federated
+ * links and every address-keyed pending token belong to it, and the use case is the one place
+ * that knows the whole list. There is nothing to purge in the portal
  * — an unverified account cannot sign in, so it has never posted anything — which is why this does
  * not open a deletion saga.
  *
@@ -39,16 +39,16 @@ class UnverifiedAccountReaper {
     private static final Logger LOG = LoggerFactory.getLogger(UnverifiedAccountReaper.class);
 
     private final UserJdbcRepository users;
-    private final DeleteAccount deleteAccount;
+    private final AccountDeletionService accountDeletionService;
     private final TransactionBoundary transactionBoundary;
     private final UnverifiedAccountDays retention;
     private final Clock clock;
 
-    UnverifiedAccountReaper(UserJdbcRepository users, DeleteAccount deleteAccount,
+    UnverifiedAccountReaper(UserJdbcRepository users, AccountDeletionService accountDeletionService,
                             TransactionBoundary transactionBoundary,
                             UnverifiedAccountDays retention, Clock clock) {
         this.users = users;
-        this.deleteAccount = deleteAccount;
+        this.accountDeletionService = accountDeletionService;
         this.transactionBoundary = transactionBoundary;
         this.retention = retention;
         this.clock = clock;
@@ -63,7 +63,7 @@ class UnverifiedAccountReaper {
             int removed = 0;
             for (UserEntity account : users.findUnverifiedOpenedBefore(cutoff)) {
                 transactionBoundary.execute(() -> {
-                    deleteAccount.execute(Email.of(account.email()));
+                    accountDeletionService.deleteNeverVerified(account.email());
                     return null;
                 });
                 removed++;

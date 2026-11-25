@@ -1,6 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.TransactionBoundary;
+import com.jrobertgardzinski.security.application.account.AccountDeletionService;
+import com.jrobertgardzinski.security.system.account.AccountDeletionSaga;
 
 import au.com.dius.pact.consumer.MessagePactBuilder;
 import au.com.dius.pact.consumer.dsl.PactDslJsonBody;
@@ -18,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.List;
 import java.util.function.Supplier;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
@@ -40,13 +43,22 @@ import static org.mockito.Mockito.verify;
         pactVersion = PactSpecVersion.V3)
 class OffboardingOutcomeContractTest {
 
-    private final AccountDeletionOrchestrator orchestrator = mock(AccountDeletionOrchestrator.class);
+    private final AccountDeletionService accountDeletionService = mock(AccountDeletionService.class);
+
+    @org.junit.jupiter.api.BeforeEach
+    void theSagaAnswers() {
+        // the listener reports what each step led to, so the steps must answer with something
+        org.mockito.Mockito.when(accountDeletionService.completePurge(any(), any()))
+                .thenReturn(new AccountDeletionSaga.Completion.Completed());
+        org.mockito.Mockito.when(accountDeletionService.compensate(any(), any()))
+                .thenReturn(new AccountDeletionSaga.Compensation.Compensated());
+    }
 
     /** Remembers what it was handed, so a re-announcement is recognisable — the real thing is a table. */
     private final java.util.Set<String> alreadyActedOn = new java.util.HashSet<>();
 
     private final OffboardingOutcomeListener listener = new OffboardingOutcomeListener(
-            orchestrator,
+            accountDeletionService,
             new TransactionBoundary() {
                 @Override
                 public <T> T execute(Supplier<T> work) {
@@ -85,14 +97,14 @@ class OffboardingOutcomeContractTest {
         // null: the pact states only the fields this consumer REQUIRES, and the saga id is not one
         // of them — the portal writes it only when the fact it answers carried one. This is the
         // fallback an uncorrelated outcome takes, driven by the contract's own payload.
-        verify(orchestrator).completePurge(null, "leaver@example.com");
+        verify(accountDeletionService).completePurge(null, "leaver@example.com");
     }
 
     @Test
     @PactTestFor(pactMethod = "portalPurgeFailed")
     void theFailureAnnouncementRollsTheDeletionBack(List<Message> messages) {
         listener.handle(messages.get(0).contentsAsString());
-        verify(orchestrator).compensate(null, "leaver@example.com", java.util.List.of());
+        verify(accountDeletionService).compensate(null, "leaver@example.com");
     }
 
     @Test
@@ -104,6 +116,6 @@ class OffboardingOutcomeContractTest {
         listener.handle(messages.get(0).contentsAsString());
         listener.handle(messages.get(0).contentsAsString());
 
-        verify(orchestrator, org.mockito.Mockito.times(1)).completePurge(null, "leaver@example.com");
+        verify(accountDeletionService, org.mockito.Mockito.times(1)).completePurge(null, "leaver@example.com");
     }
 }

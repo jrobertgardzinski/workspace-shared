@@ -1,6 +1,6 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.persistence.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.system.account.AccountDeletionSagaStore;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

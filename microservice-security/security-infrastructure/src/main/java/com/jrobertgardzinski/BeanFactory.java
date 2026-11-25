@@ -383,12 +383,15 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.application.account.AccountDeletionService accountDeletionService(
             com.jrobertgardzinski.security.system.account.StartAccountDeletion startAccountDeletion,
+            com.jrobertgardzinski.security.system.account.AccountDeletionSaga accountDeletionSaga,
+            DeleteAccount deleteAccount,
             UserRepository userRepository,
             RequireRole requireRole,
             com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation,
             com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
         return new com.jrobertgardzinski.security.application.account.AccountDeletionService(
-                startAccountDeletion, userRepository, requireRole, sessionElevation, transactionBoundary);
+                startAccountDeletion, accountDeletionSaga, deleteAccount,
+                userRepository, requireRole, sessionElevation, transactionBoundary);
     }
 
     @Singleton
@@ -944,5 +947,44 @@ public class BeanFactory {
                                               SessionRepository sessionRepository,
                                               ContentPurge saga) {
         return new StartAccountDeletion(userRepository, sessionRepository, saga);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.config.account.AccountDeletionConfig accountDeletionConfig(
+            // The safety net must fire well AFTER the portal's own worst case, so the portal's
+            // verdict wins the race and this net is left for what it is FOR: a coordinator that
+            // died, not a slow participant.
+            //
+            // 12m, and the number is derived rather than felt. The portal's sweeper measures its
+            // purge timeout from the last command the participant actually RECEIVED (P18), so a
+            // silent participant costs 120s per delivered command and the whole case takes
+            // purgeTimeout x (retries + 1) = 120s x 4 = 8 minutes, plus a 15s sweep and the mail
+            // road. The old default of 5m predates that change and had quietly become the FIRST of
+            // the two to fire: measured on the live stack 2026-08-08, the account came back at
+            // ~5 min and its content only at ~8. Nobody decided that; it was the sum of two
+            // timeouts nobody re-read together.
+            //
+            // Raising this is the cheaper half of the fix. The expensive half would be teaching the
+            // two services about each other's clocks, and they are deliberately independent — so
+            // the rule is written down instead: this value stays above the portal's
+            // OFFBOARDING_PURGE_TIMEOUT_SEC x (OFFBOARDING_MAX_PURGE_RETRIES+1).
+            @io.micronaut.context.annotation.Value("${account-deletion.purge-timeout:12m}") java.time.Duration purgeTimeout,
+            // An identity-only deployment (no portal, e.g. security + the F1 game) sets this to
+            // false: there is no content to purge anywhere, so the account deletes immediately.
+            @io.micronaut.context.annotation.Value("${account-deletion.await-portal-purge:true}") boolean awaitPortalPurge) {
+        return new com.jrobertgardzinski.security.config.account.AccountDeletionConfig(purgeTimeout, awaitPortalPurge);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.system.account.AccountDeletionSaga accountDeletionSaga(
+            com.jrobertgardzinski.security.system.account.AccountDeletionSagaStore accountDeletionSagaStore,
+            com.jrobertgardzinski.security.system.account.ClosureAnnouncer closureAnnouncer,
+            DeleteAccount deleteAccount,
+            UserRepository userRepository,
+            com.jrobertgardzinski.security.config.account.AccountDeletionConfig accountDeletionConfig,
+            Clock clock) {
+        return new com.jrobertgardzinski.security.system.account.AccountDeletionSaga(
+                accountDeletionSagaStore, closureAnnouncer, deleteAccount,
+                userRepository, accountDeletionConfig, clock);
     }
 }

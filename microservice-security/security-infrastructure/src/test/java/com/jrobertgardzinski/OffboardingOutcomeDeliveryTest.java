@@ -68,7 +68,7 @@ class OffboardingOutcomeDeliveryTest {
     @DisplayName("a failure inside the transaction escapes the handler, so the container sees it")
     void a_failed_transaction_is_not_swallowed() {
         OffboardingOutcomeListener listener = new OffboardingOutcomeListener(
-                mock(AccountDeletionOrchestrator.class),
+                mock(com.jrobertgardzinski.security.application.account.AccountDeletionService.class),
                 new TransactionBoundary() {
                     @Override
                     public <T> T execute(Supplier<T> work) {

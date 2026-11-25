@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.persistence;
 
+import com.jrobertgardzinski.security.system.account.AccountDeletionSagaStore;
 import io.micronaut.context.annotation.Requires;
 import jakarta.inject.Singleton;
 

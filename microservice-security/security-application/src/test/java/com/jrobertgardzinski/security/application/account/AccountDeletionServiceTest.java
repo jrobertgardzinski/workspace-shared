@@ -6,25 +6,36 @@ import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.application.OneShotElevations;
 import com.jrobertgardzinski.security.application.PassThroughTransactionBoundary;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
+import com.jrobertgardzinski.identity.UserId;
+import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
 import com.jrobertgardzinski.security.domain.entity.User;
+import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
+import com.jrobertgardzinski.security.domain.repository.FakeMailedLinkRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.domain.vo.AccountClosure;
 import com.jrobertgardzinski.security.domain.vo.DeletionInitiator;
 import com.jrobertgardzinski.security.domain.vo.PurgeChoices;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
+import com.jrobertgardzinski.security.system.account.AccountDeletionSaga;
+import com.jrobertgardzinski.security.system.account.ClosureAnnouncer;
+import com.jrobertgardzinski.security.system.account.DeleteAccount;
+import com.jrobertgardzinski.security.system.account.FakeAccountDeletionSagaStore;
 import com.jrobertgardzinski.security.system.account.StartAccountDeletion;
 import com.jrobertgardzinski.security.system.roles.BootstrapAdmins;
 import com.jrobertgardzinski.security.system.roles.RequireRole;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -34,7 +45,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The bridge takes strings and answers in plain values; what it decides on its own is which of the
  * two roads a request is on, your own account or somebody else's, and what each road asks for
- * before the account is locked.
+ * before the account is locked. The saga's later steps it only hands on: it builds the address and
+ * the saga answers.
  */
 class AccountDeletionServiceTest {
 
@@ -49,9 +61,42 @@ class AccountDeletionServiceTest {
     private final OneShotElevations elevations = new OneShotElevations();
     /** What the content services were asked to purge. */
     private final List<AccountClosure> begun = new ArrayList<>();
+    /** Who was told their account is gone, and who was apologised to. */
+    private final List<String> goodbyes = new ArrayList<>();
+    private final List<String> apologies = new ArrayList<>();
+
+    private final DeleteAccount deleteAccount = new DeleteAccount(
+            users,
+            new FakeSessionRepository(clock),
+            new FakeEnrolledFactorRepository(),
+            new FakeMailedLinkRepository(clock));
+
+    private final AccountDeletionSaga saga = new AccountDeletionSaga(
+            new FakeAccountDeletionSagaStore(),
+            new ClosureAnnouncer() {
+                @Override
+                public void announce(AccountClosure closure, UUID sagaId, Optional<UserId> leaver) {
+                }
+
+                @Override
+                public void goodbye(Email to) {
+                    goodbyes.add(to.value());
+                }
+
+                @Override
+                public void apology(Email to) {
+                    apologies.add(to.value());
+                }
+            },
+            deleteAccount,
+            users,
+            new AccountDeletionConfig(Duration.ofMinutes(12), true),
+            clock);
 
     private final AccountDeletionService service = new AccountDeletionService(
             new StartAccountDeletion(users, new FakeSessionRepository(clock), begun::add),
+            saga,
+            deleteAccount,
             users,
             new RequireRole(
                     BootstrapAdmins.of(List.of(ADMIN)),
@@ -183,6 +228,76 @@ class AccountDeletionServiceTest {
         assertInstanceOf(
                 AccountDeletionService.StartOutcome.InvalidEmail.class,
                 service.start(OWNER, ACCESS_TOKEN, "not-an-address", null));
+    }
+
+    /** The account is locked and its deletion announced, as a start leaves it. */
+    private void aDeletionUnderWayFor(String email) {
+        anAccountOf(email);
+        users.markPendingDeletion(Email.of(email));
+        saga.begin(AccountClosure.requestedByOwner(Email.of(email)));
+    }
+
+    @Test
+    void the_content_services_confirmation_deletes_the_account_and_a_repeat_settles_nothing() {
+        aDeletionUnderWayFor(OWNER);
+
+        assertInstanceOf(
+                AccountDeletionSaga.Completion.Completed.class,
+                service.completePurge(null, OWNER));
+        assertInstanceOf(
+                AccountDeletionSaga.Completion.NoRunningDeletion.class,
+                service.completePurge(null, OWNER));
+
+        assertTrue(users.findBy(Email.of(OWNER)).isEmpty());
+        assertEquals(List.of(OWNER), goodbyes);
+    }
+
+    @Test
+    void the_content_services_failure_unlocks_the_account() {
+        aDeletionUnderWayFor(OWNER);
+
+        assertInstanceOf(
+                AccountDeletionSaga.Compensation.Compensated.class,
+                service.compensate(null, OWNER));
+
+        assertFalse(users.isPendingDeletion(Email.of(OWNER)));
+        assertEquals(List.of(OWNER), apologies);
+    }
+
+    @Test
+    void an_outcome_whose_address_is_not_one_is_a_refusal_not_an_exception() {
+        aDeletionUnderWayFor(OWNER);
+
+        // "null" is what a missing field becomes on its way out of the listener
+        assertInstanceOf(
+                AccountDeletionSaga.Completion.UnreadableEmail.class,
+                service.completePurge(null, "null"));
+        assertInstanceOf(
+                AccountDeletionSaga.Compensation.UnreadableEmail.class,
+                service.compensate(null, "null"));
+
+        assertTrue(users.isPendingDeletion(Email.of(OWNER)), "nothing was settled");
+    }
+
+    @Test
+    void deletions_nobody_answered_for_come_back_as_their_addresses() {
+        aDeletionUnderWayFor(OWNER);
+        clock.advance(Duration.ofMinutes(13));
+
+        assertEquals(List.of(OWNER), service.compensateOverdue());
+        assertEquals(List.of(), service.compensateOverdue(), "each is unlocked once");
+
+        assertFalse(users.isPendingDeletion(Email.of(OWNER)));
+    }
+
+    @Test
+    void an_account_never_verified_is_deleted_outright_and_nobody_is_written_to() {
+        anAccountOf(OWNER);
+
+        service.deleteNeverVerified(OWNER);
+
+        assertTrue(users.findBy(Email.of(OWNER)).isEmpty());
+        assertTrue(goodbyes.isEmpty());
     }
 
     private static Map<String, String> anOverWidePurgeMap() {
