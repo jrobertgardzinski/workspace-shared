@@ -1,6 +1,8 @@
 package com.jrobertgardzinski.security.system.mfa;
 
 import com.jrobertgardzinski.security.domain.vo.FactorType;
+import com.jrobertgardzinski.security.domain.vo.Caller;
+import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
 
 import java.util.Optional;
 
@@ -14,14 +16,17 @@ public class ContinueStepUp {
     private final PresentProof presentProof;
     private final StepUpStore store;
     private final SessionElevation elevation;
+    private final SourceThrottle sourceThrottle;
 
     public ContinueStepUp(
                     PresentProof presentProof,
                     StepUpStore store,
-                    SessionElevation elevation) {
+                    SessionElevation elevation,
+                    SourceThrottle sourceThrottle) {
         this.presentProof = presentProof;
         this.store = store;
         this.elevation = elevation;
+        this.sourceThrottle = sourceThrottle;
     }
 
     public sealed interface Result {
@@ -35,9 +40,34 @@ public class ContinueStepUp {
         record TooManyAttempts() implements Result {}
 
         record InvalidTicket() implements Result {}
+
+        /** No ticket or no proof: nothing to present and nothing to present it against. */
+        record MissingTicketOrProof() implements Result {}
+
+        /** The caller has tried too often in their window, the one the first step counts in too. */
+        record Throttled(long retryAfterSeconds) implements Result {}
     }
 
-    public Result execute(String ticket, String proof) {
+    public Result execute(Caller caller, String ticket, String proof) {
+
+        SourceThrottle.Decision decision = sourceThrottle.check(
+                StepUp.windowOf(caller));
+
+        if (
+                !decision.allowed()
+        ) {
+            return new Result.Throttled(
+                    decision.retryAfterSeconds());
+        }
+
+        if (
+                ticket == null ||
+                ticket.isBlank() ||
+                proof == null ||
+                proof.isBlank()
+        ) {
+            return new Result.MissingTicketOrProof();
+        }
 
         // the session and the action the ticket was opened for, read BEFORE the proof is judged:
         // a chain that completes closes its ticket
@@ -67,6 +97,8 @@ public class ContinueStepUp {
             elevation.elevate(
                     stepUpPending.get().accessToken(),
                     stepUpPending.get().action());
+            sourceThrottle.forgive(
+                    StepUp.windowOf(caller));
             return new Result.Elevated();
         }
 

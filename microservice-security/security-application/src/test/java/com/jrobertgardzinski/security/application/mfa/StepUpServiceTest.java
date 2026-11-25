@@ -94,15 +94,15 @@ class StepUpServiceTest {
                 ChallengeCodeConfig.withDefaults(),
                 enrolledFactors,
                 raw -> "hash:" + raw, clock, 10);
+        SourceThrottle window = new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock);
         return new StepUpService(
                 new StepUp(
                         StepUpPolicy.withDefaults(),
                         new VerifyPassword(users, hashAlgorithm),
-                        users, enrolledFactors, mfaChain, tickets, elevations),
+                        users, enrolledFactors, mfaChain, tickets, elevations, window),
                 new ContinueStepUp(
                         new PresentProof(mfaChain, tickets.chains(), clock),
-                        tickets, elevations),
-                new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock));
+                        tickets, elevations, window));
     }
 
     private void anAccountOf(String email) {
@@ -118,7 +118,7 @@ class StepUpServiceTest {
         anAccountOf(OWNER);
 
         assertInstanceOf(
-                StepUpService.StartOutcome.Elevated.class,
+                StepUp.Result.Elevated.class,
                 service.start(OWNER, ACCESS_TOKEN, "delete-account", PASSWORD));
 
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT));
@@ -131,7 +131,7 @@ class StepUpServiceTest {
 
         for (String password : new String[] {"WrongButStrongPassword1!", null, "   "}) {
             assertInstanceOf(
-                    StepUpService.StartOutcome.WrongPassword.class,
+                    StepUp.Result.WrongPassword.class,
                     service.start(OWNER, ACCESS_TOKEN, "delete-account", password));
         }
 
@@ -143,17 +143,17 @@ class StepUpServiceTest {
         anAccountOf(OWNER);
 
         assertInstanceOf(
-                StepUpService.StartOutcome.UnknownAction.class,
+                StepUp.Result.UnknownAction.class,
                 service.start(OWNER, ACCESS_TOKEN, "make-me-admin", PASSWORD));
         assertInstanceOf(
-                StepUpService.StartOutcome.UnknownAction.class,
+                StepUp.Result.UnknownAction.class,
                 service.start(OWNER, ACCESS_TOKEN, null, PASSWORD));
     }
 
     @Test
     void an_account_gone_from_under_a_live_token_is_not_a_wrong_password() {
         assertInstanceOf(
-                StepUpService.StartOutcome.AccountGone.class,
+                StepUp.Result.AccountGone.class,
                 service.start("gone@example.com", ACCESS_TOKEN, "delete-account", PASSWORD));
     }
 
@@ -163,7 +163,7 @@ class StepUpServiceTest {
         users.setPasswordless(Email.of(OWNER), true);
 
         assertInstanceOf(
-                StepUpService.StartOutcome.NothingToProveWith.class,
+                StepUp.Result.NothingToProveWith.class,
                 service.start(OWNER, ACCESS_TOKEN, "delete-account", null));
     }
 
@@ -172,19 +172,19 @@ class StepUpServiceTest {
         anAccountOf(OWNER);
         theOwnerHasTheEmailFactor();
 
-        StepUpService.StartOutcome.FactorRequired factorRequired = assertInstanceOf(
-                StepUpService.StartOutcome.FactorRequired.class,
+        StepUp.Result.FactorRequired factorRequired = assertInstanceOf(
+                StepUp.Result.FactorRequired.class,
                 service.start(OWNER, ACCESS_TOKEN, "delete-account", PASSWORD));
-        assertEquals("EMAIL_CODE", factorRequired.nextFactor());
+        assertEquals("EMAIL_CODE", factorRequired.nextFactor().value());
         assertFalse(elevations.holds(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT));
 
-        StepUpService.FactorOutcome.WrongProof wrongProof = assertInstanceOf(
-                StepUpService.FactorOutcome.WrongProof.class,
+        ContinueStepUp.Result.WrongProof wrongProof = assertInstanceOf(
+                ContinueStepUp.Result.WrongProof.class,
                 service.presentFactor(OWNER, factorRequired.ticket(), "not-the-code"));
         assertEquals(ChallengeCodeConfig.withDefaults().maxAttempts().value() - 1, wrongProof.attemptsLeft());
 
         assertInstanceOf(
-                StepUpService.FactorOutcome.Elevated.class,
+                ContinueStepUp.Result.Elevated.class,
                 service.presentFactor(OWNER, factorRequired.ticket(), mailbox.lastCodeFor(OWNER)));
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT));
     }
@@ -194,13 +194,13 @@ class StepUpServiceTest {
         anAccountOf(OWNER);
 
         assertInstanceOf(
-                StepUpService.FactorOutcome.MissingTicketOrProof.class,
+                ContinueStepUp.Result.MissingTicketOrProof.class,
                 service.presentFactor(OWNER, null, "000000"));
         assertInstanceOf(
-                StepUpService.FactorOutcome.MissingTicketOrProof.class,
+                ContinueStepUp.Result.MissingTicketOrProof.class,
                 service.presentFactor(OWNER, "a-ticket", "  "));
         assertInstanceOf(
-                StepUpService.FactorOutcome.InvalidTicket.class,
+                ContinueStepUp.Result.InvalidTicket.class,
                 service.presentFactor(OWNER, "a-ticket-nobody-opened", "000000"));
     }
 
@@ -213,17 +213,17 @@ class StepUpServiceTest {
         throttled.start(OWNER, ACCESS_TOKEN, "delete-account", "WrongButStrongPassword1!");
 
         // the right password is not even looked at, on either step
-        StepUpService.StartOutcome.Throttled refusal = assertInstanceOf(
-                StepUpService.StartOutcome.Throttled.class,
+        StepUp.Result.Throttled refusal = assertInstanceOf(
+                StepUp.Result.Throttled.class,
                 throttled.start(OWNER, ACCESS_TOKEN, "delete-account", PASSWORD));
         assertTrue(refusal.retryAfterSeconds() > 0);
         assertInstanceOf(
-                StepUpService.FactorOutcome.Throttled.class,
+                ContinueStepUp.Result.Throttled.class,
                 throttled.presentFactor(OWNER, "a-ticket", "000000"));
 
         // somebody else's spent window does not answer for this caller
         assertInstanceOf(
-                StepUpService.StartOutcome.Elevated.class,
+                StepUp.Result.Elevated.class,
                 throttled.start("colleague@example.com", "another-token", "delete-account", PASSWORD));
     }
 
@@ -234,12 +234,12 @@ class StepUpServiceTest {
 
         twoPerWindow.start(OWNER, ACCESS_TOKEN, "delete-account", "WrongButStrongPassword1!");
         assertInstanceOf(
-                StepUpService.StartOutcome.Elevated.class,
+                StepUp.Result.Elevated.class,
                 twoPerWindow.start(OWNER, ACCESS_TOKEN, "delete-account", PASSWORD));
 
         // a third attempt in the same window: charged, it would be refused before it is judged
         assertInstanceOf(
-                StepUpService.StartOutcome.WrongPassword.class,
+                StepUp.Result.WrongPassword.class,
                 twoPerWindow.start(OWNER, ACCESS_TOKEN, "delete-account", "WrongButStrongPassword1!"));
     }
 }

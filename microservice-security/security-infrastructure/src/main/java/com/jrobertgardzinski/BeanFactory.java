@@ -347,10 +347,9 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.application.mfa.StepUpService stepUpService(
             com.jrobertgardzinski.security.system.mfa.StepUp stepUp,
-            com.jrobertgardzinski.security.system.mfa.ContinueStepUp continueStepUp,
-            @Named("step-up") SourceThrottle throttle) {
+            com.jrobertgardzinski.security.system.mfa.ContinueStepUp continueStepUp) {
         return new com.jrobertgardzinski.security.application.mfa.StepUpService(
-                stepUp, continueStepUp, throttle);
+                stepUp, continueStepUp);
     }
 
     @Singleton
@@ -829,10 +828,11 @@ public class BeanFactory {
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactors,
             com.jrobertgardzinski.security.system.mfa.MfaChain mfaChain,
             com.jrobertgardzinski.security.system.mfa.StepUpStore stepUpStore,
-            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation) {
+            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation,
+            @Named("step-up") SourceThrottle throttle) {
         return new com.jrobertgardzinski.security.system.mfa.StepUp(
                 stepUpPolicy, verifyPassword, userRepository, enrolledFactors,
-                mfaChain, stepUpStore, sessionElevation);
+                mfaChain, stepUpStore, sessionElevation, throttle);
     }
 
     @Singleton
@@ -840,10 +840,11 @@ public class BeanFactory {
             com.jrobertgardzinski.security.system.mfa.MfaChain mfaChain,
             com.jrobertgardzinski.security.system.mfa.StepUpStore stepUpStore,
             com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation,
+            @Named("step-up") SourceThrottle throttle,
             Clock clock) {
         return new com.jrobertgardzinski.security.system.mfa.ContinueStepUp(
                 new com.jrobertgardzinski.security.system.mfa.PresentProof(mfaChain, stepUpStore.chains(), clock),
-                stepUpStore, sessionElevation);
+                stepUpStore, sessionElevation, throttle);
     }
 
     @Singleton

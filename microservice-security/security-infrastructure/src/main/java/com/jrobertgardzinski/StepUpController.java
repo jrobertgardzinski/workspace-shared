@@ -1,6 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.mfa.StepUpService;
+import com.jrobertgardzinski.security.system.mfa.ContinueStepUp;
+import com.jrobertgardzinski.security.system.mfa.StepUp;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -32,64 +34,64 @@ final class StepUpController {
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> start(HttpRequest<?> request, @Body Map<String, String> body) {
-        StepUpService.StartOutcome outcome = stepUpService.start(
+        StepUp.Result result = stepUpService.start(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 body.get("action"),
                 body.get("password"));
-        return switch (outcome) {
-            case StepUpService.StartOutcome.Elevated elevated ->
+        return switch (result) {
+            case StepUp.Result.Elevated elevated ->
                     HttpResponse.ok(Map.of("status", "ELEVATED"));
-            case StepUpService.StartOutcome.FactorRequired next ->
+            case StepUp.Result.FactorRequired next ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.ACCEPTED)
-                            .body(MfaBody.stepUp(next.ticket(), next.nextFactor(), next.challengeData()));
-            case StepUpService.StartOutcome.WrongPassword wrong ->
+                            .body(MfaBody.stepUp(next.ticket(), next.nextFactor().value(), next.challengeData()));
+            case StepUp.Result.WrongPassword wrong ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("status", "WRONG_PASSWORD"));
             // the account was deleted while this token still worked: nothing to re-prove for,
             // and the 401 is what makes the UI sign out — the code says it is not a wrong password
-            case StepUpService.StartOutcome.AccountGone gone ->
+            case StepUp.Result.AccountGone gone ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("status", "ACCOUNT_GONE"));
             // 409, not 401: nothing the caller can type would help. They are who they say they
             // are; the account simply carries nothing to re-prove with, and the way out is to
             // enrol a factor — which is a SECOND_FACTORS action and therefore still reachable.
-            case StepUpService.StartOutcome.NothingToProveWith nothing ->
+            case StepUp.Result.NothingToProveWith nothing ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.CONFLICT)
                             .body(Map.of("status", "ENROL_A_FACTOR_FIRST"));
             // an unknown name is a client error, not an elevation minted for something nobody
             // would ever consume
-            case StepUpService.StartOutcome.UnknownAction unknown ->
+            case StepUp.Result.UnknownAction unknown ->
                     HttpResponse.badRequest(Map.of("status", "UNKNOWN_ACTION"));
-            case StepUpService.StartOutcome.Throttled throttled ->
+            case StepUp.Result.Throttled throttled ->
                     tooManyAttempts(throttled.retryAfterSeconds());
         };
     }
 
     @Post(value = "/factor", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> factor(HttpRequest<?> request, @Body Map<String, String> body) {
-        StepUpService.FactorOutcome outcome = stepUpService.presentFactor(
+        ContinueStepUp.Result factorResult = stepUpService.presentFactor(
                 RequestCaller.email(request),
                 JsonBody.text(body, "stepUpTicket"),
                 JsonBody.text(body, "proof"));
-        return switch (outcome) {
-            case StepUpService.FactorOutcome.Elevated elevated ->
+        return switch (factorResult) {
+            case ContinueStepUp.Result.Elevated elevated ->
                     HttpResponse.ok(Map.of("status", "ELEVATED"));
-            case StepUpService.FactorOutcome.FactorRequired next ->
+            case ContinueStepUp.Result.FactorRequired next ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.ACCEPTED)
-                            .body(MfaBody.stepUp(next.ticket(), next.nextFactor(), next.challengeData()));
-            case StepUpService.FactorOutcome.WrongProof wrong ->
+                            .body(MfaBody.stepUp(next.ticket(), next.nextFactor().value(), next.challengeData()));
+            case ContinueStepUp.Result.WrongProof wrong ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("status", "WRONG_CODE", "attemptsLeft", wrong.attemptsLeft()));
-            case StepUpService.FactorOutcome.TooManyAttempts tooMany ->
+            case ContinueStepUp.Result.TooManyAttempts tooMany ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("status", "TOO_MANY_ATTEMPTS"));
-            case StepUpService.FactorOutcome.InvalidTicket invalid ->
+            case ContinueStepUp.Result.InvalidTicket invalid ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("status", "INVALID_TICKET"));
-            case StepUpService.FactorOutcome.MissingTicketOrProof missing ->
+            case ContinueStepUp.Result.MissingTicketOrProof missing ->
                     HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
-            case StepUpService.FactorOutcome.Throttled throttled ->
+            case ContinueStepUp.Result.Throttled throttled ->
                     tooManyAttempts(throttled.retryAfterSeconds());
         };
     }

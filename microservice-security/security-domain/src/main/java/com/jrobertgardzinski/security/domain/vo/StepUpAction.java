@@ -52,6 +52,15 @@ public enum StepUpAction {
         return defaultRequirement;
     }
 
+    /**
+     * The action a wire name stands for, built like an address: a name nobody declared is not an
+     * action, and whoever holds such a string hands the use case a supplier of this.
+     */
+    public static StepUpAction of(String wire) {
+        return fromWire(wire)
+                .orElseThrow(() -> new IllegalArgumentException("%s is not a step-up action".formatted(wire)));
+    }
+
     public static Optional<StepUpAction> fromWire(String wire) {
         for (StepUpAction action : values()) {
             if (action.wire.equals(wire)) {

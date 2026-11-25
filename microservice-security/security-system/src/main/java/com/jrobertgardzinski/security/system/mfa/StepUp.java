@@ -11,6 +11,7 @@ import com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.system.password.VerifyPassword;
+import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -42,6 +43,7 @@ public class StepUp {
     private final MfaChain chain;
     private final StepUpStore store;
     private final SessionElevation elevation;
+    private final SourceThrottle sourceThrottle;
 
     public StepUp(
                     StepUpPolicy policy,
@@ -50,7 +52,8 @@ public class StepUp {
                     EnrolledFactorRepository enrolledFactorRepository,
                     MfaChain chain,
                     StepUpStore store,
-                    SessionElevation elevation) {
+                    SessionElevation elevation,
+                    SourceThrottle sourceThrottle) {
         this.policy = policy;
         this.verifyPassword = verifyPassword;
         this.userRepository = userRepository;
@@ -58,6 +61,7 @@ public class StepUp {
         this.chain = chain;
         this.store = store;
         this.elevation = elevation;
+        this.sourceThrottle = sourceThrottle;
     }
 
     public sealed interface Result {
@@ -82,11 +86,40 @@ public class StepUp {
          * cannot be opened until they have a key.
          */
         record NothingToProveWith() implements Result {}
+
+        /** A name nobody declared: no elevation is minted for something nobody would ever spend. */
+        record UnknownAction() implements Result {}
+
+        /** The caller has tried too often in their window; nothing was checked. */
+        record Throttled(long retryAfterSeconds) implements Result {}
     }
 
-    public Result execute(Caller caller, StepUpAction action, String accessToken, Supplier<PlaintextPassword> passwordCandidate) {
+    public Result execute(
+                    Caller caller,
+                    Supplier<StepUpAction> actionCandidate,
+                    String accessToken,
+                    Supplier<PlaintextPassword> passwordCandidate) {
 
         Email email = caller.email();
+
+        // counted against the CALLER, not the address they come from: keyed on the address, one
+        // office shares one budget and one impatient colleague locks the rest out
+        SourceThrottle.Decision decision = sourceThrottle.check(
+                windowOf(caller));
+
+        if (
+                !decision.allowed()
+        ) {
+            return new Result.Throttled(
+                    decision.retryAfterSeconds());
+        }
+
+        StepUpAction action;
+        try {
+            action = actionCandidate.get();
+        } catch (IllegalArgumentException unknown) {
+            return new Result.UnknownAction();
+        }
 
         StepUpRequirement requirement = policy.requirementFor(action);
 
@@ -94,6 +127,8 @@ public class StepUp {
                 requirement == StepUpRequirement.NONE
         ) {
             elevation.elevate(accessToken, action);
+            sourceThrottle.forgive(
+                    windowOf(caller));
             return new Result.Elevated();
         }
 
@@ -136,6 +171,8 @@ public class StepUp {
         ) {
             // nothing further to prove
             elevation.elevate(accessToken, action);
+            sourceThrottle.forgive(
+                    windowOf(caller));
             return new Result.Elevated();
         }
 
@@ -147,5 +184,15 @@ public class StepUp {
                 ticket,
                 enrolled.get(0).type(),
                 pending.challengeData());
+    }
+
+    /**
+     * The window a caller's step-up attempts are counted in, shared by both steps of the chain. A
+     * caller who has just re-proved themselves is forgiven it: the same rule the brute-force guard
+     * follows on a correct password. Without that, a window spent on SUCCESSFUL elevations is the
+     * tightest limit in the service, and it lands on the person doing exactly what they should.
+     */
+    static String windowOf(Caller caller) {
+        return "caller:" + caller.email().value();
     }
 }
