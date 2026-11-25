@@ -4,6 +4,7 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.config.mfa.RecoveryCodeConfig;
 import com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository;
+import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -26,15 +27,47 @@ public class GenerateRecoveryCodes {
     private final EnrolledFactorRepository enrolledFactorRepository;
     private final RecoveryCodeHasher hasher;
     private final RecoveryCodeConfig config;
+    private final SessionElevation sessionElevation;
     private final SecureRandom random = new SecureRandom();
 
     public GenerateRecoveryCodes(
                     EnrolledFactorRepository enrolledFactorRepository,
                     RecoveryCodeHasher hasher,
-                    RecoveryCodeConfig config) {
+                    RecoveryCodeConfig config,
+                    SessionElevation sessionElevation) {
         this.enrolledFactorRepository = enrolledFactorRepository;
         this.hasher = hasher;
         this.config = config;
+        this.sessionElevation = sessionElevation;
+    }
+
+    public sealed interface Result {
+
+        /** The plain codes, shown once. */
+        record Generated(List<String> codes) implements Result {}
+
+        /** The caller has not just re-proved themselves for this action. */
+        record StepUpRequired(StepUpAction action) implements Result {}
+    }
+
+    /**
+     * A fresh set as a signed-in person asks for it. {@code accessToken} is the bearer token as
+     * sent, or null when there was none.
+     */
+    public Result execute(Caller caller, String accessToken) {
+
+        // recovery codes are spare keys: shown once, and each one signs in when a factor is out of
+        // reach. A merely-live session must not be able to mint itself a set and keep them.
+        if (
+                accessToken == null ||
+                !sessionElevation.consume(accessToken, StepUpAction.GENERATE_RECOVERY_CODES)
+        ) {
+            return new Result.StepUpRequired(
+                    StepUpAction.GENERATE_RECOVERY_CODES);
+        }
+
+        return new Result.Generated(
+                execute(caller));
     }
 
     /** The plain codes, shown once; the repository keeps only their normalised hashes. */

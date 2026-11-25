@@ -53,7 +53,8 @@ public class FederatedSignInSteps {
     private final com.jrobertgardzinski.security.system.mfa.FakeEnrolmentChallengeStore enrolmentStore =
             new com.jrobertgardzinski.security.system.mfa.FakeEnrolmentChallengeStore();
     private final com.jrobertgardzinski.security.system.mfa.EnrolFactor enrolFactor =
-            new com.jrobertgardzinski.security.system.mfa.EnrolFactor(registry, enrolmentStore);
+            new com.jrobertgardzinski.security.system.mfa.EnrolFactor(
+                    registry, enrolmentStore, new com.jrobertgardzinski.security.application.OneShotElevations());
     private final com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment confirmEnrolment =
             new com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment(registry, enrolledFactors, enrolmentStore);
     private final FederatedSignIn federatedSignIn = new FederatedSignIn(

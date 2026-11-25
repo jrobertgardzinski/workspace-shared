@@ -336,18 +336,40 @@ public class BeanFactory {
 
     @Singleton
     com.jrobertgardzinski.security.application.mfa.MfaService mfaService(
+            com.jrobertgardzinski.security.system.mfa.ListFactors listFactors,
             com.jrobertgardzinski.security.system.mfa.EnrolFactor enrolFactor,
             com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment confirmEnrolment,
+            com.jrobertgardzinski.security.system.mfa.RemoveFactor removeFactor,
             com.jrobertgardzinski.security.system.mfa.GenerateRecoveryCodes generateRecoveryCodes,
-            com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
-            UserRepository userRepository,
-            com.jrobertgardzinski.security.system.mfa.FactorRegistry factorRegistry,
-            com.jrobertgardzinski.security.system.mfa.MfaCompliance mfaCompliance,
-            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation,
-            com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
+            com.jrobertgardzinski.security.system.mfa.CountUnusedRecoveryCodes countUnusedRecoveryCodes) {
         return new com.jrobertgardzinski.security.application.mfa.MfaService(
-                enrolFactor, confirmEnrolment, generateRecoveryCodes, enrolledFactorRepository,
-                userRepository, factorRegistry, mfaCompliance, sessionElevation, transactionBoundary);
+                listFactors, enrolFactor, confirmEnrolment, removeFactor,
+                generateRecoveryCodes, countUnusedRecoveryCodes);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.system.mfa.ListFactors listFactors(
+            com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
+            com.jrobertgardzinski.security.system.mfa.FactorRegistry factorRegistry) {
+        return new com.jrobertgardzinski.security.system.mfa.ListFactors(
+                enrolledFactorRepository, factorRegistry);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.system.mfa.RemoveFactor removeFactor(
+            UserRepository userRepository,
+            com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
+            com.jrobertgardzinski.security.system.mfa.MfaCompliance mfaCompliance,
+            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation) {
+        return new com.jrobertgardzinski.security.system.mfa.RemoveFactor(
+                userRepository, enrolledFactorRepository, mfaCompliance, sessionElevation);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.system.mfa.CountUnusedRecoveryCodes countUnusedRecoveryCodes(
+            com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository) {
+        return new com.jrobertgardzinski.security.system.mfa.CountUnusedRecoveryCodes(
+                enrolledFactorRepository);
     }
 
     @Singleton
@@ -637,9 +659,10 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.system.mfa.EnrolFactor enrolFactor(
             com.jrobertgardzinski.security.system.mfa.FactorRegistry factorRegistry,
-            com.jrobertgardzinski.security.system.mfa.EnrolmentChallengeStore enrolmentChallengeStore) {
+            com.jrobertgardzinski.security.system.mfa.EnrolmentChallengeStore enrolmentChallengeStore,
+            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation) {
         return new com.jrobertgardzinski.security.system.mfa.EnrolFactor(
-                factorRegistry, enrolmentChallengeStore);
+                factorRegistry, enrolmentChallengeStore, sessionElevation);
     }
 
     @Singleton
@@ -676,9 +699,10 @@ public class BeanFactory {
     com.jrobertgardzinski.security.system.mfa.GenerateRecoveryCodes generateRecoveryCodes(
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
             com.jrobertgardzinski.security.system.mfa.RecoveryCodeHasher recoveryCodeHasher,
-            com.jrobertgardzinski.security.config.mfa.RecoveryCodeConfig recoveryCodeConfig) {
+            com.jrobertgardzinski.security.config.mfa.RecoveryCodeConfig recoveryCodeConfig,
+            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation) {
         return new com.jrobertgardzinski.security.system.mfa.GenerateRecoveryCodes(
-                enrolledFactorRepository, recoveryCodeHasher, recoveryCodeConfig);
+                enrolledFactorRepository, recoveryCodeHasher, recoveryCodeConfig, sessionElevation);
     }
 
     /** Start and continue: assembled together so a sign-in begun by one is completed by the other. */

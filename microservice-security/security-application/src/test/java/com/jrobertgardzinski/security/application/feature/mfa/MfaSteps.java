@@ -68,7 +68,10 @@ public class MfaSteps {
 
     private final FactorRegistry registry = new FactorRegistry(List.of(
             new CodeFactor(emailChannel, raw -> "hash:" + raw, ChallengeCodeConfig.withDefaults(), clock)));
-    private final EnrolFactor enrolFactor = new EnrolFactor(registry, enrolmentStore);
+    private final EnrolFactor enrolFactor = new EnrolFactor(
+            registry, enrolmentStore,
+            // the scenarios enrol past the gate, with the type already in hand
+            new com.jrobertgardzinski.security.application.OneShotElevations());
     private final com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment confirmEnrolment =
             new com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment(registry, enrolledFactors, enrolmentStore);
     private final com.jrobertgardzinski.security.system.mfa.MfaChain mfaChain =
@@ -77,7 +80,8 @@ public class MfaSteps {
     private final com.jrobertgardzinski.security.system.mfa.GenerateRecoveryCodes generateRecoveryCodes =
             new com.jrobertgardzinski.security.system.mfa.GenerateRecoveryCodes(
                     enrolledFactors, raw -> "hash:" + raw,
-                    com.jrobertgardzinski.security.config.mfa.RecoveryCodeConfig.withDefaults());
+                    com.jrobertgardzinski.security.config.mfa.RecoveryCodeConfig.withDefaults(),
+                    new com.jrobertgardzinski.security.application.OneShotElevations());
 
     private final AuthenticationFactory.AuthenticationUseCases useCases = AuthenticationFactory.assemble(
             users, rejections, blocks, sessions,

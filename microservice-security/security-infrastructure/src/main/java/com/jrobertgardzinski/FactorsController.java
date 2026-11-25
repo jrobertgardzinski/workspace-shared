@@ -1,6 +1,12 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.mfa.MfaService;
+import com.jrobertgardzinski.security.system.mfa.RemoveFactor;
+import com.jrobertgardzinski.security.system.mfa.ListFactors;
+import com.jrobertgardzinski.security.system.mfa.EnrolFactor;
+import com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment;
+import com.jrobertgardzinski.security.domain.vo.StepUpAction;
+import com.jrobertgardzinski.security.domain.vo.FactorType;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
@@ -25,7 +31,7 @@ import java.util.Map;
  */
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/account/factors")
-final class FactorsController {
+class FactorsController {
 
     private final MfaService mfaService;
 
@@ -35,79 +41,84 @@ final class FactorsController {
 
     @Get(produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> list(HttpRequest<?> request) {
-        MfaService.Factors factors = mfaService.factors(RequestCaller.email(request));
+        ListFactors.Factors factors = mfaService.factors(RequestCaller.email(request));
         return HttpResponse.ok(Map.of(
-                "have", factors.have().stream()
-                        .map(factor -> Map.of("type", factor.type(), "label", factor.label()))
+                "have", factors.enrolled().stream()
+                        .map(factor -> Map.of("type", factor.type().value(), "label", factor.label()))
                         .toList(),
-                "offered", factors.offered()));
+                "offered", factors.offered().stream()
+                        .map(FactorType::value)
+                        .sorted()
+                        .toList()));
     }
 
     @Post(value = "/{type}/enroll/start", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<Map<String, Object>> start(HttpRequest<?> request, @PathVariable String type,
                                             @Nullable @Body Map<String, String> body) {
-        MfaService.StartEnrolmentOutcome outcome = mfaService.startEnrolment(
+        EnrolFactor.Result started = mfaService.startEnrolment(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 type,
                 body == null ? null : body.get("target"));
-        return switch (outcome) {
+        return switch (started) {
             // a code factor sent a code (no display); a possession factor returns what to show (TOTP URI)
-            case MfaService.StartEnrolmentOutcome.CodeSent sent ->
-                    HttpResponse.<Map<String, Object>>accepted().body(Map.of("status", "ENROLL_CODE_SENT"));
-            case MfaService.StartEnrolmentOutcome.SetupReady ready ->
-                    HttpResponse.<Map<String, Object>>accepted()
-                            .body(Map.of("status", "ENROLL_SETUP", "display", ready.display()));
-            case MfaService.StartEnrolmentOutcome.UnsupportedFactor unsupported ->
+            case EnrolFactor.Result.Started setup -> setup.display() == null
+                    ? HttpResponse.<Map<String, Object>>accepted().body(Map.of("status", "ENROLL_CODE_SENT"))
+                    : HttpResponse.<Map<String, Object>>accepted()
+                            .body(Map.of("status", "ENROLL_SETUP", "display", setup.display()));
+            case EnrolFactor.Result.UnsupportedFactor unsupported ->
                     HttpResponse.badRequest(Map.of("status", "UNSUPPORTED_FACTOR"));
-            case MfaService.StartEnrolmentOutcome.UnreadableFactorType unreadable ->
+            case EnrolFactor.Result.UnreadableFactorType unreadable ->
                     HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
-            case MfaService.StartEnrolmentOutcome.StepUpRequired stepUp ->
+            case EnrolFactor.Result.StepUpRequired stepUp ->
                     stepUpRequired(stepUp.action());
         };
     }
 
     @Post(value = "/{type}/enroll/confirm", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<Map<String, Object>> confirm(HttpRequest<?> request, @PathVariable String type,
                                               @Body Map<String, String> body) {
-        MfaService.ConfirmEnrolmentOutcome outcome = mfaService.confirmEnrolment(
+        ConfirmEnrolment.Result confirmed = mfaService.confirmEnrolment(
                 RequestCaller.email(request),
                 type,
                 body.get("code"));
-        return switch (outcome) {
-            case MfaService.ConfirmEnrolmentOutcome.Enrolled enrolled ->
-                    HttpResponse.ok(Map.of("status", "ENROLLED", "type", enrolled.type()));
-            case MfaService.ConfirmEnrolmentOutcome.WrongProof wrong ->
+        return switch (confirmed) {
+            case ConfirmEnrolment.Result.Enrolled enrolled ->
+                    HttpResponse.ok(Map.of("status", "ENROLLED", "type", enrolled.type().value()));
+            case ConfirmEnrolment.Result.WrongProof wrong ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("status", "WRONG_CODE"));
-            case MfaService.ConfirmEnrolmentOutcome.NoPendingEnrolment none ->
+            case ConfirmEnrolment.Result.NoPendingEnrolment none ->
                     HttpResponse.badRequest(Map.of("status", "NO_PENDING_ENROLMENT"));
-            case MfaService.ConfirmEnrolmentOutcome.UnreadableFactorType unreadable ->
+            case ConfirmEnrolment.Result.UnreadableFactorType unreadable ->
                     HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
         };
     }
 
     @Delete(value = "/{type}", produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<Map<String, Object>> remove(HttpRequest<?> request, @PathVariable String type) {
-        MfaService.RemoveFactorOutcome outcome = mfaService.removeFactor(
+        RemoveFactor.Result removal = mfaService.removeFactor(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 type);
-        return switch (outcome) {
-            case MfaService.RemoveFactorOutcome.Removed removed ->
+        return switch (removal) {
+            case RemoveFactor.Result.Removed removed ->
                     HttpResponse.ok(Map.of("status", "REMOVED"));
-            case MfaService.RemoveFactorOutcome.WouldBreakFloor floor ->
+            case RemoveFactor.Result.WouldBreakFloor floor ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.CONFLICT)
                             .body(Map.of("status", "WOULD_BREAK_MFA_FLOOR"));
-            case MfaService.RemoveFactorOutcome.UnreadableFactorType unreadable ->
+            case RemoveFactor.Result.UnreadableFactorType unreadable ->
                     HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
-            case MfaService.RemoveFactorOutcome.StepUpRequired stepUp ->
+            case RemoveFactor.Result.StepUpRequired stepUp ->
                     stepUpRequired(stepUp.action());
         };
     }
 
-    private static HttpResponse<Map<String, Object>> stepUpRequired(String action) {
+    private static HttpResponse<Map<String, Object>> stepUpRequired(StepUpAction action) {
         return HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
-                .body(Map.of("status", "STEP_UP_REQUIRED", "action", action));
+                .body(Map.of("status", "STEP_UP_REQUIRED", "action", action.wire()));
     }
 }

@@ -7,6 +7,7 @@ import com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * The second half of an enrolment: one correct proof against what {@link EnrolFactor} began, and
@@ -35,6 +36,22 @@ public class ConfirmEnrolment {
         record WrongProof() implements Result {}
 
         record NoPendingEnrolment() implements Result {}
+
+        /** Missing or blank: a factor type that cannot even be constructed. */
+        record UnreadableFactorType() implements Result {}
+    }
+
+    /** A confirmation as it arrives from outside; what can be read goes on to the proof itself. */
+    public Result execute(Caller caller, Supplier<FactorType> typeCandidate, String proof) {
+
+        FactorType type;
+        try {
+            type = typeCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableFactorType();
+        }
+
+        return execute(caller, type, proof);
     }
 
     public Result execute(Caller caller, FactorType type, String proof) {

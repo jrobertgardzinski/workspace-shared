@@ -40,7 +40,7 @@ class EnrolmentAttemptsTest {
         FactorRegistry registry = new FactorRegistry(List.of(new CodeFactor(
                 channel, raw -> "hash:" + raw, ChallengeCodeConfig.withDefaults(), Clock.systemUTC())));
         FakeEnrolmentChallengeStore pending = new FakeEnrolmentChallengeStore();
-        EnrolFactor enrolFactor = new EnrolFactor(registry, pending);
+        EnrolFactor enrolFactor = new EnrolFactor(registry, pending, org.mockito.Mockito.mock(SessionElevation.class));
         ConfirmEnrolment confirmEnrolment = new ConfirmEnrolment(registry, new FakeEnrolledFactorRepository(), pending);
 
         enrolFactor.execute(new Caller(USER), FactorType.EMAIL_CODE, USER.value());
@@ -65,7 +65,7 @@ class EnrolmentAttemptsTest {
         FactorRegistry registry = new FactorRegistry(List.of(new CodeFactor(
                 channel, raw -> "hash:" + raw, ChallengeCodeConfig.withDefaults(), Clock.systemUTC())));
         FakeEnrolmentChallengeStore pending = new FakeEnrolmentChallengeStore();
-        EnrolFactor enrolFactor = new EnrolFactor(registry, pending);
+        EnrolFactor enrolFactor = new EnrolFactor(registry, pending, org.mockito.Mockito.mock(SessionElevation.class));
         ConfirmEnrolment confirmEnrolment = new ConfirmEnrolment(registry, new FakeEnrolledFactorRepository(), pending);
 
         enrolFactor.execute(new Caller(USER), FactorType.EMAIL_CODE, USER.value());

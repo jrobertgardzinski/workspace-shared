@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.mfa.MfaService;
+import com.jrobertgardzinski.security.system.mfa.GenerateRecoveryCodes;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -21,7 +22,7 @@ import java.util.Map;
  */
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/account/recovery-codes")
-final class RecoveryCodesController {
+class RecoveryCodesController {
 
     private final MfaService mfaService;
 
@@ -30,16 +31,17 @@ final class RecoveryCodesController {
     }
 
     @Post(produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<Map<String, Object>> generate(HttpRequest<?> request) {
-        MfaService.GenerateRecoveryCodesOutcome outcome = mfaService.generateRecoveryCodes(
+        GenerateRecoveryCodes.Result result = mfaService.generateRecoveryCodes(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request));
-        return switch (outcome) {
-            case MfaService.GenerateRecoveryCodesOutcome.Generated generated ->
+        return switch (result) {
+            case GenerateRecoveryCodes.Result.Generated generated ->
                     HttpResponse.ok(Map.of("status", "GENERATED", "codes", generated.codes()));
-            case MfaService.GenerateRecoveryCodesOutcome.StepUpRequired stepUp ->
+            case GenerateRecoveryCodes.Result.StepUpRequired stepUp ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action()));
+                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action().wire()));
         };
     }
 

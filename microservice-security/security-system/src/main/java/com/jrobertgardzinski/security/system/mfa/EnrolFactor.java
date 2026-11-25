@@ -3,8 +3,10 @@ package com.jrobertgardzinski.security.system.mfa;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
+import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Begins the enrolment of a new factor for a signed-in user: a code factor sends a code to the
@@ -17,12 +19,15 @@ public class EnrolFactor {
 
     private final FactorRegistry registry;
     private final EnrolmentChallengeStore pending;
+    private final SessionElevation sessionElevation;
 
     public EnrolFactor(
                     FactorRegistry registry,
-                    EnrolmentChallengeStore pending) {
+                    EnrolmentChallengeStore pending,
+                    SessionElevation sessionElevation) {
         this.registry = registry;
         this.pending = pending;
+        this.sessionElevation = sessionElevation;
     }
 
     public sealed interface Result {
@@ -31,6 +36,57 @@ public class EnrolFactor {
         record Started(String display) implements Result {}
 
         record UnsupportedFactor() implements Result {}
+
+        /** Missing or blank: a factor type that cannot even be constructed. */
+        record UnreadableFactorType() implements Result {}
+
+        /** The caller has not just re-proved themselves for this action. */
+        record StepUpRequired(StepUpAction action) implements Result {}
+    }
+
+    /**
+     * An enrolment as a signed-in person asks for it. {@code accessToken} is the bearer token as
+     * sent, or null when there was none; {@code target} is where a code factor should send its
+     * codes, or null for the caller's own address. What passes the gate goes on to
+     * {@link #execute(Caller, FactorType, String)}.
+     */
+    public Result execute(Caller caller, String accessToken, Supplier<FactorType> typeCandidate, String target) {
+
+        // the type is read BEFORE the elevation is spent: the elevation is one-shot, and a typo in
+        // the factor type used to cost the whole step-up chain and then answer "unsupported"
+        FactorType type;
+        try {
+            type = typeCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableFactorType();
+        }
+
+        if (
+                registry.forType(type).isEmpty()
+        ) {
+            return new Result.UnsupportedFactor();
+        }
+
+        // enrolling a factor rewrites the sign-in chain, so a merely-live (possibly stolen) session
+        // must step up first: otherwise a thief adds a factor they hold and locks the owner out.
+        // Guarding the start alone is enough: the confirmation needs a pending enrolment, and only
+        // a guarded start mints one.
+        if (
+                accessToken == null ||
+                !sessionElevation.consume(accessToken, StepUpAction.ENROL_FACTOR)
+        ) {
+            return new Result.StepUpRequired(
+                    StepUpAction.ENROL_FACTOR);
+        }
+
+        // the e-mail factor's code always goes to the caller's OWN, already verified address, never
+        // to a target the request names: a thief would point the codes at their own inbox
+        String destination =
+                FactorType.EMAIL_CODE.equals(type) || target == null
+                        ? caller.email().value()
+                        : target;
+
+        return execute(caller, type, destination);
     }
 
     public Result execute(Caller caller, FactorType type, String target) {

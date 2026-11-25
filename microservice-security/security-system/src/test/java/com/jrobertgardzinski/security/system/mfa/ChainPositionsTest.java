@@ -45,7 +45,7 @@ class ChainPositionsTest {
                 new CodeFactor(sms, raw -> "hash:" + raw, ChallengeCodeConfig.withDefaults(), Clock.systemUTC())));
         FakeEnrolledFactorRepository factors = new FakeEnrolledFactorRepository();
         FakeEnrolmentChallengeStore pending = new FakeEnrolmentChallengeStore();
-        EnrolFactor enrolFactor = new EnrolFactor(registry, pending);
+        EnrolFactor enrolFactor = new EnrolFactor(registry, pending, org.mockito.Mockito.mock(SessionElevation.class));
         ConfirmEnrolment confirmEnrolment = new ConfirmEnrolment(registry, factors, pending);
 
         enrolFully(enrolFactor, confirmEnrolment, FactorType.EMAIL_CODE, "chain@example.com", email);
