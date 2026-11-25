@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.session.SessionService;
+import com.jrobertgardzinski.security.system.session.RefreshSession;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -41,22 +42,24 @@ public class RefreshController {
     }
 
     @Post(consumes = MediaType.ALL, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     public HttpResponse<Map<String, Object>> refresh(HttpRequest<?> request) {
         Optional<String> presentedToken = refreshCookies.read(request);
         if (presentedToken.isEmpty()) {
             return HttpResponse.status(HttpStatus.UNAUTHORIZED);
         }
 
-        SessionService.RefreshOutcome outcome = sessionService.refresh(presentedToken.get());
+        RefreshSession.Result result = sessionService.refresh(presentedToken.get());
 
-        return switch (outcome) {
-            case SessionService.RefreshOutcome.Refreshed refreshed ->
-                    HttpResponse.ok(Map.<String, Object>of("accessToken", refreshed.accessToken()))
-                            .cookie(refreshCookies.issue(refreshed.refreshToken()));
+        return switch (result) {
+            case RefreshSession.Result.Refreshed refreshed ->
+                    HttpResponse.ok(Map.<String, Object>of(
+                                    "accessToken", refreshed.sessionTokens().plainAccessToken()))
+                            .cookie(refreshCookies.issue(refreshed.sessionTokens().plainRefreshToken()));
             // one answer for all three: why a refresh token stopped working is nobody's business
             // but the service's
-            case SessionService.RefreshOutcome.Expired _, SessionService.RefreshOutcome.NotFound _,
-                 SessionService.RefreshOutcome.ReuseDetected _ ->
+            case RefreshSession.Result.Expired _, RefreshSession.Result.NotFound _,
+                 RefreshSession.Result.ReuseDetected _ ->
                     HttpResponse.status(HttpStatus.UNAUTHORIZED);
         };
     }

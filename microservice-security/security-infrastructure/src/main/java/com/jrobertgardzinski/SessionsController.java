@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.session.SessionService;
+import com.jrobertgardzinski.security.domain.vo.ActiveSession;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
@@ -22,7 +23,7 @@ import java.util.Map;
 // controllers do blocking work (JDBC, the mail service's HTTP client) — keep it off the event loop
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/sessions")
-final class SessionsController {
+class SessionsController {
 
     private final SessionService sessionService;
 
@@ -39,14 +40,15 @@ final class SessionsController {
     }
 
     @Post(value = "/revoke-all", consumes = MediaType.ALL, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     public HttpResponse<Map<String, Object>> revokeAll(HttpRequest<?> request) {
         sessionService.revokeAll(RequestCaller.email(request));
         return HttpResponse.ok(Map.of("status", "ALL_SESSIONS_REVOKED"));
     }
 
-    private static Map<String, Object> toJson(SessionService.Session session) {
+    private static Map<String, Object> toJson(ActiveSession session) {
         return Map.of(
-                "family", session.family().toString(),
-                "expiresAt", session.expiresAt().toString());
+                "family", session.family().value().toString(),
+                "expiresAt", session.refreshTokenExpiration().value().toString());
     }
 }

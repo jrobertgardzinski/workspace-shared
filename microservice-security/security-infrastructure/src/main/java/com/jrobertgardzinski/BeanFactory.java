@@ -290,10 +290,9 @@ public class BeanFactory {
             RefreshSession refreshSession,
             Logout logout,
             ListActiveSessions listActiveSessions,
-            RevokeAllSessions revokeAllSessions,
-            com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
+            RevokeAllSessions revokeAllSessions) {
         return new com.jrobertgardzinski.security.application.session.SessionService(
-                refreshSession, logout, listActiveSessions, revokeAllSessions, transactionBoundary);
+                refreshSession, logout, listActiveSessions, revokeAllSessions);
     }
 
     @Singleton

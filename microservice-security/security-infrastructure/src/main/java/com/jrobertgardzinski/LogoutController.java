@@ -19,7 +19,7 @@ import java.util.Map;
 // controllers do blocking work (JDBC, the mail service's HTTP client) — keep it off the event loop
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/logout")
-final class LogoutController {
+class LogoutController {
 
     private final SessionService sessionService;
     private final RefreshCookies refreshCookies;
@@ -30,6 +30,7 @@ final class LogoutController {
     }
 
     @Post(consumes = MediaType.ALL, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     public HttpResponse<Map<String, Object>> logout(HttpRequest<?> request) {
         refreshCookies.read(request).ifPresent(sessionService::logout);
         return HttpResponse.ok(Map.<String, Object>of("status", "LOGGED_OUT")).cookie(refreshCookies.clear());
