@@ -1247,6 +1247,23 @@ jak w `273f693`.
         jeden port (`AccessTokenMintPort`). Robert nie rozstrzygał przy tym samego kroku 8: §5
         planu jest z tym kierunkiem sprzeczny i czeka na skreślenie albo potwierdzenie.
       - glue Cucumbera w `security-application` nadal woła use case'y wprost, nie serwisy.
+      - GRANICA TRANSAKCJI (werdykt Roberta 2026-11-25: „UseCase powinien być transaction boundary
+        out of the box, bez potrzeby owijania go w potworki typu TransactionBoundary"). Stan z tego
+        dnia: 21 wywołań `transactionBoundary.execute` w 10 serwisach. 17 owija dokładnie jedno
+        wywołanie use case'u i znika 1:1. 4 owijają coś, co use case'em nie jest
+        (`RegistrationService#registerAndNotify`; w `MfaService` sprawdzenie progu razem
+        z usunięciem czynnika; w `AdminService` `enrolledFactorRepository.removeAll`;
+        w `AccountService` `registrationNoticeNotifier.sendAlreadyRegistered`) i przy tej regule
+        stają się use case'ami albo wchodzą do istniejących. 3 wywołania w infrze owijają metody
+        serwisu kasacji. MECHANIZM OTWARTY, niesprawdzony próbką: adnotacja transakcji na metodzie
+        fabrycznej w `BeanFactory` zostawia `system` bez adnotacji, ale procesor Micronaut 5.1.10
+        domyślnie odmawia proxy dla klasy z argumentami konstruktora („The produced type from a
+        factory which has AOP proxy advice specified must define an accessible no arguments
+        constructor", obejście: `Around.ProxyTargetConstructorMode`), a tryb bez `DataSource` nie
+        ma menedżera transakcji.
+      - `IpAddress` JAK `Email` (werdykt Roberta 2026-11-25: „powinno być tworzone jak Email, przez
+        Supplier i factory method"): `IpAddress.of` i `Supplier<IpAddress>` w use case'ach. Tego
+        dnia `new IpAddress(…)` stoi w 8 miejscach w application, 6 w infrze i 39 w testach.
 - [x] JEDNO REPOZYTORIUM PER ENCJA (2026-11-24; werdykt Roberta: „jedno repo per encja wystarczy.
       Teraz jest jedno repo per usecase i wygląda chujowo", plan zatwierdzony „w 100%"). Było 11
       portów (po jednym na TABELĘ, dopisywane od czerwca do września z każdą funkcją), jest 6;
