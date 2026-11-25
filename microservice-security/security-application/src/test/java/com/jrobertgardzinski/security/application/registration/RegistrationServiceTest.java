@@ -52,7 +52,9 @@ class RegistrationServiceTest {
                         new CreatePasswordHash(new FakeHashAlgorithm(), PasswordPolicy::withDefaults)),
                 new RequestEmailVerification(
                         users,
-                        (email, token) -> verificationLinks.add(email.value())),
+                        (email, token) -> verificationLinks.add(email.value()),
+                        // registration asks for the link directly; this window is the stranger's
+                        new SourceThrottle(0, Duration.ofMinutes(15), clock)),
                 users,
                 email -> alreadyRegisteredNotices.add(email.value()),
                 new EmailPolicy(),

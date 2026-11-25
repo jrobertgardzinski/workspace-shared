@@ -298,11 +298,9 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.application.verification.VerificationService verificationService(
             RequestEmailVerification requestEmailVerification,
-            VerifyEmail verifyEmail,
-            @Named("verification") SourceThrottle throttle,
-            com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
+            VerifyEmail verifyEmail) {
         return new com.jrobertgardzinski.security.application.verification.VerificationService(
-                requestEmailVerification, verifyEmail, throttle, transactionBoundary);
+                requestEmailVerification, verifyEmail);
     }
 
     @Singleton
@@ -769,8 +767,10 @@ public class BeanFactory {
 
     @Singleton
     RequestEmailVerification requestEmailVerification(
-            UserRepository userRepository, EmailVerificationNotifier notifier) {
-        return new RequestEmailVerification(userRepository, notifier);
+            UserRepository userRepository,
+            EmailVerificationNotifier notifier,
+            @Named("verification") SourceThrottle throttle) {
+        return new RequestEmailVerification(userRepository, notifier, throttle);
     }
 
     @Singleton

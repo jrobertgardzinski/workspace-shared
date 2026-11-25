@@ -7,6 +7,7 @@ import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Completes e-mail verification: a matching, unused token that is still fresh marks the address
@@ -39,9 +40,19 @@ public class VerifyEmail {
         record TokenNotFound() implements Result {}
 
         record TokenExpired() implements Result {}
+
+        /** Missing or blank: a token that cannot even be constructed is simply not a valid token. */
+        record UnreadableToken() implements Result {}
     }
 
-    public Result execute(VerificationToken token) {
+    public Result execute(Supplier<VerificationToken> tokenCandidate) {
+
+        VerificationToken token;
+        try {
+            token = tokenCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableToken();
+        }
 
         Optional<UserRepository.PendingVerification> pendingVerification =
                 userRepository.completeVerification(token);

@@ -2,7 +2,6 @@ package com.jrobertgardzinski.security.application.verification;
 
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
-import com.jrobertgardzinski.security.application.PassThroughTransactionBoundary;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
 import com.jrobertgardzinski.security.system.verification.RequestEmailVerification;
@@ -37,24 +36,25 @@ class VerificationServiceTest {
 
     private VerificationService service(int maxPerWindow) {
         return new VerificationService(
-                new RequestEmailVerification(users, (email, token) -> mailedTokens.add(token.value())),
-                new VerifyEmail(users, Duration.ofHours(48), clock),
-                new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock),
-                new PassThroughTransactionBoundary());
+                new RequestEmailVerification(
+                        users,
+                        (email, token) -> mailedTokens.add(token.value()),
+                        new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock)),
+                new VerifyEmail(users, Duration.ofHours(48), clock));
     }
 
     @Test
     void the_mailed_token_verifies_the_address_once() {
-        assertInstanceOf(VerificationService.RequestOutcome.LinkSent.class, service.requestLink(ADDRESS, SOURCE));
+        assertInstanceOf(RequestEmailVerification.Result.LinkSent.class, service.requestLink(ADDRESS, SOURCE));
         String token = mailedTokens.get(0);
 
-        VerificationService.VerifyOutcome.Verified verified = assertInstanceOf(
-                VerificationService.VerifyOutcome.Verified.class,
+        VerifyEmail.Result.Verified verified = assertInstanceOf(
+                VerifyEmail.Result.Verified.class,
                 service.verify(token));
-        assertEquals(ADDRESS, verified.email());
+        assertEquals(ADDRESS, verified.email().value());
         assertTrue(users.isVerified(Email.of(ADDRESS)));
 
-        assertInstanceOf(VerificationService.VerifyOutcome.TokenNotFound.class, service.verify(token));
+        assertInstanceOf(VerifyEmail.Result.TokenNotFound.class, service.verify(token));
     }
 
     @Test
@@ -62,13 +62,13 @@ class VerificationServiceTest {
         users.markVerified(Email.of(ADDRESS));
 
         assertInstanceOf(
-                VerificationService.RequestOutcome.AlreadyVerified.class,
+                RequestEmailVerification.Result.AlreadyVerified.class,
                 service.requestLink(ADDRESS, SOURCE));
         assertInstanceOf(
-                VerificationService.RequestOutcome.UnreadableEmail.class,
+                RequestEmailVerification.Result.UnreadableEmail.class,
                 service.requestLink("not-an-address", SOURCE));
         assertInstanceOf(
-                VerificationService.RequestOutcome.UnreadableEmail.class,
+                RequestEmailVerification.Result.UnreadableEmail.class,
                 service.requestLink(null, SOURCE));
 
         assertTrue(mailedTokens.isEmpty());
@@ -80,15 +80,24 @@ class VerificationServiceTest {
         throttled.requestLink(ADDRESS, SOURCE);
 
         assertInstanceOf(
-                VerificationService.RequestOutcome.Throttled.class,
+                RequestEmailVerification.Result.Throttled.class,
                 throttled.requestLink("another@example.com", SOURCE));
 
         assertEquals(1, mailedTokens.size());
     }
 
     @Test
+    void a_source_that_is_not_an_address_is_a_refusal_not_an_exception() {
+        assertInstanceOf(
+                RequestEmailVerification.Result.UnreadableIpAddress.class,
+                service.requestLink(ADDRESS, "not-an-address"));
+
+        assertTrue(mailedTokens.isEmpty());
+    }
+
+    @Test
     void a_token_that_cannot_be_constructed_is_unreadable_not_an_exception() {
-        assertInstanceOf(VerificationService.VerifyOutcome.UnreadableToken.class, service.verify(null));
-        assertInstanceOf(VerificationService.VerifyOutcome.UnreadableToken.class, service.verify(" "));
+        assertInstanceOf(VerifyEmail.Result.UnreadableToken.class, service.verify(null));
+        assertInstanceOf(VerifyEmail.Result.UnreadableToken.class, service.verify(" "));
     }
 }
