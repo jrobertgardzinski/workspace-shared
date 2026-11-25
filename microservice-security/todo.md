@@ -1186,67 +1186,81 @@ jak w `273f693`.
       Granica tego testu: czyta źródła, więc widzi bramkę na poziomie SERWISU, nie metody; bramkę
       w konkretnej metodzie pilnują testy serwisów.
       KROK 7 (docs) ZROBIONY: `Readme.md` mówi, że przez pomost idzie każdy kontroler i filtr.
+      KROK 6 ZROBIONY 2026-11-25 (Robert o kształcie i o kroku 8: „Rób jak uważasz"). Poza
+      adapterami i `BeanFactory` żadna klasa infrastruktury nie woła już use case'u.
+      - `security-system/account`: `AccountDeletionSaga`, maszyna stanów bez logów i bez JSON-a.
+        `begin(AccountClosure)` → `Begun`: `Announced`, `AlreadyUnderWay`, `DeletedAtOnce`;
+        `completePurge(UUID, Supplier<Email>)` → `Completion`: `Completed`,
+        `ContentErasedAfterCompensation`, `NoRunningDeletion`, `UnreadableEmail`;
+        `compensate(UUID, Supplier<Email>)` → `Compensation`: `Compensated`, `NoRunningDeletion`,
+        `UnreadableEmail`; `compensateOverdue()` → `List<Email>`. Obok dwa porty: nowy
+        `ClosureAnnouncer` (`announce`, `goodbye`, `apology`) i `AccountDeletionSagaStore`,
+        przeniesiony z `infra/persistence` jak był (nadal `String email`).
+      - `security-config/account`: `AccountDeletionConfig(purgeTimeout, awaitPortalPurge)`. Oba
+        `@Value` i komentarz o 12 minutach są teraz w `BeanFactory#accountDeletionConfig`.
+      - `AccountDeletionService`: `completePurge(UUID, String)`, `compensate(UUID, String)`,
+        `compensateOverdue()` → `List<String>`, `deleteNeverVerified(String)`. Cienkie, w kształcie
+        próbki opisanej niżej: budują adres, wołają sagę albo `DeleteAccount`, oddają ICH wynik.
+      - infrastruktura: `OutboxClosureAnnouncer` (tematy i JSON faktu oraz obu maili, kod
+        przeniesiony bez zmian, pakty zielone); `AccountDeletionOrchestrator` skurczony do adaptera
+        `ContentPurge` (woła `saga.begin`, loguje dwa nietypowe wyniki); `OffboardingOutcomeListener`,
+        `AccountDeletionTimeouts` i `UnverifiedAccountReaper` wołają serwis i logują jego wynik.
+      ODSTĘPSTWA OD PORANNEJ PROPOZYCJI (wszystkie moje, do oceny Roberta):
+      - serwis oddaje wynik sagi (`AccountDeletionSaga.Completion`/`Compensation`), bez własnych
+        `PurgeOutcome`/`CompensationOutcome`: po uwadze Roberta o kształcie serwisów (niżej);
+      - `sagaId` idzie do serwisu jako `UUID`, nie `String` (`UUID` to klasa standardowa, tak też
+        chciał §4 planu); parsowanie z ostrzeżeniami zostało w listenerze;
+      - adres w `completePurge`/`compensate` idzie jako `Supplier<Email>`, a saga nazywa
+        `UnreadableEmail`. Bez tego wynik z portalu z adresem nie do zbudowania rzucałby wyjątek z
+        listenera, a ten po 10 ponowieniach pauzuje partycję: jedna zepsuta wiadomość
+        zatrzymywałaby wszystkie kasacje;
+      - nowe metody serwisu NIE otwierają transakcji. Trzyma ją, jak dotąd, listener (zajęcie id
+        wyniku musi pójść w tej samej jednostce pracy co krok sagi), timer i reaper.
+      ZMIANY ZACHOWANIA (drut, tematy i treść logów bez zmian):
+      - logi: cztery linie o wyniku z portalu pisze teraz logger `OffboardingOutcomeListener`
+        (w tym `CONTENT ERASED AFTER COMPENSATION`), linię o przeterminowanej kasacji logger
+        `AccountDeletionTimeouts`, a dwie zostały w `AccountDeletionOrchestrator`. W posiadłości
+        żadna reguła alertu ani dashboard nie filtruje po nazwie loggera (sprawdzone grepem);
+      - adres z wyniku portalu przechodzi przez `Email.of`, zanim trafi do magazynu sagi: domena
+        małymi literami. Wiersze sagi są zapisywane z `Email.value()`, więc echo własnego faktu
+        jest identyczne; różnicę zobaczy tylko wynik opublikowany ręcznie z inną wielkością liter;
+      - wynik z adresem, którego domena nie zbuduje, kończy się tą samą linią „matched no running
+        deletion; ignoring", ale magazyn nie jest już pytany;
+      - linia o przeterminowanej kasacji wychodzi po powrocie z transakcji sweepa, nie w jej środku.
+      Zielone: pełne `verify` z Dockerem, 20 + 42 + 139 + 137 + 345, zero pominiętych (razem z
+      próbką niżej). Nowe testy: `AccountDeletionSagaTest`
+      (11) w `system`, pięć w `AccountDeletionServiceTest`; `AccountDeletionLoggingTest` przepisany
+      (każda z trzech linii przez tego, kto ją teraz pisze), siedem klas testów infrastruktury
+      przepiętych.
+      KROK 8 SKREŚLONY 2026-11-25 (decyzja moja, z upoważnienia „Rób jak uważasz"; do potwierdzenia
+      przy przeglądzie). Plan chciał porty MFA z `system` do `domain`; scalona tego dnia gałąź
+      `worktree-domain-ports-move` ustawiła regułę odwrotną: w domenie jeden port
+      (`AccessTokenMintPort`), reszta przy swoich use case'ach w `system`. Porty MFA już tam leżą,
+      więc nie ma czego przenosić, a oba porty z kroku 6 poszły tą samą regułą do `system/account`.
+      §5 planu jest nieaktualny.
+      KSZTAŁT SERWISU DO PRZERÓBKI (uwaga Roberta 2026-11-25 o `PasswordResetService#requestLink`:
+      „wygląda to chujowo. Spodziewałem się prostszej konstrukcji, typu: tworzenie obiektów
+      domenowych, potem odpalenie jednego dużego usecase i zwrócenie wyniku"; o `BrokenRule`
+      i `TransactionBoundary`: „Potrzebujemy ich?! … Po prostu źle wyglądają").
+      PRÓBKA zrobiona TYLKO na `requestLink`, reszta serwisów czeka na „zatwierdzam":
+      - `RequestPasswordReset.execute(Supplier<Email>, IpAddress)` jest dużym use case'em: sam liczy
+        okno throttla (`Throttled`), sam nazywa adres nie do zbudowania (`UnreadableEmail`), potem
+        `UserNotFound` albo `LinkSent`. Kolejność jak dotąd: zły adres też kosztuje okno;
+      - `PasswordResetService#requestLink` to jedno wywołanie i oddaje `RequestPasswordReset.Result`;
+        lustrzany `RequestOutcome` i `switch`, który go przepisywał, zniknęły;
+      - CENA: kontroler robi `switch` po `RequestPasswordReset.Result`, czyli znów importuje typ
+        wyniku z `system` (jak przed 24.11). Przy wynikach, które niosą VO, będzie wołał `.value()`.
+      Co z tego wynika dla reszty, jeśli kształt przejdzie: `Outcome` w serwisach znikają, a z nimi
+      `BrokenRule` (zamiana błąd + polityka → kod + parametr wraca do kontrolera jako kształt
+      JSON-a, gdzie była przed 24.11); bramki step-up i roli, throttle i odczyty repozytoriów, które
+      dziś siedzą w serwisach, schodzą do use case'ów w `system`. Dwa dalsze werdykty z tego samego
+      dnia są w punktach GRANICA TRANSAKCJI i `IpAddress` JAK `Email` niżej; próbka ma jeszcze
+      owijkę `transactionBoundary.execute` i `new IpAddress(…)`.
       ZOSTAŁO:
-      - krok 6: `AccountDeletionOrchestrator` (saga, pakty, Kafka) i `UnverifiedAccountReaper`,
-        jedyne klasy infrastruktury poza adapterami i `BeanFactory`, które wołają use case
-        (`DeleteAccount`). Najwyższe ryzyko w planie, NIERUSZONE: wchodzi w `system`/`config`
-        nowymi typami, więc najpierw kształt do werdyktu (niżej), potem budowa.
-
-        PROPOZYCJA KSZTAŁTU KROKU 6 (2026-11-25, czeka na „Koduj"; różni się od §4 planu w jednym:
-        port `ContentPurge` i `StartAccountDeletion` zostają NIETKNIĘTE):
-
-        ```java
-        // security-config
-        public record AccountDeletionConfig(Duration purgeTimeout, boolean awaitPortalPurge) {}
-
-        // security-system/account: dwa porty obok use case'u, który nimi steruje
-        public interface AccountDeletionSagaStore { /* przeniesiony z infra/persistence jak jest */ }
-
-        public interface ClosureAnnouncer {
-            void announce(AccountClosure closure, UUID sagaId, Optional<UserId> userId);
-            void goodbye(Email to);     // ACCOUNT_DELETED
-            void apology(Email to);     // ACCOUNT_DELETION_FAILED
-        }
-
-        // security-system/account: maszyna stanów, bez logów i bez JSON-a
-        public class AccountDeletionSaga {
-            public sealed interface Begun        { Announced, AlreadyUnderWay, DeletedAtOnce }
-            public sealed interface Completion   { Completed, ContentErasedAfterCompensation, NoRunningDeletion }
-            public sealed interface Compensation { Compensated, NoRunningDeletion }
-
-            public Begun begin(AccountClosure closure)
-            public Completion completePurge(UUID sagaId, Email email)
-            public Compensation compensate(UUID sagaId, Email email)
-            public List<Email> compensateOverdue()
-        }
-
-        // security-application/account: Stringi z Kafki i z zegara
-        AccountDeletionService.completePurge(String sagaId, String email)   // → PurgeOutcome
-        AccountDeletionService.compensate(String sagaId, String email)      // → CompensationOutcome
-        AccountDeletionService.compensateOverdue()                          // → List<String>
-        ```
-
-        W infrastrukturze zostają: `OutboxClosureAnnouncer` (tematy i JSON faktu oraz obu maili,
-        bajt w bajt; pilnują pakty), `AccountDeletionOrchestrator` skurczony do adaptera
-        `ContentPurge` (woła `saga.begin`, loguje wynik; zachowuje nazwę, `@Value` z `12m` i ich
-        komentarz, na które powołuje się `SagaTimingContractTest` w portalu), `OffboardingOutcome
-        Listener` i `AccountDeletionTimeouts` (wołają serwis, logują wynik z maskowaniem adresu).
-        CENA: 5 linii logów z `LOG.error`/`warn`/`info` przechodzi z jednej klasy do trzech (logger
-        zmienia nazwę; `AccountDeletionLoggingTest` do przepisania), 8 klas testów budujących lub
-        mockujących orkiestrator do przepięcia. Deduplikacja po id wyniku (`ProcessedOutcomes`)
-        zostaje w listenerze. `UnverifiedAccountReaper` dostaje jedną metodę serwisu
-        (`AccountDeletionService.deleteNeverVerified(String email)`).
-        ALTERNATYWA (wierna §4 planu): saga sama implementuje `ContentPurge`, a port oddaje
-        `Begun`, więc `StartAccountDeletion` dostaje `Result`. Czyściej (żadnego adaptera w
-        infrze), drożej: zmienia sygnaturę portu domeny i use case'u, które dziś są `void`.
-      - krok 8: DO PONOWNEJ DECYZJI ROBERTA. Plan chciał porty MFA z `system` do `domain`, a gałąź
-        `worktree-domain-ports-move` (inna sesja, 2026-11-24) przeniosła porty odwrotnie: z
-        `domain.port` do pakietów use case'ów w `system`. Gałąź SCALONA z mainem 2026-11-25 na
-        polecenie Roberta („ja na main siedzę, więc wolałbym mieć wszystko w jednym miejscu"), więc
-        kod na mainie idzie dziś w jej kierunku: pakietu `domain.port` nie ma, w domenie został
-        jeden port (`AccessTokenMintPort`). Robert nie rozstrzygał przy tym samego kroku 8: §5
-        planu jest z tym kierunkiem sprzeczny i czeka na skreślenie albo potwierdzenie.
       - glue Cucumbera w `security-application` nadal woła use case'y wprost, nie serwisy.
+      - `../portal/PODRECZNIK.md` (wiersze 283 i 1158) wskazuje `AccountDeletionOrchestrator` jako
+        miejsce maszyny stanów sagi i jako lekturę („191 linii"); od kroku 6 to
+        `security-system/…/account/AccountDeletionSaga`. Inne repozytorium, nieruszone.
       - GRANICA TRANSAKCJI (werdykt Roberta 2026-11-25: „UseCase powinien być transaction boundary
         out of the box, bez potrzeby owijania go w potworki typu TransactionBoundary"). Stan z tego
         dnia: 21 wywołań `transactionBoundary.execute` w 10 serwisach. 17 owija dokładnie jedno

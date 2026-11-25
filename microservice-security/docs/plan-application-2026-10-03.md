@@ -3,8 +3,12 @@
 Zaplanowane na polecenie właściciela 2026-10-03. **Kroki 1–3 WYKONANE 2026-11-24** (rejestracja,
 authenticate, sesje, weryfikacja, reset hasła, konto, tożsamość: 12 z 24 kontrolerów), **kroki 4–5
 i 7 2026-11-25** (MFA, step-up, admin, kasacja konta, OAuth: wszystkie 22 kontrolery, które wołały
-use case, plus `AuthorizationFilter`, którego plan nie wymieniał); kroki 6 i 8 czekają. Stan i
-reguły: `todo.md`, punkt „APPLICATION JAKO POMOST".
+use case, plus `AuthorizationFilter`, którego plan nie wymieniał) oraz **krok 6** (saga kasacji
+konta w `system`, cienkie metody w `AccountDeletionService`). **Krok 8 skreślony 2026-11-25**: porty
+leżą przy use case'ach w `system`, nie w domenie. Stan i reguły: `todo.md`, punkt „APPLICATION JAKO
+POMOST". Tego samego dnia właściciel zakwestionował kształt serwisów z kroków 1–5 (własne `Outcome`,
+throttle i bramki w serwisie, `BrokenRule`, `TransactionBoundary`); próbka nowego kształtu i to, co
+z niej wynika, jest w tym samym punkcie `todo.md`.
 
 Odstępstwa od tekstu poniżej, przyjęte przy wykonaniu (reguła Roberta z 2026-11-24: „application
 to most między frameworkiem, który zna tylko javowe klasy standardowe i prymitywy, a domeną"):
@@ -23,9 +27,13 @@ to most między frameworkiem, który zna tylko javowe klasy standardowe i prymit
   („czytają token z requestu"): kontroler czyta z żądania adres i token jako Stringi, a obie bramki
   są w serwisach. `OidcClient` oddaje napisy (`Asserted`), `ProviderIdentity` buduje
   `FederationService`.
-- krok 8 w tej postaci jest do ponownej decyzji: gałąź `worktree-domain-ports-move` (inna sesja,
-  2026-11-24, scalona z mainem 2026-11-25) przeniosła porty w PRZECIWNĄ stronę, z `domain.port` do
-  pakietów use case'ów w `system`. §5 poniżej opisuje kierunek, w którym kod już nie idzie.
+- krok 6: §4 chciał, żeby saga sama implementowała `ContentPurge`, a porty poszły do domeny. Saga
+  oddaje nazwany wynik każdego kroku, więc `ContentPurge` (nadal `void`) implementuje cienki adapter
+  w infrastrukturze, który ten wynik loguje; oba porty sagi leżą przy niej w `system/account`.
+  Serwis oddaje wynik sagi bez własnego `Outcome`.
+- krok 8 SKREŚLONY: gałąź `worktree-domain-ports-move` (inna sesja, 2026-11-24, scalona z mainem
+  2026-11-25) przeniosła porty w PRZECIWNĄ stronę, z `domain.port` do pakietów use case'ów w
+  `system`. §5 poniżej opisuje kierunek, w którym kod już nie idzie.
 
 ## Reguła właściciela (cel, nie propozycja)
 
