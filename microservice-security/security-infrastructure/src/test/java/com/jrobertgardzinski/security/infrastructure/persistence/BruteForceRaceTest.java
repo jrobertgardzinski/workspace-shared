@@ -74,7 +74,7 @@ class BruteForceRaceTest {
     void parallel_attempts_cannot_walk_past_the_limit() throws Exception {
         Authentication authentication = context.getBean(Authentication.class);
         TransactionBoundary transactions = context.getBean(TransactionBoundary.class);
-        Source source = new Source(new IpAddress("198.51.100.7"), "race/1.0");
+        Source source = new Source(IpAddress.of("198.51.100.7"), "race/1.0");
 
         CountDownLatch go = new CountDownLatch(1);
         CountDownLatch done = new CountDownLatch(PARALLEL_ATTEMPTS);

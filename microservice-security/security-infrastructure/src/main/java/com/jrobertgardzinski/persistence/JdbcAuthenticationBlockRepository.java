@@ -43,6 +43,6 @@ final class JdbcAuthenticationBlockRepository implements AuthenticationBlockRepo
         // only the identity is stored for blocks; the reloaded Source carries no observed context
         return repository.findById(source.ipAddress().value())
                 .map(entity -> new AuthenticationBlock(
-                        Source.of(new IpAddress(entity.ipAddress())), entity.expiryDate()));
+                        Source.of(IpAddress.of(entity.ipAddress())), entity.expiryDate()));
     }
 }

@@ -36,7 +36,7 @@ class _BruteForceGuardTest {
 
     record Given(Source ip) {}
 
-    private static final Given GIVEN = new Given(Source.of(new IpAddress("192.168.0.1")));
+    private static final Given GIVEN = new Given(Source.of(IpAddress.of("192.168.0.1")));
 
     private static final BruteForceConfig CONFIG = BruteForceConfig.builder()
             .failureWindowMinutes(15)

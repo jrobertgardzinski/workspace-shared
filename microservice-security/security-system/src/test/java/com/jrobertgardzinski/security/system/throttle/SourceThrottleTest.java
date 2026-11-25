@@ -26,8 +26,8 @@ class SourceThrottleTest {
         public Clock withZone(java.time.ZoneId zone) { return this; }
     };
 
-    private final IpAddress ip = new IpAddress("203.0.113.7");
-    private final IpAddress other = new IpAddress("203.0.113.8");
+    private final IpAddress ip = IpAddress.of("203.0.113.7");
+    private final IpAddress other = IpAddress.of("203.0.113.8");
 
     @Test
     @DisplayName("attempts within the cap pass; the one over the cap is refused with a retry-after")

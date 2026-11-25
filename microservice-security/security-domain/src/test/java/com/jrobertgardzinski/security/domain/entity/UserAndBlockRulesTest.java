@@ -90,7 +90,7 @@ class UserAndBlockRulesTest {
     void the_edge_of_a_block_is_outside_it() {
         LocalDateTime expiry = LocalDateTime.of(2026, 9, 13, 12, 0);
         AuthenticationBlock block =
-                new AuthenticationBlock(new Source(new IpAddress("203.0.113.9"), "curl/8.0"), expiry);
+                new AuthenticationBlock(new Source(IpAddress.of("203.0.113.9"), "curl/8.0"), expiry);
 
         assertThat(block.isStillActive(at(expiry.minusSeconds(1))))
                 .as("a second before, the door is shut")

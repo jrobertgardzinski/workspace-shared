@@ -118,7 +118,7 @@ public final class AccountService {
         // and answers whether the guess was right, so with a stolen access token this is a password
         // oracle — and a hit is a takeover, because changing the password revokes every session
         SourceThrottle.Decision decision = changePasswordThrottle.check(
-                new IpAddress(ipAddress));
+                IpAddress.of(ipAddress));
 
         if (
                 !decision.allowed()

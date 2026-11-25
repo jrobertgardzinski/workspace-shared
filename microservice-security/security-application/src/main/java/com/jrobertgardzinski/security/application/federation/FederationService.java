@@ -72,7 +72,7 @@ public final class FederationService {
         }
 
         Source source = new Source(
-                new IpAddress(ipAddress),
+                IpAddress.of(ipAddress),
                 userAgent);
 
         FederatedSignIn.Result result = transactionBoundary.execute(

@@ -95,7 +95,7 @@ public final class IdentityService {
 
         // a per-source window keeps a crawler from sweeping the id space at line speed
         SourceThrottle.Decision decision = displayNamesThrottle.check(
-                new IpAddress(ipAddress));
+                IpAddress.of(ipAddress));
 
         if (
                 !decision.allowed()

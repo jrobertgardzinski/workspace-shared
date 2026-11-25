@@ -82,6 +82,17 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void a_source_that_is_not_an_address_is_a_refusal_not_an_exception() {
+        theOwnerExists();
+
+        assertInstanceOf(
+                RequestPasswordReset.Result.UnreadableIpAddress.class,
+                service.requestLink(OWNER, "not-an-address"));
+
+        assertEquals(0, mailedTokens.size());
+    }
+
+    @Test
     void the_source_string_is_the_one_the_window_counts() {
         theOwnerExists();
         PasswordResetService throttled = service(1);

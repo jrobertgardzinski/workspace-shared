@@ -69,7 +69,7 @@ public final class RegistrationService {
 
         // guard before the expensive work: registration hashes a password and creates an account
         SourceThrottle.Decision decision = throttle.check(
-                new IpAddress(ipAddress));
+                IpAddress.of(ipAddress));
 
         if (
                 !decision.allowed()

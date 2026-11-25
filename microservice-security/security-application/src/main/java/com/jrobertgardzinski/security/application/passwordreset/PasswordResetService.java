@@ -50,10 +50,9 @@ public final class PasswordResetService {
 
     public RequestPasswordReset.Result requestLink(String email, String ipAddress) {
 
-        return transactionBoundary.execute(
-                () -> requestPasswordReset.execute(
-                        () -> Email.of(email),
-                        new IpAddress(ipAddress)));
+        return requestPasswordReset.execute(
+                () -> Email.of(email),
+                () -> IpAddress.of(ipAddress));
     }
 
     public ResetOutcome reset(String token, String newPassword) {

@@ -42,7 +42,7 @@ class AuthenticationTest {
                  AuthenticationRequest request, User user) {}
     private static final Given GIVEN = given();
     private static Given given() {
-        Source ipAddress = Source.of(new IpAddress("192.168.0.1"));
+        Source ipAddress = Source.of(IpAddress.of("192.168.0.1"));
         Email email = Email.of("user@example.com");
         PlaintextPassword password = PlaintextPassword.of("plaintext");
         return new Given(ipAddress, email, password,

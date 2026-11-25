@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OpenMfaChainTest {
 
     private static final Email USER = Email.of("chain@example.com");
-    private static final Source SOURCE = Source.of(new IpAddress("203.0.113.9"));
+    private static final Source SOURCE = Source.of(IpAddress.of("203.0.113.9"));
 
     @Test
     @DisplayName("the opened chain remembers where it began, so a wrong proof has a pair to be charged to")

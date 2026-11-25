@@ -1242,20 +1242,27 @@ jak w `273f693`.
       „wygląda to chujowo. Spodziewałem się prostszej konstrukcji, typu: tworzenie obiektów
       domenowych, potem odpalenie jednego dużego usecase i zwrócenie wyniku"; o `BrokenRule`
       i `TransactionBoundary`: „Potrzebujemy ich?! … Po prostu źle wyglądają").
-      PRÓBKA zrobiona TYLKO na `requestLink`, reszta serwisów czeka na „zatwierdzam":
-      - `RequestPasswordReset.execute(Supplier<Email>, IpAddress)` jest dużym use case'em: sam liczy
-        okno throttla (`Throttled`), sam nazywa adres nie do zbudowania (`UnreadableEmail`), potem
-        `UserNotFound` albo `LinkSent`. Kolejność jak dotąd: zły adres też kosztuje okno;
-      - `PasswordResetService#requestLink` to jedno wywołanie i oddaje `RequestPasswordReset.Result`;
-        lustrzany `RequestOutcome` i `switch`, który go przepisywał, zniknęły;
+      PRÓBKA na `requestLink`, w postaci docelowej (Robert 2026-11-25: próbę transakcji bez owijki
+      i `IpAddress.of` ma zrobić ta sesja; o przerobieniu reszty serwisów: „rób jak wolisz"):
+      ```java
+      public RequestPasswordReset.Result requestLink(String email, String ipAddress) {
+          return requestPasswordReset.execute(
+                  () -> Email.of(email),
+                  () -> IpAddress.of(ipAddress));
+      }
+      ```
+      - `RequestPasswordReset.execute(Supplier<Email>, Supplier<IpAddress>)` jest dużym use case'em:
+        nazywa źródło nie do zbudowania (`UnreadableIpAddress`), liczy okno throttla (`Throttled`),
+        nazywa adres nie do zbudowania (`UnreadableEmail`), potem `UserNotFound` albo `LinkSent`.
+        Kolejność jak dotąd: zły adres e-mail też kosztuje okno;
+      - serwis oddaje `RequestPasswordReset.Result`; lustrzany `RequestOutcome` i `switch`, który go
+        przepisywał, zniknęły;
       - CENA: kontroler robi `switch` po `RequestPasswordReset.Result`, czyli znów importuje typ
         wyniku z `system` (jak przed 24.11). Przy wynikach, które niosą VO, będzie wołał `.value()`.
-      Co z tego wynika dla reszty, jeśli kształt przejdzie: `Outcome` w serwisach znikają, a z nimi
-      `BrokenRule` (zamiana błąd + polityka → kod + parametr wraca do kontrolera jako kształt
-      JSON-a, gdzie była przed 24.11); bramki step-up i roli, throttle i odczyty repozytoriów, które
-      dziś siedzą w serwisach, schodzą do use case'ów w `system`. Dwa dalsze werdykty z tego samego
-      dnia są w punktach GRANICA TRANSAKCJI i `IpAddress` JAK `Email` niżej; próbka ma jeszcze
-      owijkę `transactionBoundary.execute` i `new IpAddress(…)`.
+      Co z tego wynika dla reszty: `Outcome` w serwisach znikają, a z nimi `BrokenRule` (zamiana
+      błąd + polityka → kod + parametr wraca do kontrolera jako kształt JSON-a, gdzie była przed
+      24.11); bramki step-up i roli, throttle i odczyty repozytoriów, które dziś siedzą w serwisach,
+      schodzą do use case'ów w `system`.
       ZOSTAŁO:
       - glue Cucumbera w `security-application` nadal woła use case'y wprost, nie serwisy.
       - `../portal/PODRECZNIK.md` (wiersze 283 i 1158) wskazuje `AccountDeletionOrchestrator` jako
@@ -1269,15 +1276,33 @@ jak w `273f693`.
         z usunięciem czynnika; w `AdminService` `enrolledFactorRepository.removeAll`;
         w `AccountService` `registrationNoticeNotifier.sendAlreadyRegistered`) i przy tej regule
         stają się use case'ami albo wchodzą do istniejących. 3 wywołania w infrze owijają metody
-        serwisu kasacji. MECHANIZM OTWARTY, niesprawdzony próbką: adnotacja transakcji na metodzie
-        fabrycznej w `BeanFactory` zostawia `system` bez adnotacji, ale procesor Micronaut 5.1.10
-        domyślnie odmawia proxy dla klasy z argumentami konstruktora („The produced type from a
-        factory which has AOP proxy advice specified must define an accessible no arguments
-        constructor", obejście: `Around.ProxyTargetConstructorMode`), a tryb bez `DataSource` nie
-        ma menedżera transakcji.
+        serwisu kasacji.
+        PRÓBA ZROBIONA 2026-11-25, dwa warianty:
+        (1) adnotacja na metodzie fabrycznej use case'u w `BeanFactory` ODPADA. Micronaut 5.1
+        kompiluje ją tylko z `proxyTargetMode = ALLOW` (dokumentacja: „undefined behaviour"),
+        a wygenerowane proxy samo prosi kontekst o argumenty konstruktora use case'u. Przy
+        `RequestPasswordReset` pierwsze żądanie kończy się `NonUniqueBeanException` (siedem beanów
+        `SourceThrottle`), czyli błąd wychodzi dopiero w ruchu, nie przy kompilacji ani starcie;
+        (2) adnotacja `@InTransaction` na metodzie KONTROLERA, która use case odpala, DZIAŁA: zwykłe
+        AOP Micronauta na klasie, którą sam buduje. `InTransactionInterceptor` puszcza wywołanie
+        przez dotychczasową parę `TransactionalBoundary`/`NoTransactionBoundary`, więc tryb bez
+        `DataSource` działa bez zmian. Dowód: `ResetRequestAtomicityTest` na prawdziwym Postgresie
+        (mail, który się nie zapisał, cofa oczekujący reset), sprawdzony mutacją: bez adnotacji
+        test jest czerwony, wiersz zostaje.
+        CENA wariantu (2), do oceny Roberta: granicą jest żądanie, nie use case. Przy cienkim
+        serwisie to to samo (jedno żądanie = jeden use case), ale use case wołany skądinąd
+        (listener, timer) dostaje transakcję od tego, kto go woła, jak dotąd. Kontroler z adnotacją
+        nie może być `final`. Żądanie odrzucone przez throttle też otwiera transakcję.
+        Wariant dosłowny, który by działał, to klasa anonimowa na każdy use case w `BeanFactory`
+        (`new X(…) { @Override execute(…) { return tx.execute(() -> super.execute(…)); } }`),
+        około 6 linii na metodę use case'u; nie zrobiony.
+        `TransactionBoundary` zostaje w `application`, dopóki którykolwiek serwis ma owijkę; potem
+        wraca do infrastruktury jako silnik adnotacji i trzech wywołań przy sadze.
       - `IpAddress` JAK `Email` (werdykt Roberta 2026-11-25: „powinno być tworzone jak Email, przez
-        Supplier i factory method"): `IpAddress.of` i `Supplier<IpAddress>` w use case'ach. Tego
-        dnia `new IpAddress(…)` stoi w 8 miejscach w application, 6 w infrze i 39 w testach.
+        Supplier i factory method"). ZROBIONE 2026-11-25: `IpAddress.of`, wszystkie 53 konstrukcje
+        w module idą przez fabrykę (rekord został rekordem, więc konstruktor jest nadal publiczny;
+        w kodzie nie ma już `new IpAddress(` poza samą fabryką). `Supplier<IpAddress>` ma na razie
+        tylko `RequestPasswordReset`; reszta use case'ów dostaje go razem z throttlem.
 - [x] JEDNO REPOZYTORIUM PER ENCJA (2026-11-24; werdykt Roberta: „jedno repo per encja wystarczy.
       Teraz jest jedno repo per usecase i wygląda chujowo", plan zatwierdzony „w 100%"). Było 11
       portów (po jednym na TABELĘ, dopisywane od czerwca do września z każdą funkcją), jest 6;

@@ -96,7 +96,7 @@ public final class AuthenticationService {
     public Outcome authenticate(String email, String password, String ipAddress, String userAgent) {
 
         Source source = new Source(
-                new IpAddress(ipAddress),
+                IpAddress.of(ipAddress),
                 userAgent);
 
         // the per-account guard counts FAILURES and a correct password clears them, so it does not
@@ -146,7 +146,7 @@ public final class AuthenticationService {
     public FactorOutcome presentFactor(String ticket, String proof, String ipAddress) {
 
         SourceThrottle.Decision decision = throttle.check(
-                new IpAddress(ipAddress));
+                IpAddress.of(ipAddress));
 
         if (
                 !decision.allowed()

@@ -107,7 +107,7 @@ class JdbcAdaptersTest {
     @Test
     void rejected_attempts_are_counted_within_a_window_and_cleared() {
         RejectedAuthenticationRepository rejected = context.getBean(RejectedAuthenticationRepository.class);
-        Source ip = new Source(new IpAddress("203.0.113.10"), "smoke-agent/1.0");
+        Source ip = new Source(IpAddress.of("203.0.113.10"), "smoke-agent/1.0");
         LockoutSubject victim = new LockoutSubject(ip, AttemptedAccount.of(Email.of("victim@example.com")));
         LockoutSubject other = new LockoutSubject(ip, AttemptedAccount.of(Email.of("someone.else@example.com")));
         LocalDateTime at = LocalDateTime.now();
@@ -152,7 +152,7 @@ class JdbcAdaptersTest {
         // the header is the caller's to write, and user_agent is VARCHAR(400): unclamped, Postgres
         // refused the INSERT, the request answered 500 and NO failure was recorded — so a long
         // enough User-Agent bought unlimited guesses at a password
-        Source longAgent = new Source(new IpAddress("203.0.113.11"), "A".repeat(1000));
+        Source longAgent = new Source(IpAddress.of("203.0.113.11"), "A".repeat(1000));
         LockoutSubject subject = new LockoutSubject(longAgent, AttemptedAccount.of(Email.of("long-ua@example.com")));
         LocalDateTime at = LocalDateTime.now();
 
@@ -166,7 +166,7 @@ class JdbcAdaptersTest {
     @Test
     void a_block_is_upserted_found_and_removed() {
         AuthenticationBlockRepository blocks = context.getBean(AuthenticationBlockRepository.class);
-        Source ip = Source.of(new IpAddress("203.0.113.11"));
+        Source ip = Source.of(IpAddress.of("203.0.113.11"));
         blocks.create(new AuthenticationBlock(ip, LocalDateTime.now().plusMinutes(5)));
         blocks.create(new AuthenticationBlock(ip, LocalDateTime.now().plusMinutes(10))); // upsert, must not collide
 

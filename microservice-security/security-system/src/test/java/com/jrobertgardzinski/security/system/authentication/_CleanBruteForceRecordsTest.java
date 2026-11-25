@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 @Story("Clean brute-force records")
 class _CleanBruteForceRecordsTest {
 
-    private static final Source IP = Source.of(new IpAddress("192.168.0.1"));
+    private static final Source IP = Source.of(IpAddress.of("192.168.0.1"));
 
     private RejectedAuthenticationRepository rejectedAuthenticationRepository;
     private AuthenticationBlockRepository authenticationBlockRepository;

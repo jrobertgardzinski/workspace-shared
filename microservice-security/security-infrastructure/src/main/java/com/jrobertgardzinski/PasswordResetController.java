@@ -24,7 +24,7 @@ import java.util.Map;
 // controllers do blocking work (JDBC, the mail service's HTTP client) — keep it off the event loop
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/reset-password")
-final class PasswordResetController {
+class PasswordResetController {
 
     private final PasswordResetService passwordResetService;
     private final ClientIpResolver clientIpResolver;
@@ -35,6 +35,7 @@ final class PasswordResetController {
     }
 
     @Post(value = "/request", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<?> request(HttpRequest<?> httpRequest, @Body Map<String, Object> body) {
         RequestPasswordReset.Result result = passwordResetService.requestLink(
                 JsonBody.text(body, "email"),
@@ -51,6 +52,10 @@ final class PasswordResetController {
                     HttpResponse.status(HttpStatus.TOO_MANY_REQUESTS)
                             .header("Retry-After", String.valueOf(throttled.retryAfterSeconds()))
                             .body(Map.of("error", "TOO_MANY_RESET_REQUESTS"));
+            // what the edge has always said to input it cannot read; the resolver hands over an
+            // address it built itself, so this is not expected to be reached
+            case RequestPasswordReset.Result.UnreadableIpAddress _ ->
+                    HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
         };
     }
 

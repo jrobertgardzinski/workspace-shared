@@ -80,7 +80,7 @@ class BruteForceCountingTest {
     @Test
     @DisplayName("a correct password clears that pair's failures and leaves the address's others")
     void success_forgives_the_pair_and_only_the_pair() {
-        Source source = new Source(new IpAddress("198.51.100.21"), "counting/1.0");
+        Source source = new Source(IpAddress.of("198.51.100.21"), "counting/1.0");
         Email mine = account("mine@example.com");
         Email theirs = account("theirs@example.com");
 
@@ -109,7 +109,7 @@ class BruteForceCountingTest {
     @Test
     @DisplayName("the per-source ceiling catches a spray no single account ever notices")
     void the_ceiling_sees_what_the_pair_counter_cannot() {
-        Source source = new Source(new IpAddress("198.51.100.22"), "spray/1.0");
+        Source source = new Source(IpAddress.of("198.51.100.22"), "spray/1.0");
 
         // one guess each against five accounts: no pair ever reaches its own limit of three
         for (int i = 0; i < MAX_FAILURES_PER_SOURCE; i++) {
@@ -128,7 +128,7 @@ class BruteForceCountingTest {
     @Test
     @DisplayName("a block placed by the ceiling answers for the whole source's failures")
     void a_ceiling_block_clears_what_it_stands_for() {
-        Source source = new Source(new IpAddress("198.51.100.23"), "ceiling/1.0");
+        Source source = new Source(IpAddress.of("198.51.100.23"), "ceiling/1.0");
         RejectedAuthenticationRepository rejections =
                 context.getBean(RejectedAuthenticationRepository.class);
 
@@ -148,7 +148,7 @@ class BruteForceCountingTest {
     @Test
     @DisplayName("a wrong factor proof counts against the account, like a wrong password")
     void the_second_factor_is_not_a_free_guessing_ground() {
-        Source source = new Source(new IpAddress("198.51.100.24"), "codes/1.0");
+        Source source = new Source(IpAddress.of("198.51.100.24"), "codes/1.0");
         Email victim = account("code-guessed@example.com");
         context.getBean(com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository.class)
                 .enrol(new com.jrobertgardzinski.security.domain.entity.EnrolledFactor(

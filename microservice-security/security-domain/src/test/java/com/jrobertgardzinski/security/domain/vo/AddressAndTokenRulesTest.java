@@ -34,21 +34,21 @@ class AddressAndTokenRulesTest {
         @Test
         @DisplayName("a dotted quad is admitted only when every octet is one")
         void ipv4_octets() {
-            assertThatCode(() -> new IpAddress("203.0.113.7")).doesNotThrowAnyException();
-            assertThatCode(() -> new IpAddress("0.0.0.0")).doesNotThrowAnyException();
-            assertThatCode(() -> new IpAddress("255.255.255.255")).doesNotThrowAnyException();
+            assertThatCode(() -> IpAddress.of("203.0.113.7")).doesNotThrowAnyException();
+            assertThatCode(() -> IpAddress.of("0.0.0.0")).doesNotThrowAnyException();
+            assertThatCode(() -> IpAddress.of("255.255.255.255")).doesNotThrowAnyException();
 
-            assertThatThrownBy(() -> new IpAddress("256.0.113.7"))
+            assertThatThrownBy(() -> IpAddress.of("256.0.113.7"))
                     .as("an octet over 255 is not an address, whatever it parses as")
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new IpAddress("203.0.113"))
+            assertThatThrownBy(() -> IpAddress.of("203.0.113"))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new IpAddress("203.0.113.7.8"))
+            assertThatThrownBy(() -> IpAddress.of("203.0.113.7.8"))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new IpAddress("203.0.113.007"))
+            assertThatThrownBy(() -> IpAddress.of("203.0.113.007"))
                     .as("a leading zero is an octal invitation: 007 and 7 must not both be this host")
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new IpAddress(" 203.0.113.7"))
+            assertThatThrownBy(() -> IpAddress.of(" 203.0.113.7"))
                     .as("surrounding space is not trimmed away into a valid address")
                     .isInstanceOf(IllegalArgumentException.class);
         }
@@ -56,21 +56,21 @@ class AddressAndTokenRulesTest {
         @Test
         @DisplayName("IPv6 is admitted with one compression at most")
         void ipv6_compression() {
-            assertThatCode(() -> new IpAddress("2001:db8:0:0:0:0:0:1")).doesNotThrowAnyException();
-            assertThatCode(() -> new IpAddress("2001:db8::1")).doesNotThrowAnyException();
-            assertThatCode(() -> new IpAddress("::1")).doesNotThrowAnyException();
-            assertThatCode(() -> new IpAddress("::ffff:203.0.113.7"))
+            assertThatCode(() -> IpAddress.of("2001:db8:0:0:0:0:0:1")).doesNotThrowAnyException();
+            assertThatCode(() -> IpAddress.of("2001:db8::1")).doesNotThrowAnyException();
+            assertThatCode(() -> IpAddress.of("::1")).doesNotThrowAnyException();
+            assertThatCode(() -> IpAddress.of("::ffff:203.0.113.7"))
                     .as("the IPv4-mapped form is how a v4 client reaches a dual-stack proxy")
                     .doesNotThrowAnyException();
 
-            assertThatThrownBy(() -> new IpAddress("2001::db8::1"))
+            assertThatThrownBy(() -> IpAddress.of("2001::db8::1"))
                     .as("two compressions do not name one address — the middle is ambiguous")
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new IpAddress("2001:db8:0:0:0:0:0:1:2"))
+            assertThatThrownBy(() -> IpAddress.of("2001:db8:0:0:0:0:0:1:2"))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new IpAddress("2001:db8:0:0:0:0:0:zzzz"))
+            assertThatThrownBy(() -> IpAddress.of("2001:db8:0:0:0:0:0:zzzz"))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new IpAddress("2001:db8"))
+            assertThatThrownBy(() -> IpAddress.of("2001:db8"))
                     .as("a bare prefix with no compression is not a whole address")
                     .isInstanceOf(IllegalArgumentException.class);
         }
@@ -84,13 +84,13 @@ class AddressAndTokenRulesTest {
         @Test
         @DisplayName("a zone id and a prefix are admitted — the trimming happens at the edge, not here")
         void zone_ids_and_prefixes() {
-            assertThatCode(() -> new IpAddress("fe80::1%eth0")).doesNotThrowAnyException();
-            assertThatCode(() -> new IpAddress("2001:db8::/32")).doesNotThrowAnyException();
+            assertThatCode(() -> IpAddress.of("fe80::1%eth0")).doesNotThrowAnyException();
+            assertThatCode(() -> IpAddress.of("2001:db8::/32")).doesNotThrowAnyException();
 
-            assertThatThrownBy(() -> new IpAddress("2001:db8::/129"))
+            assertThatThrownBy(() -> IpAddress.of("2001:db8::/129"))
                     .as("there are 128 bits to mask, and no more")
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> new IpAddress("fe80::1%eth0%eth1"))
+            assertThatThrownBy(() -> IpAddress.of("fe80::1%eth0%eth1"))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }

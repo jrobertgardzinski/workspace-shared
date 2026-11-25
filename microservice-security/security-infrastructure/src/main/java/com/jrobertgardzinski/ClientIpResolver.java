@@ -60,11 +60,11 @@ public class ClientIpResolver {
     public IpAddress resolve(HttpRequest<?> request) {
         String remoteAddress = canonical(request.getRemoteAddress().getAddress().getHostAddress());
         if (!trustedProxies.contains(remoteAddress)) {
-            return new IpAddress(remoteAddress);   // the peer spoke for itself
+            return IpAddress.of(remoteAddress);   // the peer spoke for itself
         }
         String forwardedFor = request.getHeaders().get("X-Forwarded-For");
         if (forwardedFor == null || forwardedFor.isBlank()) {
-            return new IpAddress(remoteAddress);
+            return IpAddress.of(remoteAddress);
         }
         String[] hops = forwardedFor.split(",");
         for (int hop = hops.length - 1; hop >= 0; hop--) {
@@ -72,9 +72,9 @@ public class ClientIpResolver {
             if (trustedProxies.contains(candidate)) {
                 continue;   // our own hop: keep walking left
             }
-            return parsed(candidate).orElseGet(() -> new IpAddress(remoteAddress));
+            return parsed(candidate).orElseGet(() -> IpAddress.of(remoteAddress));
         }
-        return new IpAddress(remoteAddress);   // nothing but our own proxies in the list
+        return IpAddress.of(remoteAddress);   // nothing but our own proxies in the list
     }
 
     /** The address, or empty when the element is not one — the caller writes this header. */
@@ -85,7 +85,7 @@ public class ClientIpResolver {
             return Optional.empty();
         }
         try {
-            return Optional.of(new IpAddress(candidate));
+            return Optional.of(IpAddress.of(candidate));
         } catch (IllegalArgumentException notAnAddress) {
             return Optional.empty();
         }

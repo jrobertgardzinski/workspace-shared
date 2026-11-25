@@ -62,7 +62,7 @@ public final class VerificationService {
     public RequestOutcome requestLink(String email, String ipAddress) {
 
         SourceThrottle.Decision decision = throttle.check(
-                new IpAddress(ipAddress));
+                IpAddress.of(ipAddress));
 
         if (
                 !decision.allowed()

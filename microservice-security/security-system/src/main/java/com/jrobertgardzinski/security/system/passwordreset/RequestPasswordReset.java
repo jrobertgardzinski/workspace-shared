@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  * reset.
  *
  * <p>The whole request is decided here, so the source is counted first: an attempt costs its
- * source one of the window whatever it carried, an address nobody can read included.
+ * source one of the window whatever it carried, an e-mail address nobody can read included.
  */
 public class RequestPasswordReset {
 
@@ -53,11 +53,21 @@ public class RequestPasswordReset {
         /** Not an address at all, so nobody's: nothing was looked up or mailed. */
         record UnreadableEmail() implements Result {}
 
+        /** The request came from nowhere this service can name, so it has no window to count in. */
+        record UnreadableIpAddress() implements Result {}
+
         /** The source has asked too often in its window; nothing was read, looked up or mailed. */
         record Throttled(long retryAfterSeconds) implements Result {}
     }
 
-    public Result execute(Supplier<Email> emailCandidate, IpAddress source) {
+    public Result execute(Supplier<Email> emailCandidate, Supplier<IpAddress> sourceCandidate) {
+
+        IpAddress source;
+        try {
+            source = sourceCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableIpAddress();
+        }
 
         SourceThrottle.Decision decision = sourceThrottle.check(source);
 
