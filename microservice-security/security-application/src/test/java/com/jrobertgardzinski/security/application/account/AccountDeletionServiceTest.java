@@ -4,7 +4,6 @@ import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.application.OneShotElevations;
-import com.jrobertgardzinski.security.application.PassThroughTransactionBoundary;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
 import com.jrobertgardzinski.identity.UserId;
 import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
@@ -94,15 +93,14 @@ class AccountDeletionServiceTest {
             clock);
 
     private final AccountDeletionService service = new AccountDeletionService(
-            new StartAccountDeletion(users, new FakeSessionRepository(clock), begun::add),
+            new StartAccountDeletion(
+                    users, new FakeSessionRepository(clock), begun::add,
+                    new RequireRole(
+                            BootstrapAdmins.of(List.of(ADMIN)),
+                            email -> users.findBy(email).map(User::roles).orElse(Set.of())),
+                    elevations),
             saga,
-            deleteAccount,
-            users,
-            new RequireRole(
-                    BootstrapAdmins.of(List.of(ADMIN)),
-                    email -> users.findBy(email).map(User::roles).orElse(Set.of())),
-            elevations,
-            new PassThroughTransactionBoundary());
+            deleteAccount);
 
     private void anAccountOf(String email) {
         users.save(new User(Email.of(email), hashAlgorithm.hash(PlaintextPassword.of(PASSWORD))));
@@ -112,15 +110,15 @@ class AccountDeletionServiceTest {
     void closing_your_own_account_needs_a_fresh_elevation_and_then_locks_it() {
         anAccountOf(OWNER);
 
-        AccountDeletionService.StartOutcome.StepUpRequired refused = assertInstanceOf(
-                AccountDeletionService.StartOutcome.StepUpRequired.class,
+        StartAccountDeletion.Result.StepUpRequired refused = assertInstanceOf(
+                StartAccountDeletion.Result.StepUpRequired.class,
                 service.start(OWNER, ACCESS_TOKEN, OWNER, null));
-        assertEquals("delete-account", refused.action());
+        assertEquals(StepUpAction.DELETE_ACCOUNT, refused.action());
         assertFalse(users.isPendingDeletion(Email.of(OWNER)));
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT);
         assertInstanceOf(
-                AccountDeletionService.StartOutcome.OwnAccountClosing.class,
+                StartAccountDeletion.Result.OwnAccountClosing.class,
                 service.start(OWNER, ACCESS_TOKEN, OWNER, null));
 
         assertTrue(users.isPendingDeletion(Email.of(OWNER)));
@@ -134,7 +132,7 @@ class AccountDeletionServiceTest {
 
         // not even an over-wide map is looked at: nothing in it could change the outcome
         assertInstanceOf(
-                AccountDeletionService.StartOutcome.OwnAccountClosing.class,
+                StartAccountDeletion.Result.OwnAccountClosing.class,
                 service.start(OWNER, ACCESS_TOKEN, OWNER, anOverWidePurgeMap()));
 
         assertEquals(PurgeChoices.serviceDefaults(), begun.get(0).choices());
@@ -146,7 +144,7 @@ class AccountDeletionServiceTest {
         elevations.elevate(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT);
 
         assertInstanceOf(
-                AccountDeletionService.StartOutcome.OwnAccountClosing.class,
+                StartAccountDeletion.Result.OwnAccountClosing.class,
                 service.start(OWNER, ACCESS_TOKEN, "OWNER@EXAMPLE.COM", null));
 
         assertEquals(OWNER, begun.get(0).target().value());
@@ -160,11 +158,11 @@ class AccountDeletionServiceTest {
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_DELETE_ACCOUNT);
 
         assertInstanceOf(
-                AccountDeletionService.StartOutcome.NotAnAdmin.class,
+                StartAccountDeletion.Result.NotAnAdmin.class,
                 service.start(OWNER, ACCESS_TOKEN, "stranger@example.com", null));
         // not even whether the address they named exists
         assertInstanceOf(
-                AccountDeletionService.StartOutcome.NotAnAdmin.class,
+                StartAccountDeletion.Result.NotAnAdmin.class,
                 service.start(OWNER, ACCESS_TOKEN, "nobody@example.com", null));
 
         assertTrue(begun.isEmpty());
@@ -178,18 +176,18 @@ class AccountDeletionServiceTest {
         // the elevation for closing one's OWN account does not open somebody else's
         elevations.elevate(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT);
 
-        AccountDeletionService.StartOutcome.StepUpRequired refused = assertInstanceOf(
-                AccountDeletionService.StartOutcome.StepUpRequired.class,
+        StartAccountDeletion.Result.StepUpRequired refused = assertInstanceOf(
+                StartAccountDeletion.Result.StepUpRequired.class,
                 service.start(ADMIN, ACCESS_TOKEN, OWNER, null));
-        assertEquals("admin-delete-account", refused.action());
+        assertEquals(StepUpAction.ADMIN_DELETE_ACCOUNT, refused.action());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_DELETE_ACCOUNT);
-        AccountDeletionService.StartOutcome.SomebodyElsesClosing closing = assertInstanceOf(
-                AccountDeletionService.StartOutcome.SomebodyElsesClosing.class,
+        StartAccountDeletion.Result.SomebodyElsesClosing closing = assertInstanceOf(
+                StartAccountDeletion.Result.SomebodyElsesClosing.class,
                 service.start(ADMIN, ACCESS_TOKEN, OWNER, Map.of("memes", "KEEP_POPULAR_ANONYMIZED:100")));
 
-        assertEquals(OWNER, closing.user());
-        assertEquals(ADMIN, closing.administrator());
+        assertEquals(OWNER, closing.user().value());
+        assertEquals(ADMIN, closing.administrator().value());
         assertTrue(users.isPendingDeletion(Email.of(OWNER)));
         assertEquals(DeletionInitiator.ADMIN, begun.get(0).requestedBy());
         assertEquals(Map.of("memes", "KEEP_POPULAR_ANONYMIZED:100"), begun.get(0).choices().rules());
@@ -202,7 +200,7 @@ class AccountDeletionServiceTest {
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_DELETE_ACCOUNT);
 
         assertInstanceOf(
-                AccountDeletionService.StartOutcome.InvalidPurgeChoices.class,
+                StartAccountDeletion.Result.InvalidPurgeChoices.class,
                 service.start(ADMIN, ACCESS_TOKEN, OWNER, anOverWidePurgeMap()));
 
         assertTrue(begun.isEmpty());
@@ -215,7 +213,7 @@ class AccountDeletionServiceTest {
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_DELETE_ACCOUNT);
 
         assertInstanceOf(
-                AccountDeletionService.StartOutcome.NoSuchUser.class,
+                StartAccountDeletion.Result.NoSuchUser.class,
                 service.start(ADMIN, ACCESS_TOKEN, "nobody@example.com", null));
 
         assertTrue(begun.isEmpty());
@@ -226,7 +224,7 @@ class AccountDeletionServiceTest {
         anAccountOf(OWNER);
 
         assertInstanceOf(
-                AccountDeletionService.StartOutcome.InvalidEmail.class,
+                StartAccountDeletion.Result.InvalidEmail.class,
                 service.start(OWNER, ACCESS_TOKEN, "not-an-address", null));
     }
 

@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
+import com.jrobertgardzinski.security.system.account.StartAccountDeletion;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
@@ -37,7 +38,7 @@ import static com.jrobertgardzinski.MaskedEmail.masked;
 // controllers do blocking work (JDBC, the mail service's HTTP client) — keep it off the event loop
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/account")
-final class DeleteAccountController {
+class DeleteAccountController {
 
     private static final Logger LOG = LoggerFactory.getLogger(DeleteAccountController.class);
 
@@ -48,39 +49,40 @@ final class DeleteAccountController {
     }
 
     @Delete(value = "/{email}", consumes = MediaType.ALL, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<Map<String, Object>> delete(HttpRequest<?> request, @PathVariable String email,
                                              @Body @Nullable Map<String, Map<String, String>> body) {
-        AccountDeletionService.StartOutcome outcome = accountDeletionService.start(
+        StartAccountDeletion.Result result = accountDeletionService.start(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 email,
                 body == null ? null : body.get("purge"));
-        return switch (outcome) {
-            case AccountDeletionService.StartOutcome.OwnAccountClosing own ->
+        return switch (result) {
+            case StartAccountDeletion.Result.OwnAccountClosing own ->
                     HttpResponse.<Map<String, Object>>accepted().body(Map.of("status", "ACCOUNT_DELETION_STARTED"));
-            case AccountDeletionService.StartOutcome.SomebodyElsesClosing closing -> {
+            case StartAccountDeletion.Result.SomebodyElsesClosing closing -> {
                 // the audit line, and the only place the two addresses ever meet: the fact on the
                 // wire says ADMIN and not WHICH admin, because three content services would then
                 // hold an extra person's address for no use of their own
-                LOG.warn("account deletion started for {} by administrator {}", masked(closing.user()),
-                        masked(closing.administrator()));
+                LOG.warn("account deletion started for {} by administrator {}", masked(closing.user().value()),
+                        masked(closing.administrator().value()));
                 yield HttpResponse.<Map<String, Object>>accepted().body(Map.of("status", "ACCOUNT_DELETION_STARTED"));
             }
-            case AccountDeletionService.StartOutcome.InvalidEmail invalid ->
+            case StartAccountDeletion.Result.InvalidEmail invalid ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.BAD_REQUEST)
                             .body(Map.of("status", "INVALID_EMAIL"));
-            case AccountDeletionService.StartOutcome.NotAnAdmin notAnAdmin ->
+            case StartAccountDeletion.Result.NotAnAdmin notAnAdmin ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
                             .body(Map.of("status", "NOT_AN_ADMIN"));
-            case AccountDeletionService.StartOutcome.InvalidPurgeChoices oversized ->
+            case StartAccountDeletion.Result.InvalidPurgeChoices oversized ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNPROCESSABLE_ENTITY)
                             .body(Map.of("status", "INVALID_PURGE_CHOICES"));
-            case AccountDeletionService.StartOutcome.NoSuchUser noSuchUser ->
+            case StartAccountDeletion.Result.NoSuchUser noSuchUser ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.NOT_FOUND)
                             .body(Map.of("status", "NO_SUCH_USER"));
-            case AccountDeletionService.StartOutcome.StepUpRequired stepUp ->
+            case StartAccountDeletion.Result.StepUpRequired stepUp ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action()));
+                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action().wire()));
         };
     }
 }

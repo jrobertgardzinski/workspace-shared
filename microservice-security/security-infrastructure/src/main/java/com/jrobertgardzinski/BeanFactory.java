@@ -422,14 +422,9 @@ public class BeanFactory {
     com.jrobertgardzinski.security.application.account.AccountDeletionService accountDeletionService(
             com.jrobertgardzinski.security.system.account.StartAccountDeletion startAccountDeletion,
             com.jrobertgardzinski.security.system.account.AccountDeletionSaga accountDeletionSaga,
-            DeleteAccount deleteAccount,
-            UserRepository userRepository,
-            RequireRole requireRole,
-            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation,
-            com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
+            DeleteAccount deleteAccount) {
         return new com.jrobertgardzinski.security.application.account.AccountDeletionService(
-                startAccountDeletion, accountDeletionSaga, deleteAccount,
-                userRepository, requireRole, sessionElevation, transactionBoundary);
+                startAccountDeletion, accountDeletionSaga, deleteAccount);
     }
 
     @Singleton
@@ -998,8 +993,10 @@ public class BeanFactory {
     @Singleton
     StartAccountDeletion startAccountDeletion(UserRepository userRepository,
                                               SessionRepository sessionRepository,
-                                              ContentPurge saga) {
-        return new StartAccountDeletion(userRepository, sessionRepository, saga);
+                                              ContentPurge saga,
+                                              RequireRole requireRole,
+                                              com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation) {
+        return new StartAccountDeletion(userRepository, sessionRepository, saga, requireRole, sessionElevation);
     }
 
     @Singleton

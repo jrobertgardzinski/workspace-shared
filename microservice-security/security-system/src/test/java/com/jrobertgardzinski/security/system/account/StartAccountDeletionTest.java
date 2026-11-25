@@ -45,7 +45,12 @@ class StartAccountDeletionTest {
         users = Mockito.mock(UserRepository.class);
         sessions = Mockito.mock(SessionRepository.class);
         purge = Mockito.mock(ContentPurge.class);
-        startAccountDeletion = new StartAccountDeletion(users, sessions, purge);
+        // these examples state a closure already decided; who may ask for one is another question
+        startAccountDeletion = new StartAccountDeletion(
+                users, sessions, purge,
+                new com.jrobertgardzinski.security.system.roles.RequireRole(
+                        com.jrobertgardzinski.security.system.roles.BootstrapAdmins.none(), email -> java.util.Set.of()),
+                Mockito.mock(com.jrobertgardzinski.security.system.mfa.SessionElevation.class));
     }
 
     @Test

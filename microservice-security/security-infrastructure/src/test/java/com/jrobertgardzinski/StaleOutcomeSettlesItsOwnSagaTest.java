@@ -12,8 +12,6 @@ import com.jrobertgardzinski.security.system.account.AccountDeletionSaga;
 import com.jrobertgardzinski.security.system.account.AccountDeletionSagaStore;
 import com.jrobertgardzinski.security.system.account.DeleteAccount;
 import com.jrobertgardzinski.security.system.account.StartAccountDeletion;
-import com.jrobertgardzinski.security.system.mfa.SessionElevation;
-import com.jrobertgardzinski.security.system.roles.RequireRole;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.json.JsonMapper;
 import io.qameta.allure.Epic;
@@ -123,9 +121,7 @@ class StaleOutcomeSettlesItsOwnSagaTest {
         };
         return new OffboardingOutcomeListener(
                 new AccountDeletionService(
-                        mock(StartAccountDeletion.class), saga, deleteAccount,
-                        mock(UserRepository.class), mock(RequireRole.class),
-                        mock(SessionElevation.class), passThrough),
+                        mock(StartAccountDeletion.class), saga, deleteAccount),
                 passThrough,
                 JsonMapper.createDefault(),
                 (outcomeId, outcomeType, at) -> true,
