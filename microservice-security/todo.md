@@ -1238,12 +1238,12 @@ jak w `273f693`.
       (`AccessTokenMintPort`), reszta przy swoich use case'ach w `system`. Porty MFA już tam leżą,
       więc nie ma czego przenosić, a oba porty z kroku 6 poszły tą samą regułą do `system/account`.
       §5 planu jest nieaktualny.
-      KSZTAŁT SERWISU DO PRZERÓBKI (uwaga Roberta 2026-11-25 o `PasswordResetService#requestLink`:
-      „wygląda to chujowo. Spodziewałem się prostszej konstrukcji, typu: tworzenie obiektów
-      domenowych, potem odpalenie jednego dużego usecase i zwrócenie wyniku"; o `BrokenRule`
-      i `TransactionBoundary`: „Potrzebujemy ich?! … Po prostu źle wyglądają").
-      PRÓBKA na `requestLink`, w postaci docelowej (Robert 2026-11-25: próbę transakcji bez owijki
-      i `IpAddress.of` ma zrobić ta sesja; o przerobieniu reszty serwisów: „rób jak wolisz"):
+      CIENKIE SERWISY, ZROBIONE 2026-11-25 (uwaga Roberta tego dnia o
+      `PasswordResetService#requestLink`: „wygląda to chujowo. Spodziewałem się prostszej
+      konstrukcji, typu: tworzenie obiektów domenowych, potem odpalenie jednego dużego usecase
+      i zwrócenie wyniku"; o `BrokenRule` i `TransactionBoundary`: „Potrzebujemy ich?! … Po prostu
+      źle wyglądają"; po próbce: próbę transakcji i `IpAddress.of` „ta sesja", o reszcie serwisów
+      „rób jak wolisz"). Wszystkie 13 serwisów ma metody w tym kształcie:
       ```java
       public RequestPasswordReset.Result requestLink(String email, String ipAddress) {
           return requestPasswordReset.execute(
@@ -1251,18 +1251,54 @@ jak w `273f693`.
                   () -> IpAddress.of(ipAddress));
       }
       ```
-      - `RequestPasswordReset.execute(Supplier<Email>, Supplier<IpAddress>)` jest dużym use case'em:
-        nazywa źródło nie do zbudowania (`UnreadableIpAddress`), liczy okno throttla (`Throttled`),
-        nazywa adres nie do zbudowania (`UnreadableEmail`), potem `UserNotFound` albo `LinkSent`.
-        Kolejność jak dotąd: zły adres e-mail też kosztuje okno;
-      - serwis oddaje `RequestPasswordReset.Result`; lustrzany `RequestOutcome` i `switch`, który go
-        przepisywał, zniknęły;
-      - CENA: kontroler robi `switch` po `RequestPasswordReset.Result`, czyli znów importuje typ
-        wyniku z `system` (jak przed 24.11). Przy wynikach, które niosą VO, będzie wołał `.value()`.
-      Co z tego wynika dla reszty: `Outcome` w serwisach znikają, a z nimi `BrokenRule` (zamiana
-      błąd + polityka → kod + parametr wraca do kontrolera jako kształt JSON-a, gdzie była przed
-      24.11); bramki step-up i roli, throttle i odczyty repozytoriów, które dziś siedzą w serwisach,
-      schodzą do use case'ów w `system`.
+      `security-application/src/main`: było 15 plików i 2459 linii, jest 13 plików i 782 linie.
+      Zniknęły wszystkie typy `…Outcome`, `BrokenRule` i (z application) `TransactionBoundary`.
+      REGUŁY, które z tego wyszły (wszystkie moje, do oceny Roberta):
+      - to, co może się nie zbudować, idzie do use case'u jako `Supplier`, a use case nazywa odmowę
+        w swoim `Result` (`UnreadableEmail`, `UnreadableIpAddress`, `UnreadableToken`,
+        `UnreadableFactorType`, `InvalidEmail`, `UnknownAction`, `UnknownRole`, `NotANumber`,
+        `InvalidPurgeChoices`). Wywołujący (`Caller`) jest budowany wprost: jego adres pochodzi
+        z tokenu, który filtr już sprawdził;
+      - throttle, bramka roli (`RequireRole`, sędzia z wyjątkami) i bramka step-up
+        (`sessionElevation.consume(accessToken, StepUpAction.X)`, wpisana wprost) stoją w use
+        case'ie, w kolejności, jaką miał serwis; `StepUpRequired` niesie `StepUpAction`;
+      - wynik niesie obiekty domeny, kontroler je rozpakowuje (`.value()`, `.wire()`,
+        `session().plainAccessToken()`), a zamianę błąd + polityka → kod + parametr robi
+        `SecurityController.emailErrors`/`passwordErrors`, jak przed 24.11;
+      - tam, gdzie dotychczasowe `execute` miało innych wołających (scenariusze, testy use case'u,
+        inny use case), zostało nietknięte, a use case dostał DRUGIE wejście „z zewnątrz", które
+        liczy okno, czyta kandydatów, zużywa elewację i woła tamto. Tak ma 10 klas:
+        `Register`, `Authentication`, `ContinueAuthentication`, `RequestEmailVerification`,
+        `EnrolFactor`, `ConfirmEnrolment`, `GenerateRecoveryCodes`, `SetUserRoles`, `SetSetting`,
+        `StartAccountDeletion` (plus `DisplayNames`: `execute` i `of`);
+      - czego serwis robił sam, bez use case'u, dostało use case: `DescribeCaller`, `ListFactors`,
+        `RemoveFactor`, `CountUnusedRecoveryCodes`, `ResetFactors`, `ListSettings`,
+        `SetPasswordMinLength`; `MfaCompliance.isCompliant(Email)` sam znajduje role.
+      DO OCENY ROBERTA, bo to moje wybory w miejscach, gdzie nie było jego słowa:
+      - `Register`: drugie wejście po wyniku pierwszego wysyła link albo notkę i robi to
+        instrukcją `switch` po własnym `Result` (wzorce w use case'ie, których dotąd nie było).
+        Alternatywa: wpleść oba maile w dotychczasowe `execute`, co zmienia jego 10 testów;
+      - dwa `execute` w jednej klasie zamiast osobnego use case'u „wejściowego": mniej klas,
+        za to przeciążenia;
+      - fabryki „jak `Email.of`" dostały tylko `IpAddress`, `StepUpAction` i `PurgeChoices`;
+        tokeny, `FactorType`, `Source`, `ProviderIdentity` buduje się w lambdzie przez `new`/`of`,
+        jakie już miały;
+      - `security-system` czyta `password-config` w zakresie compile (klucze polityki haseł
+        w `ListSettings` i `SetPasswordMinLength`);
+      - nowe wejścia use case'ów są sprawdzane głównie testami serwisów w `security-application`
+        (te same przypadki co przed przeróbką, tylko typy wyniku inne); osobne testy w `system`
+        mają `RequestPasswordReset`, `ResetPassword`, `VerifyEmail`, `ChangePassword`,
+        `RequestEmailChange` i saga.
+      ZMIANY ZACHOWANIA przy przeróbce (drut bez zmian, e2e UI 42 scenariusze):
+      - `POST /account/password` bez któregoś hasła: odmawia kontroler (`400 BAD_REQUEST`, jak
+        przed 24.11), więc takie żądanie nie kosztuje już okna throttla;
+      - adres źródła nie do zbudowania jest nazwaną odmową (`400 BAD_REQUEST`; w callbacku OAuth
+        `#oauthError=SIGN_IN_FAILED`). `ClientIpResolver` oddaje adres, który sam zbudował, więc
+        to gałęzie nieosiągalne z sieci;
+      - transakcja obejmuje całą metodę kontrolera (20 metod w 16 kontrolerach ma
+        `@InTransaction`), a nie samo wywołanie use case'u; w `OauthController` jest to osobna
+        metoda `signIn`, żeby nie trzymać transakcji podczas rozmowy z dostawcą tożsamości.
+      Zielone: pełne `verify` z Dockerem, 20 + 42 + 146 + 139 + 346, zero pominiętych.
       ZOSTAŁO:
       - glue Cucumbera w `security-application` nadal woła use case'y wprost, nie serwisy.
       - `../portal/PODRECZNIK.md` (wiersze 283 i 1158) wskazuje `AccountDeletionOrchestrator` jako
@@ -1296,13 +1332,16 @@ jak w `273f693`.
         Wariant dosłowny, który by działał, to klasa anonimowa na każdy use case w `BeanFactory`
         (`new X(…) { @Override execute(…) { return tx.execute(() -> super.execute(…)); } }`),
         około 6 linii na metodę use case'u; nie zrobiony.
-        `TransactionBoundary` zostaje w `application`, dopóki którykolwiek serwis ma owijkę; potem
-        wraca do infrastruktury jako silnik adnotacji i trzech wywołań przy sadze.
+        ROZWIĄZANE tego samego dnia wariantem (2): żaden serwis nie ma już owijki,
+        `TransactionBoundary` wrócił do infrastruktury jako silnik adnotacji i trzech wywołań
+        przy sadze (listener, timer, reaper), `PassThroughTransactionBoundary` skasowany.
       - `IpAddress` JAK `Email` (werdykt Roberta 2026-11-25: „powinno być tworzone jak Email, przez
         Supplier i factory method"). ZROBIONE 2026-11-25: `IpAddress.of`, wszystkie 53 konstrukcje
         w module idą przez fabrykę (rekord został rekordem, więc konstruktor jest nadal publiczny;
-        w kodzie nie ma już `new IpAddress(` poza samą fabryką). `Supplier<IpAddress>` ma na razie
-        tylko `RequestPasswordReset`; reszta use case'ów dostaje go razem z throttlem.
+        w kodzie nie ma już `new IpAddress(` poza samą fabryką). `Supplier<IpAddress>` (albo
+        `Supplier<Source>`, gdzie use case bierze całe źródło) ma każdy use case, który liczy okno
+        po adresie: reset hasła, weryfikacja, rejestracja, logowanie i jego krok czynnika, zmiana
+        hasła, nazwy wyświetlane, logowanie federacyjne. Step-up liczy okno po wywołującym.
 - [x] JEDNO REPOZYTORIUM PER ENCJA (2026-11-24; werdykt Roberta: „jedno repo per encja wystarczy.
       Teraz jest jedno repo per usecase i wygląda chujowo", plan zatwierdzony „w 100%"). Było 11
       portów (po jednym na TABELĘ, dopisywane od czerwca do września z każdą funkcją), jest 6;

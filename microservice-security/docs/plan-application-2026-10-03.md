@@ -7,8 +7,11 @@ use case, plus `AuthorizationFilter`, którego plan nie wymieniał) oraz **krok 
 konta w `system`, cienkie metody w `AccountDeletionService`). **Krok 8 skreślony 2026-11-25**: porty
 leżą przy use case'ach w `system`, nie w domenie. Stan i reguły: `todo.md`, punkt „APPLICATION JAKO
 POMOST". Tego samego dnia właściciel zakwestionował kształt serwisów z kroków 1–5 (własne `Outcome`,
-throttle i bramki w serwisie, `BrokenRule`, `TransactionBoundary`); próbka nowego kształtu i to, co
-z niej wynika, jest w tym samym punkcie `todo.md`.
+throttle i bramki w serwisie, `BrokenRule`, `TransactionBoundary`) i wszystkie 13 serwisów zostało
+przerobione: metoda serwisu buduje kandydatów i woła JEDEN use case, a decyzje (okno throttla,
+rola, step-up, to, czego domena nie zbuduje) są w `security-system`. Kształt, reguły i moje wybory
+do oceny są w tym samym punkcie `todo.md`. **§1 poniżej („serwis zwraca własny `sealed` wynik",
+throttle i transakcja w application) jest przez to nieaktualny.**
 
 Odstępstwa od tekstu poniżej, przyjęte przy wykonaniu (reguła Roberta z 2026-11-24: „application
 to most między frameworkiem, który zna tylko javowe klasy standardowe i prymitywy, a domeną"):
