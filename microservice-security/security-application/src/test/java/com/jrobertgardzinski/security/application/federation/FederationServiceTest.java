@@ -2,7 +2,6 @@ package com.jrobertgardzinski.security.application.federation;
 
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
-import com.jrobertgardzinski.security.application.PassThroughTransactionBoundary;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
 import com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
@@ -63,28 +62,27 @@ class FederationServiceTest {
                     clock,
                     AccessTokenMintPort.RANDOM,
                     enrolledFactors,
-                    new OpenMfaChain(mfaChain, new FakePendingAuthenticationStore())),
-            new PassThroughTransactionBoundary());
+                    new OpenMfaChain(mfaChain, new FakePendingAuthenticationStore())));
 
-    private FederationService.SignInOutcome signIn(String email, boolean vouched) {
+    private FederatedSignIn.Result signIn(String email, boolean vouched) {
         return service.signIn("stub", "sub-" + email, email, vouched, SOURCE, "a browser");
     }
 
     @Test
     void a_vouched_identity_nobody_has_seen_becomes_an_account_and_a_session() {
-        FederationService.SignInOutcome.SignedIn signedIn = assertInstanceOf(
-                FederationService.SignInOutcome.SignedIn.class,
+        FederatedSignIn.Result.SignedIn signedIn = assertInstanceOf(
+                FederatedSignIn.Result.SignedIn.class,
                 signIn(EMAIL, true));
 
-        assertFalse(signedIn.accessToken().isBlank());
-        assertFalse(signedIn.refreshToken().isBlank());
+        assertFalse(signedIn.session().plainAccessToken().isBlank());
+        assertFalse(signedIn.session().plainRefreshToken().isBlank());
         assertTrue(users.findBy(Email.of(EMAIL)).isPresent());
     }
 
     @Test
     void an_address_the_provider_does_not_vouch_for_proves_nothing() {
         assertInstanceOf(
-                FederationService.SignInOutcome.EmailNotVouched.class,
+                FederatedSignIn.Result.EmailNotVouched.class,
                 signIn(EMAIL, false));
 
         assertTrue(users.findBy(Email.of(EMAIL)).isEmpty());
@@ -93,7 +91,7 @@ class FederationServiceTest {
     @Test
     void what_the_provider_calls_an_address_and_is_not_one_is_unreadable_not_an_exception() {
         assertInstanceOf(
-                FederationService.SignInOutcome.UnreadableEmail.class,
+                FederatedSignIn.Result.UnreadableEmail.class,
                 signIn("somebody@dotless", true));
     }
 
@@ -103,7 +101,7 @@ class FederationServiceTest {
         users.markPendingDeletion(Email.of(EMAIL));
 
         assertInstanceOf(
-                FederationService.SignInOutcome.AccountClosing.class,
+                FederatedSignIn.Result.AccountClosing.class,
                 signIn(EMAIL, true));
     }
 
@@ -112,11 +110,11 @@ class FederationServiceTest {
         signIn(EMAIL, true);
         enrolledFactors.enrol(new EnrolledFactor(Email.of(EMAIL), FactorType.EMAIL_CODE, "E-mail code", 0, EMAIL));
 
-        FederationService.SignInOutcome.MfaRequired mfaRequired = assertInstanceOf(
-                FederationService.SignInOutcome.MfaRequired.class,
+        FederatedSignIn.Result.MfaRequired mfaRequired = assertInstanceOf(
+                FederatedSignIn.Result.MfaRequired.class,
                 signIn(EMAIL, true));
 
-        assertEquals("EMAIL_CODE", mfaRequired.nextFactor());
+        assertEquals("EMAIL_CODE", mfaRequired.nextFactor().value());
         assertFalse(mfaRequired.ticket().isBlank());
     }
 }

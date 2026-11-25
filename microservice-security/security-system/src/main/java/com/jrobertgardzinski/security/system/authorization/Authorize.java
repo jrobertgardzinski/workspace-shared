@@ -7,6 +7,7 @@ import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 
 import java.time.Clock;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Authorizes a request by its access token: the token names a session, which must exist and not be
@@ -32,9 +33,19 @@ public class Authorize {
 
         /** No valid, unexpired session matched the presented access token. */
         record Unauthorized() implements Result {}
+
+        /** Missing or blank: nothing was presented that could name a session. */
+        record UnreadableToken() implements Result {}
     }
 
-    public Result execute(AccessToken accessToken) {
+    public Result execute(Supplier<AccessToken> tokenCandidate) {
+
+        AccessToken accessToken;
+        try {
+            accessToken = tokenCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableToken();
+        }
 
         Optional<AccessGrant> accessGrant = sessionRepository.findByAccessToken(accessToken);
 

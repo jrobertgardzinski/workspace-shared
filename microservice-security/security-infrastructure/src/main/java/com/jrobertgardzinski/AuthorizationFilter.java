@@ -2,6 +2,7 @@ package com.jrobertgardzinski;
 
 
 import com.jrobertgardzinski.security.application.authorization.AuthorizationService;
+import com.jrobertgardzinski.security.system.authorization.Authorize;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
@@ -35,11 +36,11 @@ final class AuthorizationFilter {
     @Nullable
     HttpResponse<?> authorize(HttpRequest<?> request) {
         if (!(authorizationService.authorize(RequestCaller.bearerToken(request))
-                instanceof AuthorizationService.Outcome.Authorized authorized)) {
+                instanceof Authorize.Result.Authorized authorized)) {
             return HttpResponse.unauthorized().body(Refusal.of("NOT_AUTHENTICATED"));
         }
-        request.setAttribute(RequestCaller.ATTRIBUTE, authorized.email());
-        if (!enrolmentExempt(request.getPath()) && !authorizationService.meetsMfaFloor(authorized.email())) {
+        request.setAttribute(RequestCaller.ATTRIBUTE, authorized.email().value());
+        if (!enrolmentExempt(request.getPath()) && !authorizationService.meetsMfaFloor(authorized.email().value())) {
             return HttpResponse.status(io.micronaut.http.HttpStatus.FORBIDDEN)
                     .body(Refusal.alsoAsError("MFA_ENROLMENT_REQUIRED"));
         }

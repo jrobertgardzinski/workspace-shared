@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.system.mfa;
 
+import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.config.mfa.MfaPolicy;
 import com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository;
@@ -41,6 +42,17 @@ public class MfaCompliance {
     public int effectiveFactorCount(Email email) {
         int enrolled = enrolledFactorRepository.findByUser(email).size();
         return userRepository.isPasswordless(email) ? enrolled : enrolled + 1;
+    }
+
+    /**
+     * Whether the account under this address carries as many factors as its roles demand; an
+     * address nobody holds is judged as a plain user.
+     */
+    public boolean isCompliant(Email email) {
+        Set<Role> roles = userRepository.findBy(email)
+                .map(User::roles)
+                .orElse(Set.of(Role.USER));
+        return isCompliant(email, roles);
     }
 
     public boolean isCompliant(Email email, Set<Role> roles) {

@@ -50,7 +50,6 @@ class AuthorizationServiceTest {
 
     private final AuthorizationService service = new AuthorizationService(
             new Authorize(sessions, clock),
-            users,
             new MfaCompliance(enrolledFactors, users, MfaPolicy.withDefaults(), Set.of()));
 
     private void theOwnerExists() {
@@ -74,20 +73,24 @@ class AuthorizationServiceTest {
     void a_live_token_names_the_address_the_request_acts_as() {
         theOwnerExists();
 
-        AuthorizationService.Outcome.Authorized authorized = assertInstanceOf(
-                AuthorizationService.Outcome.Authorized.class,
+        Authorize.Result.Authorized authorized = assertInstanceOf(
+                Authorize.Result.Authorized.class,
                 service.authorize(theOwnersAccessToken()));
 
-        assertEquals(OWNER, authorized.email());
+        assertEquals(OWNER, authorized.email().value());
     }
 
     @Test
-    void a_missing_a_blank_and_an_unknown_token_are_one_answer() {
-        for (String token : new String[] {null, "   ", "a-token-nobody-was-issued"}) {
+    void a_missing_and_a_blank_token_are_unreadable_and_an_unknown_one_names_no_session() {
+        for (String token : new String[] {null, "   "}) {
             assertInstanceOf(
-                    AuthorizationService.Outcome.NotAuthenticated.class,
+                    Authorize.Result.UnreadableToken.class,
                     service.authorize(token));
         }
+
+        assertInstanceOf(
+                Authorize.Result.Unauthorized.class,
+                service.authorize("a-token-nobody-was-issued"));
     }
 
     @Test
@@ -98,7 +101,7 @@ class AuthorizationServiceTest {
         clock.advance(Duration.ofHours(ACCESS_TOKEN_HOURS).plusMinutes(1));
 
         assertInstanceOf(
-                AuthorizationService.Outcome.NotAuthenticated.class,
+                Authorize.Result.Unauthorized.class,
                 service.authorize(token));
     }
 

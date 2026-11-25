@@ -43,7 +43,7 @@ class AuthorizeTest {
     void authorized_when_token_valid() {
         grantExpiringAt(LocalDateTime.now(CLOCK).plusHours(1));
 
-        Authorize.Result result = authorize.execute(TOKEN);
+        Authorize.Result result = authorize.execute(() -> TOKEN);
 
         Authorize.Result.Authorized authorized = assertInstanceOf(Authorize.Result.Authorized.class, result);
         assertEquals(EMAIL, authorized.email());
@@ -54,7 +54,7 @@ class AuthorizeTest {
     void unauthorized_when_token_expired() {
         grantExpiringAt(LocalDateTime.now(CLOCK).minusSeconds(1));
 
-        Authorize.Result result = authorize.execute(TOKEN);
+        Authorize.Result result = authorize.execute(() -> TOKEN);
 
         assertInstanceOf(Authorize.Result.Unauthorized.class, result);
     }
@@ -64,7 +64,7 @@ class AuthorizeTest {
     void unauthorized_when_token_unknown() {
         Mockito.when(sessionRepository.findByAccessToken(TOKEN)).thenReturn(Optional.empty());
 
-        Authorize.Result result = authorize.execute(TOKEN);
+        Authorize.Result result = authorize.execute(() -> TOKEN);
 
         assertInstanceOf(Authorize.Result.Unauthorized.class, result);
     }

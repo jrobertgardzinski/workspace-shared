@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Signs a caller in with an identity a provider vouched for — registration collapses into the
@@ -90,9 +91,32 @@ public class FederatedSignIn {
 
         /** The account is being deleted. */
         record AccountClosing() implements Result {}
+
+        /**
+         * What the provider calls an e-mail address is not one the domain can construct. What a
+         * provider sends is not ours to trust, and this is its mistake, not a fault of the service.
+         */
+        record UnreadableEmail() implements Result {}
+
+        /** The callback came from nowhere this service can name. */
+        record UnreadableSource() implements Result {}
     }
 
-    public Result execute(ProviderIdentity identity, Source source) {
+    public Result execute(Supplier<ProviderIdentity> identityCandidate, Supplier<Source> sourceCandidate) {
+
+        ProviderIdentity identity;
+        try {
+            identity = identityCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableEmail();
+        }
+
+        Source source;
+        try {
+            source = sourceCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableSource();
+        }
 
         if (
                 !identity.emailVerified()

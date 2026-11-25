@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.federation.FederationService;
+import com.jrobertgardzinski.security.system.federation.FederatedSignIn;
 import com.jrobertgardzinski.security.config.oauth.OauthProviderSettings;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.http.HttpRequest;
@@ -38,7 +39,7 @@ import java.util.Map;
 // controllers do blocking work (JDBC, the provider's token endpoint) — keep it off the event loop
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/oauth")
-final class OauthController {
+class OauthController {
 
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(OauthController.class);
 
@@ -163,33 +164,50 @@ final class OauthController {
             LOG.warn("federated sign-in through {} failed: {}", flow.provider(), refused.toString());
             return backTo(flow.returnUrl(), "#oauthError=SIGN_IN_FAILED").cookie(clearedStateCookie());
         }
+        return signIn(request, flow, asserted);
+    }
+
+    /**
+     * The sign-in itself, apart from the dance that precedes it. THIS is the unit of work: a
+     * transaction must not be held open across a call to somebody else's server, so the mark is
+     * here and not on the callback.
+     */
+    @InTransaction
+    HttpResponse<?> signIn(HttpRequest<?> request, OauthFlowStore.PendingFlow flow, OidcClient.Asserted asserted) {
         // where the callback came from rides along: if a factor chain opens, its wrong proofs are
         // charged to this address against this account, exactly as after a password sign-in
-        FederationService.SignInOutcome outcome = federationService.signIn(
+        FederatedSignIn.Result result = federationService.signIn(
                 asserted.provider(),
                 asserted.subject(),
                 asserted.email(),
                 asserted.emailVerified(),
                 clientIpResolver.resolve(request).value(),
                 request.getHeaders().findFirst("User-Agent").orElse(""));
-        return switch (outcome) {
-            case FederationService.SignInOutcome.SignedIn signedIn -> backTo(flow.returnUrl(),
-                    "#accessToken=" + encode(signedIn.accessToken()))
-                    .cookie(refreshCookies.issue(signedIn.refreshToken()))
+        return switch (result) {
+            case FederatedSignIn.Result.SignedIn signedIn -> backTo(flow.returnUrl(),
+                    "#accessToken=" + encode(signedIn.session().plainAccessToken()))
+                    .cookie(refreshCookies.issue(signedIn.session().plainRefreshToken()))
                     .cookie(clearedStateCookie());
             // the account has enrolled factors: hand the ticket back so the UI can finish the chain
             // through /authenticate/factor, exactly like a password sign-in
-            case FederationService.SignInOutcome.MfaRequired mfa -> backTo(flow.returnUrl(),
-                    "#mfaTicket=" + encode(mfa.ticket()) + "&nextFactor=" + encode(mfa.nextFactor())
+            case FederatedSignIn.Result.MfaRequired mfa -> backTo(flow.returnUrl(),
+                    "#mfaTicket=" + encode(mfa.ticket()) + "&nextFactor=" + encode(mfa.nextFactor().value())
                             + (mfa.challengeData() == null ? "" : "&challengeData=" + encode(mfa.challengeData())));
-            case FederationService.SignInOutcome.EmailNotVouched notVouched ->
+            case FederatedSignIn.Result.EmailNotVouched notVouched ->
                     backTo(flow.returnUrl(), "#oauthError=EMAIL_NOT_VOUCHED");
-            case FederationService.SignInOutcome.AccountClosing closing ->
+            case FederatedSignIn.Result.AccountClosing closing ->
                     backTo(flow.returnUrl(), "#oauthError=ACCOUNT_CLOSING");
             // an address with a dotless domain, say: the provider's mistake, and to the person at
             // the browser the same thing as any other failed dance
-            case FederationService.SignInOutcome.UnreadableEmail unreadable -> {
+            case FederatedSignIn.Result.UnreadableEmail unreadable -> {
                 LOG.warn("federated sign-in through {} failed: the provider's e-mail is not an address",
+                        flow.provider());
+                yield backTo(flow.returnUrl(), "#oauthError=SIGN_IN_FAILED").cookie(clearedStateCookie());
+            }
+            // not expected to be reached, the resolver hands over an address it built itself; to
+            // the person at the browser it would be the same failed dance
+            case FederatedSignIn.Result.UnreadableSource unreadable -> {
+                LOG.warn("federated sign-in through {} failed: the callback's source is not an address",
                         flow.provider());
                 yield backTo(flow.returnUrl(), "#oauthError=SIGN_IN_FAILED").cookie(clearedStateCookie());
             }

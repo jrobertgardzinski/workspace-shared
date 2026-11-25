@@ -206,8 +206,8 @@ public class FederatedSignInSteps {
 
     private void signIn(String email, boolean vouched) {
         result = federatedSignIn.execute(
-                new ProviderIdentity("stub", "sub-" + email, Email.of(email), vouched),
-                com.jrobertgardzinski.security.domain.vo.Source.of(
-                        new com.jrobertgardzinski.security.domain.vo.IpAddress("203.0.113.9")));
+                () -> new ProviderIdentity("stub", "sub-" + email, Email.of(email), vouched),
+                () -> com.jrobertgardzinski.security.domain.vo.Source.of(
+                        com.jrobertgardzinski.security.domain.vo.IpAddress.of("203.0.113.9")));
     }
 }

@@ -279,10 +279,9 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.application.authorization.AuthorizationService authorizationService(
             com.jrobertgardzinski.security.system.authorization.Authorize authorize,
-            UserRepository userRepository,
             com.jrobertgardzinski.security.system.mfa.MfaCompliance mfaCompliance) {
         return new com.jrobertgardzinski.security.application.authorization.AuthorizationService(
-                authorize, userRepository, mfaCompliance);
+                authorize, mfaCompliance);
     }
 
     @Singleton
@@ -392,10 +391,9 @@ public class BeanFactory {
 
     @Singleton
     com.jrobertgardzinski.security.application.federation.FederationService federationService(
-            com.jrobertgardzinski.security.system.federation.FederatedSignIn federatedSignIn,
-            com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
+            com.jrobertgardzinski.security.system.federation.FederatedSignIn federatedSignIn) {
         return new com.jrobertgardzinski.security.application.federation.FederationService(
-                federatedSignIn, transactionBoundary);
+                federatedSignIn);
     }
 
     /**
