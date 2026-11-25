@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.persistence;
 
-import com.jrobertgardzinski.security.application.TransactionBoundary;
+import com.jrobertgardzinski.TransactionBoundary;
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
 import com.jrobertgardzinski.security.config.retention.vo.UnverifiedAccountDays;
 import io.micronaut.context.annotation.Requires;

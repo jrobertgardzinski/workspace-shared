@@ -1,7 +1,5 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.security.application.TransactionBoundary;
-
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.persistence.InMemoryOutboxAppender;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
