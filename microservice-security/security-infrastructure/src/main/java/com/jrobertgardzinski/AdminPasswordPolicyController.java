@@ -1,6 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.admin.AdminService;
+import com.jrobertgardzinski.security.system.settings.SetPasswordMinLength;
+import com.jrobertgardzinski.security.system.settings.ListSettings;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -37,9 +39,9 @@ final class AdminPasswordPolicyController {
     @Get(produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> report(HttpRequest<?> request) {
         return switch (adminService.passwordPolicy(RequestCaller.email(request))) {
-            case AdminService.SettingsOutcome.Settings settings ->
-                    HttpResponse.ok(AdminSettingsController.report(settings.settings()));
-            case AdminService.SettingsOutcome.NotAnAdmin notAnAdmin ->
+            case ListSettings.Result.Settings settings ->
+                    HttpResponse.ok(AdminSettingsController.report(settings.liveKeys()));
+            case ListSettings.Result.NotAnAdmin notAnAdmin ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
                             .body(Map.of("status", "NOT_AN_ADMIN"));
         };
@@ -48,23 +50,23 @@ final class AdminPasswordPolicyController {
     @Post(value = "/min-length", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> set(HttpRequest<?> request, @Body Map<String, Object> body) {
         Object told = body.get("value");
-        AdminService.SetPasswordMinLengthOutcome outcome = adminService.setPasswordMinLength(
+        SetPasswordMinLength.Result result = adminService.setPasswordMinLength(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 told == null ? null : String.valueOf(told));
-        return switch (outcome) {
-            case AdminService.SetPasswordMinLengthOutcome.Accepted accepted ->
+        return switch (result) {
+            case SetPasswordMinLength.Result.Accepted accepted ->
                     HttpResponse.ok(Map.of("status", "ACCEPTED", "value", accepted.value()));
-            case AdminService.SetPasswordMinLengthOutcome.Refused refused ->
+            case SetPasswordMinLength.Result.Refused refused ->
                     HttpResponse.badRequest(Map.of("status", "REFUSED", "reason", refused.reason()));
-            case AdminService.SetPasswordMinLengthOutcome.NotANumber notANumber ->
+            case SetPasswordMinLength.Result.NotANumber notANumber ->
                     HttpResponse.badRequest(Map.of("status", "NOT_A_NUMBER"));
-            case AdminService.SetPasswordMinLengthOutcome.NotAnAdmin notAnAdmin ->
+            case SetPasswordMinLength.Result.NotAnAdmin notAnAdmin ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
                             .body(Map.of("status", "NOT_AN_ADMIN"));
-            case AdminService.SetPasswordMinLengthOutcome.StepUpRequired stepUp ->
+            case SetPasswordMinLength.Result.StepUpRequired stepUp ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action()));
+                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action().wire()));
         };
     }
 }

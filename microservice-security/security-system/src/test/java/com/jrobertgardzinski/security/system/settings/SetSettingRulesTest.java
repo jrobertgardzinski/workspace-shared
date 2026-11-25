@@ -25,6 +25,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Story("Set any live rule by its key, through the rule's own gate")
 class SetSettingRulesTest {
 
+    /** These examples go in past both gates, with the key and the text already in hand. */
+    private static final com.jrobertgardzinski.security.system.roles.RequireRole NO_GATE =
+            new com.jrobertgardzinski.security.system.roles.RequireRole(
+                    com.jrobertgardzinski.security.system.roles.BootstrapAdmins.none(), email -> java.util.Set.of());
+    private static final com.jrobertgardzinski.security.system.mfa.SessionElevation NO_ELEVATION =
+            org.mockito.Mockito.mock(com.jrobertgardzinski.security.system.mfa.SessionElevation.class);
+
     /** A repository that remembers every row it was asked to keep. */
     private static final class RecordingRepository implements SettingsRepository {
         final Map<String, String> saved = new LinkedHashMap<>();
@@ -52,7 +59,7 @@ class SetSettingRulesTest {
     void accepts(@ForAll("legal") int requested) {
         Allure.parameter("requested", requested);
         RecordingRepository store = new RecordingRepository();
-        SetSetting.Result result = new SetSetting(catalogueOf(aDeploymentWhereTheLengthAndTheDigitRuleAreLive()), store)
+        SetSetting.Result result = new SetSetting(catalogueOf(aDeploymentWhereTheLengthAndTheDigitRuleAreLive()), store, NO_GATE, NO_ELEVATION)
                 .execute(MinLength.KEY, " " + requested + " ");
         assertThat(result).isInstanceOfSatisfying(SetSetting.Result.Accepted.class, accepted ->
                 assertThat(accepted.value()).isEqualTo(requested));
@@ -69,7 +76,7 @@ class SetSettingRulesTest {
     void refuses(@ForAll("illegal") int requested) {
         Allure.parameter("requested", requested);
         RecordingRepository store = new RecordingRepository();
-        SetSetting.Result result = new SetSetting(catalogueOf(aDeploymentWhereTheLengthAndTheDigitRuleAreLive()), store)
+        SetSetting.Result result = new SetSetting(catalogueOf(aDeploymentWhereTheLengthAndTheDigitRuleAreLive()), store, NO_GATE, NO_ELEVATION)
                 .execute(MinLength.KEY, Integer.toString(requested));
         assertThat(result).isInstanceOfSatisfying(SetSetting.Result.Refused.class, refused ->
                 assertThat(refused.reason()).isEqualTo("minLength must be at least " + MinLength.BOUNDARY));
@@ -85,7 +92,7 @@ class SetSettingRulesTest {
     @Label("text that is not the rule's type is REFUSED naming the text, and NOTHING is saved")
     void refusesTextThatIsNotTheType() {
         RecordingRepository store = new RecordingRepository();
-        SetSetting.Result result = new SetSetting(catalogueOf(aDeploymentWhereTheLengthAndTheDigitRuleAreLive()), store)
+        SetSetting.Result result = new SetSetting(catalogueOf(aDeploymentWhereTheLengthAndTheDigitRuleAreLive()), store, NO_GATE, NO_ELEVATION)
                 .execute(MinLength.KEY, "ten");
         assertThat(result).isInstanceOfSatisfying(SetSetting.Result.Refused.class, refused ->
                 assertThat(refused.reason()).startsWith("'ten' is not the type this key takes"));
@@ -96,7 +103,7 @@ class SetSettingRulesTest {
     @Label("a flag is saved in its canonical text, whatever case it was told in")
     void savesTheCanonicalText() {
         RecordingRepository store = new RecordingRepository();
-        SetSetting.Result result = new SetSetting(catalogueOf(aDeploymentWhereTheLengthAndTheDigitRuleAreLive()), store)
+        SetSetting.Result result = new SetSetting(catalogueOf(aDeploymentWhereTheLengthAndTheDigitRuleAreLive()), store, NO_GATE, NO_ELEVATION)
                 .execute(RequiresDigit.KEY, "FALSE");
         assertThat(result).isInstanceOfSatisfying(SetSetting.Result.Accepted.class, accepted ->
                 assertThat(accepted.value()).isEqualTo(false));
@@ -107,7 +114,7 @@ class SetSettingRulesTest {
     @Label("a key nobody declared live is UNKNOWN and NOTHING is saved")
     void refusesAKeyNobodyDeclared() {
         RecordingRepository store = new RecordingRepository();
-        SetSetting.Result result = new SetSetting(catalogueOf(aDeploymentWhereTheLengthAndTheDigitRuleAreLive()), store)
+        SetSetting.Result result = new SetSetting(catalogueOf(aDeploymentWhereTheLengthAndTheDigitRuleAreLive()), store, NO_GATE, NO_ELEVATION)
                 .execute("security.password.policy.min.lenght", "10");
         assertThat(result).isInstanceOfSatisfying(SetSetting.Result.UnknownKey.class, unknown ->
                 assertThat(unknown.reason()).contains("security.password.policy.min.lenght"));

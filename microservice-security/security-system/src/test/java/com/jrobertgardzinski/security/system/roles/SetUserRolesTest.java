@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.system.roles;
 
+import com.jrobertgardzinski.security.system.mfa.SessionElevation;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.HashedPassword;
 import com.jrobertgardzinski.security.domain.entity.User;
@@ -29,6 +30,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Feature("Set user roles")
 class SetUserRolesTest {
 
+    /** These examples go in past both gates, with the address and the roles already in hand. */
+    private static final RequireRole NO_GATE = new RequireRole(BootstrapAdmins.none(), email -> Set.of());
+    private static final SessionElevation NO_ELEVATION = org.mockito.Mockito.mock(SessionElevation.class);
+
     private static final Email THE_ADMIN = Email.of("admin@example.com");
 
     @Test
@@ -37,7 +42,7 @@ class SetUserRolesTest {
         UserRepository users = usersWhere(THE_ADMIN, Set.of(Role.USER, Role.ADMIN), 1);
 
         SetUserRoles.Result result =
-                new SetUserRoles(users, BootstrapAdmins.none()).execute(THE_ADMIN, Set.of(Role.USER));
+                new SetUserRoles(users, BootstrapAdmins.none(), NO_GATE, NO_ELEVATION).execute(THE_ADMIN, Set.of(Role.USER));
 
         assertThat(result).isInstanceOfSatisfying(SetUserRoles.Result.WouldLeaveNoAdmin.class, refused ->
                 assertThat(refused.roles())
@@ -53,7 +58,7 @@ class SetUserRolesTest {
         BootstrapAdmins declared = BootstrapAdmins.of(java.util.List.of("founder@example.com"));
 
         SetUserRoles.Result result =
-                new SetUserRoles(users, declared).execute(THE_ADMIN, Set.of(Role.USER));
+                new SetUserRoles(users, declared, NO_GATE, NO_ELEVATION).execute(THE_ADMIN, Set.of(Role.USER));
 
         assertThat(result)
                 .as("an admin by configuration is an admin — refusing here would be refusing a"
@@ -68,7 +73,7 @@ class SetUserRolesTest {
         UserRepository users = usersWhere(THE_ADMIN, Set.of(Role.USER, Role.ADMIN), 2);
 
         SetUserRoles.Result result =
-                new SetUserRoles(users, BootstrapAdmins.none()).execute(THE_ADMIN, Set.of(Role.USER));
+                new SetUserRoles(users, BootstrapAdmins.none(), NO_GATE, NO_ELEVATION).execute(THE_ADMIN, Set.of(Role.USER));
 
         assertThat(result).isInstanceOf(SetUserRoles.Result.Updated.class);
     }
@@ -78,7 +83,7 @@ class SetUserRolesTest {
     void granting_is_not_removing() {
         UserRepository users = usersWhere(THE_ADMIN, Set.of(Role.USER, Role.ADMIN), 1);
 
-        SetUserRoles.Result result = new SetUserRoles(users, BootstrapAdmins.none())
+        SetUserRoles.Result result = new SetUserRoles(users, BootstrapAdmins.none(), NO_GATE, NO_ELEVATION)
                 .execute(THE_ADMIN, Set.of(Role.USER, Role.ADMIN, Role.MODERATOR));
 
         assertThat(result)

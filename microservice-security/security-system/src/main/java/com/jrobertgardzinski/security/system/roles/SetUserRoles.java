@@ -1,12 +1,17 @@
 package com.jrobertgardzinski.security.system.roles;
 
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
+import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.Role;
+import com.jrobertgardzinski.security.system.mfa.SessionElevation;
+import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Grant or revoke a user's roles — the admin action behind flat RBAC. The target must exist; USER
@@ -23,12 +28,18 @@ public class SetUserRoles {
 
     private final UserRepository userRepository;
     private final BootstrapAdmins bootstrapAdmins;
+    private final RequireRole requireRole;
+    private final SessionElevation sessionElevation;
 
     public SetUserRoles(
                     UserRepository userRepository,
-                    BootstrapAdmins bootstrapAdmins) {
+                    BootstrapAdmins bootstrapAdmins,
+                    RequireRole requireRole,
+                    SessionElevation sessionElevation) {
         this.userRepository = userRepository;
         this.bootstrapAdmins = bootstrapAdmins;
+        this.requireRole = requireRole;
+        this.sessionElevation = sessionElevation;
     }
 
     public sealed interface Result {
@@ -40,6 +51,61 @@ public class SetUserRoles {
 
         /** The roles the account still holds, so a client can show the truth. */
         record WouldLeaveNoAdmin(Set<Role> roles) implements Result {}
+
+        record NotAnAdmin() implements Result {}
+
+        /** Not an address the domain can construct. */
+        record InvalidEmail() implements Result {}
+
+        /** No list of roles, or a name in it that is not one. */
+        record UnknownRole() implements Result {}
+
+        /** The caller has not just re-proved themselves for this action. */
+        record StepUpRequired(StepUpAction action) implements Result {}
+    }
+
+    /**
+     * A grant or a revocation as an administrator asks for it. {@code accessToken} is the bearer
+     * token as sent, or null when there was none. What passes both gates goes on to the change.
+     */
+    public Result execute(
+                    Caller caller,
+                    String accessToken,
+                    Supplier<Email> targetCandidate,
+                    Supplier<Set<Role>> rolesCandidate) {
+
+        try {
+            requireRole.check(caller, Role.ADMIN);
+        } catch (RequireRole.NotAUser | RequireRole.NotAModerator | RequireRole.NotAnAdmin notAnAdmin) {
+            return new Result.NotAnAdmin();
+        }
+
+        // both are read BEFORE the elevation is spent: a typo in either must not cost it
+        Email target;
+        try {
+            target = targetCandidate.get();
+        } catch (InvalidEmailException invalid) {
+            return new Result.InvalidEmail();
+        }
+
+        Set<Role> roles;
+        try {
+            roles = rolesCandidate.get();
+        } catch (IllegalArgumentException unknown) {
+            return new Result.UnknownRole();
+        }
+
+        // a granted role is a permanent widening of what a session may do, so a stolen admin
+        // session must prove itself again before handing one out
+        if (
+                accessToken == null ||
+                !sessionElevation.consume(accessToken, StepUpAction.ADMIN_ROLES)
+        ) {
+            return new Result.StepUpRequired(
+                    StepUpAction.ADMIN_ROLES);
+        }
+
+        return execute(target, roles);
     }
 
     public Result execute(Email target, Set<Role> roles) {

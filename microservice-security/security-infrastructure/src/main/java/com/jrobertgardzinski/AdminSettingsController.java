@@ -1,6 +1,11 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.admin.AdminService;
+import com.jrobertgardzinski.config.ladder.Resolution;
+import com.jrobertgardzinski.config.LiveKey;
+import com.jrobertgardzinski.config.ConfigValue;
+import com.jrobertgardzinski.security.system.settings.SetSetting;
+import com.jrobertgardzinski.security.system.settings.ListSettings;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -40,9 +45,9 @@ final class AdminSettingsController {
     @Get(produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> catalogue(HttpRequest<?> request) {
         return switch (adminService.settings(RequestCaller.email(request))) {
-            case AdminService.SettingsOutcome.Settings settings ->
-                    HttpResponse.ok(report(settings.settings()));
-            case AdminService.SettingsOutcome.NotAnAdmin notAnAdmin ->
+            case ListSettings.Result.Settings settings ->
+                    HttpResponse.ok(report(settings.liveKeys()));
+            case ListSettings.Result.NotAnAdmin notAnAdmin ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
                             .body(Map.of("status", "NOT_AN_ADMIN"));
         };
@@ -51,38 +56,39 @@ final class AdminSettingsController {
     @Put(value = "/{key}", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> set(HttpRequest<?> request, @PathVariable String key, @Body Map<String, Object> body) {
         Object told = body.get("value");
-        AdminService.SetSettingOutcome outcome = adminService.setSetting(
+        SetSetting.Result result = adminService.setSetting(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 key,
                 told == null ? null : String.valueOf(told));
-        return switch (outcome) {
-            case AdminService.SetSettingOutcome.Accepted accepted ->
+        return switch (result) {
+            case SetSetting.Result.Accepted accepted ->
                     HttpResponse.ok(Map.of("status", "ACCEPTED", "key", key, "value", accepted.value()));
-            case AdminService.SetSettingOutcome.Refused refused ->
+            case SetSetting.Result.Refused refused ->
                     HttpResponse.badRequest(Map.of("status", "REFUSED", "key", key, "reason", refused.reason()));
-            case AdminService.SetSettingOutcome.UnknownKey unknown ->
+            case SetSetting.Result.UnknownKey unknown ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.NOT_FOUND)
                             .body(Map.of("status", "UNKNOWN_KEY", "key", key, "reason", unknown.reason()));
-            case AdminService.SetSettingOutcome.NoValue noValue ->
+            case SetSetting.Result.NoValue noValue ->
                     HttpResponse.badRequest(Map.of("status", "NO_VALUE"));
-            case AdminService.SetSettingOutcome.NotAnAdmin notAnAdmin ->
+            case SetSetting.Result.NotAnAdmin notAnAdmin ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
                             .body(Map.of("status", "NOT_AN_ADMIN"));
-            case AdminService.SetSettingOutcome.StepUpRequired stepUp ->
+            case SetSetting.Result.StepUpRequired stepUp ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action()));
+                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action().wire()));
         };
     }
 
     /** One entry per rule, under its key and in the order given: value, source, what was refused. */
-    static Map<String, Object> report(List<AdminService.Setting> settings) {
+    static Map<String, Object> report(List<LiveKey> liveKeys) {
         Map<String, Object> report = new LinkedHashMap<>();
-        for (AdminService.Setting setting : settings) {
-            report.put(setting.key(), Map.of(
-                    "value", setting.value(),
-                    "source", setting.source(),
-                    "rejected", setting.rejected().stream()
+        for (LiveKey liveKey : liveKeys) {
+            Resolution<? extends ConfigValue<?>> resolution = liveKey.resolution();
+            report.put(liveKey.key(), Map.of(
+                    "value", resolution.value().value(),
+                    "source", resolution.source(),
+                    "rejected", resolution.rejected().stream()
                             .map(refused -> Map.<String, Object>of(
                                     "source", refused.source(),
                                     "value", refused.value(),

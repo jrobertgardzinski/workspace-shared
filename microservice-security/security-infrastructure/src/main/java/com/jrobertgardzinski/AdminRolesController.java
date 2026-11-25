@@ -1,6 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.admin.AdminService;
+import com.jrobertgardzinski.security.domain.vo.Role;
+import com.jrobertgardzinski.security.system.roles.SetUserRoles;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -12,6 +14,8 @@ import io.micronaut.http.annotation.Put;
 import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.scheduling.annotation.ExecuteOn;
 
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -34,32 +38,42 @@ final class AdminRolesController {
 
     @Put(value = "/{email}/roles", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     HttpResponse<?> setRoles(HttpRequest<?> request, @PathVariable String email, @Body Map<String, Object> body) {
-        AdminService.SetRolesOutcome outcome = adminService.setRoles(
+        SetUserRoles.Result result = adminService.setRoles(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 email,
                 names(body.get("roles")));
-        return switch (outcome) {
-            case AdminService.SetRolesOutcome.Updated updated ->
-                    HttpResponse.ok(Map.of("email", updated.user(), "roles", updated.roles()));
-            case AdminService.SetRolesOutcome.NoSuchUser noSuchUser ->
+        return switch (result) {
+            case SetUserRoles.Result.Updated updated ->
+                    // the address as it was asked about
+                    HttpResponse.ok(Map.of("email", email, "roles", namesOf(updated.roles())));
+            case SetUserRoles.Result.NoSuchUser noSuchUser ->
                     HttpResponse.notFound(Map.of("status", "NO_SUCH_USER"));
             // 409, not 403: the caller IS allowed to do this, and the state of the system is what
             // refuses. Telling them which is the difference between "try again with proof" and
             // "grant somebody else first".
-            case AdminService.SetRolesOutcome.WouldLeaveNoAdmin refused ->
+            case SetUserRoles.Result.WouldLeaveNoAdmin refused ->
                     HttpResponse.status(HttpStatus.CONFLICT)
-                            .body(Map.of("status", "WOULD_LEAVE_NO_ADMIN", "roles", refused.roles()));
-            case AdminService.SetRolesOutcome.NotAnAdmin notAnAdmin ->
+                            .body(Map.of("status", "WOULD_LEAVE_NO_ADMIN", "roles", namesOf(refused.roles())));
+            case SetUserRoles.Result.NotAnAdmin notAnAdmin ->
                     HttpResponse.status(HttpStatus.FORBIDDEN).body(Map.of("status", "NOT_AN_ADMIN"));
-            case AdminService.SetRolesOutcome.InvalidEmail invalid ->
+            case SetUserRoles.Result.InvalidEmail invalid ->
                     HttpResponse.badRequest(Map.of("status", "INVALID_EMAIL"));
-            case AdminService.SetRolesOutcome.UnknownRole unknown ->
-                    HttpResponse.badRequest(Map.of("status", "UNKNOWN_ROLE", "roles", unknown.known()));
-            case AdminService.SetRolesOutcome.StepUpRequired stepUp ->
+            case SetUserRoles.Result.UnknownRole unknown ->
+                    // the roles that exist
+                    HttpResponse.badRequest(Map.of(
+                            "status", "UNKNOWN_ROLE", "roles", namesOf(Arrays.asList(Role.values()))));
+            case SetUserRoles.Result.StepUpRequired stepUp ->
                     HttpResponse.status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action()));
+                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action().wire()));
         };
+    }
+
+    private static List<String> namesOf(Collection<Role> roles) {
+        return roles.stream()
+                .map(Role::name)
+                .sorted()
+                .toList();
     }
 
     /** The names as the JSON carried them, each read as its text; null when it carried no list. */

@@ -2,6 +2,11 @@ package com.jrobertgardzinski.security.system.settings;
 
 import com.jrobertgardzinski.config.ConfigValue;
 import com.jrobertgardzinski.config.LiveKey;
+import com.jrobertgardzinski.security.system.roles.RequireRole;
+import com.jrobertgardzinski.security.system.mfa.SessionElevation;
+import com.jrobertgardzinski.security.domain.vo.StepUpAction;
+import com.jrobertgardzinski.security.domain.vo.Role;
+import com.jrobertgardzinski.security.domain.vo.Caller;
 
 import java.util.Optional;
 
@@ -17,12 +22,18 @@ public class SetSetting {
 
     private final SettingCatalog catalogue;
     private final SettingsRepository settingsRepository;
+    private final RequireRole requireRole;
+    private final SessionElevation sessionElevation;
 
     public SetSetting(
                     SettingCatalog catalogue,
-                    SettingsRepository settingsRepository) {
+                    SettingsRepository settingsRepository,
+                    RequireRole requireRole,
+                    SessionElevation sessionElevation) {
         this.catalogue = catalogue;
         this.settingsRepository = settingsRepository;
+        this.requireRole = requireRole;
+        this.sessionElevation = sessionElevation;
     }
 
     public sealed interface Result {
@@ -34,6 +45,46 @@ public class SetSetting {
         record Refused(String reason) implements Result {}
 
         record UnknownKey(String reason) implements Result {}
+
+        /** The request told the rule nothing. */
+        record NoValue() implements Result {}
+
+        record NotAnAdmin() implements Result {}
+
+        /** The caller has not just re-proved themselves for this action. */
+        record StepUpRequired(StepUpAction action) implements Result {}
+    }
+
+    /**
+     * A rule told a value by an administrator, by its key. {@code text} is the text of what the
+     * request carried, or null when it carried none; {@code accessToken} is the bearer token as
+     * sent, or null when there was none. What passes both gates goes on to the rule itself.
+     */
+    public Result execute(Caller caller, String accessToken, String key, String text) {
+
+        try {
+            requireRole.check(caller, Role.ADMIN);
+        } catch (RequireRole.NotAUser | RequireRole.NotAModerator | RequireRole.NotAnAdmin notAnAdmin) {
+            return new Result.NotAnAdmin();
+        }
+
+        // said BEFORE the elevation is spent: a request with nothing in it must not cost it
+        if (
+                text == null
+        ) {
+            return new Result.NoValue();
+        }
+
+        // a rule binds every future decision under it, so every write takes a fresh step-up
+        if (
+                accessToken == null ||
+                !sessionElevation.consume(accessToken, StepUpAction.ADMIN_SETTINGS)
+        ) {
+            return new Result.StepUpRequired(
+                    StepUpAction.ADMIN_SETTINGS);
+        }
+
+        return execute(key, text);
     }
 
     public Result execute(String key, String text) {

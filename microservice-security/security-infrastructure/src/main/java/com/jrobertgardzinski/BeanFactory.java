@@ -166,8 +166,10 @@ public class BeanFactory {
     }
 
     @Singleton
-    SetSetting setSetting(SettingCatalog catalogue, SettingsRepository store) {
-        return new SetSetting(catalogue, store);
+    SetSetting setSetting(SettingCatalog catalogue, SettingsRepository store,
+                          RequireRole requireRole,
+                          com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation) {
+        return new SetSetting(catalogue, store, requireRole, sessionElevation);
     }
 
     /**
@@ -382,16 +384,38 @@ public class BeanFactory {
 
     @Singleton
     com.jrobertgardzinski.security.application.admin.AdminService adminService(
-            RequireRole requireRole,
+            com.jrobertgardzinski.security.system.mfa.ResetFactors resetFactors,
             com.jrobertgardzinski.security.system.roles.SetUserRoles setUserRoles,
+            com.jrobertgardzinski.security.system.settings.ListSettings listSettings,
             SetSetting setSetting,
-            Configuration configuration,
-            com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
-            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation,
-            com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
+            com.jrobertgardzinski.security.system.settings.SetPasswordMinLength setPasswordMinLength) {
         return new com.jrobertgardzinski.security.application.admin.AdminService(
-                requireRole, setUserRoles, setSetting, configuration, enrolledFactorRepository,
-                sessionElevation, transactionBoundary);
+                resetFactors, setUserRoles, listSettings, setSetting, setPasswordMinLength);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.system.mfa.ResetFactors resetFactors(
+            com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
+            RequireRole requireRole,
+            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation) {
+        return new com.jrobertgardzinski.security.system.mfa.ResetFactors(
+                enrolledFactorRepository, requireRole, sessionElevation);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.system.settings.ListSettings listSettings(
+            Configuration configuration,
+            RequireRole requireRole) {
+        return new com.jrobertgardzinski.security.system.settings.ListSettings(configuration, requireRole);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.system.settings.SetPasswordMinLength setPasswordMinLength(
+            SetSetting setSetting,
+            RequireRole requireRole,
+            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation) {
+        return new com.jrobertgardzinski.security.system.settings.SetPasswordMinLength(
+                setSetting, requireRole, sessionElevation);
     }
 
     @Singleton
@@ -506,8 +530,11 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.system.roles.SetUserRoles setUserRoles(
             UserRepository userRepository,
-            com.jrobertgardzinski.security.system.roles.BootstrapAdmins bootstrapAdmins) {
-        return new com.jrobertgardzinski.security.system.roles.SetUserRoles(userRepository, bootstrapAdmins);
+            com.jrobertgardzinski.security.system.roles.BootstrapAdmins bootstrapAdmins,
+            RequireRole requireRole,
+            com.jrobertgardzinski.security.system.mfa.SessionElevation sessionElevation) {
+        return new com.jrobertgardzinski.security.system.roles.SetUserRoles(
+                userRepository, bootstrapAdmins, requireRole, sessionElevation);
     }
 
     /**

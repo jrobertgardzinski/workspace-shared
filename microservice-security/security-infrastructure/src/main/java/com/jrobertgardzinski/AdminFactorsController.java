@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.admin.AdminService;
+import com.jrobertgardzinski.security.system.mfa.ResetFactors;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -21,7 +22,7 @@ import java.util.Map;
  */
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/admin/users")
-final class AdminFactorsController {
+class AdminFactorsController {
 
     private final AdminService adminService;
 
@@ -30,22 +31,24 @@ final class AdminFactorsController {
     }
 
     @Put(value = "/{email}/factors/reset", produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     HttpResponse<Map<String, Object>> reset(HttpRequest<?> request, @PathVariable String email) {
-        AdminService.ResetFactorsOutcome outcome = adminService.resetFactors(
+        ResetFactors.Result result = adminService.resetFactors(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 email);
-        return switch (outcome) {
-            case AdminService.ResetFactorsOutcome.FactorsReset reset ->
-                    HttpResponse.ok(Map.of("status", "FACTORS_RESET", "user", reset.user()));
-            case AdminService.ResetFactorsOutcome.NotAnAdmin notAnAdmin ->
+        return switch (result) {
+            case ResetFactors.Result.FactorsReset reset ->
+                    // the address as it was asked about
+                    HttpResponse.ok(Map.of("status", "FACTORS_RESET", "user", email));
+            case ResetFactors.Result.NotAnAdmin notAnAdmin ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
                             .body(Map.of("status", "NOT_AN_ADMIN"));
-            case AdminService.ResetFactorsOutcome.InvalidEmail invalid ->
+            case ResetFactors.Result.InvalidEmail invalid ->
                     HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
-            case AdminService.ResetFactorsOutcome.StepUpRequired stepUp ->
+            case ResetFactors.Result.StepUpRequired stepUp ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
-                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action()));
+                            .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action().wire()));
         };
     }
 }
