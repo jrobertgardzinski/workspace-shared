@@ -248,24 +248,20 @@ public class BeanFactory {
     }
 
     @Singleton
-    Register register(UserRepository userRepository, AdmitEmail admitEmail, CreatePasswordHash createPasswordHash) {
-        return new Register(userRepository, admitEmail, createPasswordHash);
+    Register register(UserRepository userRepository, AdmitEmail admitEmail, CreatePasswordHash createPasswordHash,
+                      RequestEmailVerification requestEmailVerification,
+                      com.jrobertgardzinski.security.system.registration.RegistrationNoticeNotifier registrationNoticeNotifier,
+                      @Named("registration") SourceThrottle throttle) {
+        return new Register(userRepository, admitEmail, createPasswordHash,
+                requestEmailVerification, registrationNoticeNotifier, throttle);
     }
 
     // ---- the application layer: one bean per service, nothing decided here ----
 
     @Singleton
     com.jrobertgardzinski.security.application.registration.RegistrationService registrationService(
-            Register register,
-            RequestEmailVerification requestEmailVerification,
-            UserRepository userRepository,
-            com.jrobertgardzinski.security.system.registration.RegistrationNoticeNotifier registrationNoticeNotifier,
-            EmailPolicy emailPolicy,
-            @Named("registration") SourceThrottle throttle,
-            com.jrobertgardzinski.security.application.TransactionBoundary transactionBoundary) {
-        return new com.jrobertgardzinski.security.application.registration.RegistrationService(
-                register, requestEmailVerification, userRepository, registrationNoticeNotifier,
-                emailPolicy, throttle, transactionBoundary);
+            Register register) {
+        return new com.jrobertgardzinski.security.application.registration.RegistrationService(register);
     }
 
     @Singleton

@@ -12,6 +12,9 @@ import com.jrobertgardzinski.password.policy.PasswordPolicy;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.EmailAlreadyTakenException;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
+import com.jrobertgardzinski.security.domain.vo.IpAddress;
+import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
+import com.jrobertgardzinski.security.system.verification.RequestEmailVerification;
 
 import java.util.List;
 import java.util.function.Supplier;
@@ -21,14 +24,23 @@ public class Register {
     private final UserRepository userRepository;
     private final AdmitEmail admitEmail;
     private final CreatePasswordHash createPasswordHash;
+    private final RequestEmailVerification requestEmailVerification;
+    private final RegistrationNoticeNotifier registrationNoticeNotifier;
+    private final SourceThrottle sourceThrottle;
 
     public Register(
                     UserRepository userRepository,
                     AdmitEmail admitEmail,
-                    CreatePasswordHash createPasswordHash) {
+                    CreatePasswordHash createPasswordHash,
+                    RequestEmailVerification requestEmailVerification,
+                    RegistrationNoticeNotifier registrationNoticeNotifier,
+                    SourceThrottle sourceThrottle) {
         this.userRepository = userRepository;
         this.admitEmail = admitEmail;
         this.createPasswordHash = createPasswordHash;
+        this.requestEmailVerification = requestEmailVerification;
+        this.registrationNoticeNotifier = registrationNoticeNotifier;
+        this.sourceThrottle = sourceThrottle;
     }
 
     public sealed interface Result {
@@ -65,6 +77,72 @@ public class Register {
         }
 
         record EmailAlreadyTaken(Email email) implements Result {}
+
+        /** This source has spent its window; nothing was judged and nothing was hashed. */
+        record Throttled(long retryAfterSeconds) implements Result {}
+
+        /** The request came from nowhere this service can name, so it has no window to count in. */
+        record UnreadableIpAddress() implements Result {}
+    }
+
+    /**
+     * A registration as it arrives from outside: counted against its source before the expensive
+     * work (it hashes a password and creates an account), judged by
+     * {@link #execute(Supplier, Supplier)}, and then the address is written to. A fresh account
+     * gets its verification link, because sign-in requires a verified address. A taken address is
+     * refused quietly: the caller sees a fresh-looking registration and the address owner is told
+     * by mail, a fresh link for one who never verified, a notice for a real account.
+     *
+     * <p>The account and the mail that makes it usable belong to ONE unit of work. Written apart,
+     * anything going wrong between them leaves an account whose owner was never sent a link while
+     * every sign-in demands a verified address. Nothing here talks to the mail service
+     * synchronously, so there is no slow call to keep out of it.
+     */
+    public Result execute(
+                    Supplier<Email> emailCandidate,
+                    Supplier<PlaintextPassword> passwordCandidate,
+                    Supplier<IpAddress> sourceCandidate) {
+
+        IpAddress source;
+        try {
+            source = sourceCandidate.get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableIpAddress();
+        }
+
+        SourceThrottle.Decision decision = sourceThrottle.check(source);
+
+        if (
+                !decision.allowed()
+        ) {
+            return new Result.Throttled(
+                    decision.retryAfterSeconds());
+        }
+
+        Result result = execute(emailCandidate, passwordCandidate);
+
+        switch (result) {
+            case Result.Registered registered ->
+                    requestEmailVerification.execute(
+                            registered.user().email());
+            case Result.EmailAlreadyTaken alreadyTaken -> {
+                if (
+                        userRepository.isVerified(alreadyTaken.email())
+                ) {
+                    registrationNoticeNotifier.sendAlreadyRegistered(alreadyTaken.email());
+                } else {
+                    requestEmailVerification.execute(alreadyTaken.email());
+                }
+            }
+            // nothing was written, and nothing is mailed: the address may not even be one
+            case Result.EmailRejected rejected -> {}
+            case Result.PasswordRejected rejected -> {}
+            case Result.BothRejected rejected -> {}
+            case Result.Throttled throttled -> {}
+            case Result.UnreadableIpAddress unreadable -> {}
+        }
+
+        return result;
     }
 
     public Result execute(Supplier<Email> emailCandidate, Supplier<PlaintextPassword> passwordCandidate) {

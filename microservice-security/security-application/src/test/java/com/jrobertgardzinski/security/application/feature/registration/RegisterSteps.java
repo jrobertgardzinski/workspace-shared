@@ -23,6 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class RegisterSteps {
 
+    private static final com.jrobertgardzinski.security.system.throttle.SourceThrottle NO_WINDOW =
+            new com.jrobertgardzinski.security.system.throttle.SourceThrottle(
+                    0, java.time.Duration.ofMinutes(15), java.time.Clock.systemUTC());
+
     private final FakeUserRepository users = new FakeUserRepository();
     private final Register register = new Register(
             users,
@@ -32,7 +36,13 @@ public class RegisterSteps {
             // min-length of 12 and a special-character set of "#?!" made the .feature describe a
             // deployment nobody has: "StrongPassword1!" was accepted and "weak" refused for reasons
             // the shipped policy does not hold.
-            new CreatePasswordHash(new Argon2HashAlgorithm(), PasswordPolicy::withDefaults));
+            new CreatePasswordHash(new Argon2HashAlgorithm(), PasswordPolicy::withDefaults),
+            // the scenarios judge a registration already past its source's window, and stop before
+            // anybody is written to
+            new com.jrobertgardzinski.security.system.verification.RequestEmailVerification(
+                    users, (email, token) -> { }, NO_WINDOW),
+            email -> { },
+            NO_WINDOW);
 
     private Register.Result result;
 

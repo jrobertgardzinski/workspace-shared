@@ -33,6 +33,17 @@ import static org.junit.jupiter.api.Assertions.*;
 @Feature("Register")
 class RegisterTest {
 
+    /**
+     * These examples judge a registration already past its source's window, and stop before anybody
+     * is written to: the link, the notice and the window belong to the way in from outside.
+     */
+    private static final com.jrobertgardzinski.security.system.verification.RequestEmailVerification NO_LINK =
+            Mockito.mock(com.jrobertgardzinski.security.system.verification.RequestEmailVerification.class);
+    private static final RegistrationNoticeNotifier NO_NOTICE = email -> { };
+    private static final com.jrobertgardzinski.security.system.throttle.SourceThrottle NO_WINDOW =
+            new com.jrobertgardzinski.security.system.throttle.SourceThrottle(
+                    0, java.time.Duration.ofMinutes(15), java.time.Clock.systemUTC());
+
     private static final String EMAIL = "user@example.com";
     private static final String BLOCKED_EMAIL = "user@blocked.example";
     private static final String PASSWORD = "StrongPassword1!";
@@ -72,7 +83,7 @@ class RegisterTest {
     void init() {
         userRepository = Mockito.mock(UserRepository.class);
         algorithm = new CountingAlgorithm();
-        register = new Register(userRepository, new AdmitEmail(EMAIL_POLICY), new CreatePasswordHash(algorithm, () -> POLICY));
+        register = new Register(userRepository, new AdmitEmail(EMAIL_POLICY), new CreatePasswordHash(algorithm, () -> POLICY), NO_LINK, NO_NOTICE, NO_WINDOW);
     }
 
     @Property
@@ -159,7 +170,7 @@ class RegisterTest {
     @Property
     @Label("each email rule answers with its own code; a domain that passes every rule answers with none")
     void each_email_rule_by_its_code(@ForAll("addressesUnderEveryRule") Tuple.Tuple2<String, List<EmailError>> row) {
-        Register strict = new Register(userRepository, new AdmitEmail(EVERY_RULE), new CreatePasswordHash(algorithm, () -> POLICY));
+        Register strict = new Register(userRepository, new AdmitEmail(EVERY_RULE), new CreatePasswordHash(algorithm, () -> POLICY), NO_LINK, NO_NOTICE, NO_WINDOW);
 
         Register.Result result = strict.execute(() -> Email.of(row.get1()), () -> PlaintextPassword.of(PASSWORD));
 
@@ -184,7 +195,7 @@ class RegisterTest {
     @Example
     @Label("a deployment without email rules admits any well-formed address")
     void absent_rules_are_skipped() {
-        Register lenient = new Register(userRepository, new AdmitEmail(new EmailPolicy()), new CreatePasswordHash(algorithm, () -> POLICY));
+        Register lenient = new Register(userRepository, new AdmitEmail(new EmailPolicy()), new CreatePasswordHash(algorithm, () -> POLICY), NO_LINK, NO_NOTICE, NO_WINDOW);
         Mockito.when(userRepository.save(Mockito.any())).thenAnswer(call -> call.getArgument(0));
 
         Register.Result result = lenient.execute(() -> Email.of("user@throwaway.example"), () -> PlaintextPassword.of(PASSWORD));

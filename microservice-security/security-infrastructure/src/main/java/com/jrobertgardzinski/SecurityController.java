@@ -5,8 +5,8 @@ import com.jrobertgardzinski.email.domain.EmailError;
 import com.jrobertgardzinski.email.config.EmailPolicy;
 import com.jrobertgardzinski.password.domain.PasswordError;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;
-import com.jrobertgardzinski.security.application.BrokenRule;
 import com.jrobertgardzinski.security.application.registration.RegistrationService;
+import com.jrobertgardzinski.security.system.registration.Register;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -53,46 +53,66 @@ public class SecurityController {
 
     private final RegistrationService registrationService;
     private final ClientIpResolver clientIpResolver;
+    private final EmailPolicy emailPolicy;
 
-    public SecurityController(RegistrationService registrationService, ClientIpResolver clientIpResolver) {
+    public SecurityController(RegistrationService registrationService, ClientIpResolver clientIpResolver,
+                              EmailPolicy emailPolicy) {
         this.registrationService = registrationService;
         this.clientIpResolver = clientIpResolver;
+        this.emailPolicy = emailPolicy;
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
+    @InTransaction
     public HttpResponse<Map<String, Object>> register(HttpRequest<?> request, @Body Map<String, String> body) {
-        RegistrationService.Outcome outcome = registrationService.register(
+        Register.Result result = registrationService.register(
                 body.get("email"),
                 body.get("password"),
                 clientIpResolver.resolve(request).value());
 
-        return switch (outcome) {
+        return switch (result) {
             // anti-enumeration: a taken address answers exactly like a fresh one
-            case RegistrationService.Outcome.Registered _, RegistrationService.Outcome.EmailAlreadyTaken _ ->
+            case Register.Result.Registered _, Register.Result.EmailAlreadyTaken _ ->
                     HttpResponse.<Map<String, Object>>created(CHECK_YOUR_MAILBOX);
-            case RegistrationService.Outcome.Rejected rejected ->
-                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNPROCESSABLE_ENTITY)
-                            .body(Map.of(
-                                    "emailErrors", wire(rejected.emailErrors()),
-                                    "passwordErrors", wire(rejected.passwordErrors())));
-            case RegistrationService.Outcome.Throttled throttled ->
+            // one shape for all three refusals: both channels always present, the one that passed
+            // as an empty list, so a client renders them with one piece of code
+            case Register.Result.EmailRejected rejected ->
+                    rejected(
+                            emailErrors(rejected.emailErrors(), emailPolicy),
+                            List.of());
+            case Register.Result.PasswordRejected rejected ->
+                    rejected(
+                            List.of(),
+                            passwordErrors(rejected.passwordErrors(), rejected.policy()));
+            case Register.Result.BothRejected rejected ->
+                    rejected(
+                            emailErrors(rejected.emailErrors(), emailPolicy),
+                            passwordErrors(rejected.passwordErrors(), rejected.policy()));
+            case Register.Result.Throttled throttled ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.TOO_MANY_REQUESTS)
                             .header("Retry-After", String.valueOf(throttled.retryAfterSeconds()))
                             .body(Refusal.alsoAsError("TOO_MANY_REGISTRATIONS"));
+            // what the edge has always said to input it cannot read; the resolver hands over an
+            // address it built itself, so this is not expected to be reached
+            case Register.Result.UnreadableIpAddress _ ->
+                    HttpResponse.<Map<String, Object>>badRequest().body(Map.of("status", "BAD_REQUEST"));
         };
+    }
+
+    private static HttpResponse<Map<String, Object>> rejected(
+            List<Map<String, Object>> emailErrors, List<Map<String, Object>> passwordErrors) {
+        return HttpResponse.<Map<String, Object>>status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(Map.of(
+                        "emailErrors", emailErrors,
+                        "passwordErrors", passwordErrors));
     }
 
     /**
      * The JSON shape of broken rules, one for both channels so a client renders them with one piece
      * of code: one entry per rule, keyed by its code and valued by its parameter
      * ({@code [{"MIN_LENGTH_NOT_MET": 12}]}).
-     */
-    static List<Map<String, Object>> wire(List<BrokenRule> rules) {
-        return rules.stream().map(rule -> Map.of(rule.code(), rule.parameter())).toList();
-    }
-
-    /**
-     * One {@code {"CODE": parameter}} per rule the address broke. Only the company rule carries a
+     *
+     * <p>One {@code {"CODE": parameter}} per rule the address broke. Only the company rule carries a
      * parameter: the domains an employee MAY register from are the hint the caller needs. The
      * blocked and disposable rules stay {@code true}: those lists are denylists, and enumerating
      * them would only tell an abuser which domains to try next.

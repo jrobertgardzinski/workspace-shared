@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.application.registration;
 
+import com.jrobertgardzinski.password.domain.PasswordError;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.config.EmailPolicy;
 import com.jrobertgardzinski.email.domain.Email;
@@ -7,8 +8,6 @@ import com.jrobertgardzinski.email.policy.AdmitEmail;
 import com.jrobertgardzinski.password.domain.HashedPassword;
 import com.jrobertgardzinski.password.policy.CreatePasswordHash;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;
-import com.jrobertgardzinski.security.application.BrokenRule;
-import com.jrobertgardzinski.security.application.PassThroughTransactionBoundary;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
@@ -49,24 +48,21 @@ class RegistrationServiceTest {
                 new Register(
                         users,
                         new AdmitEmail(new EmailPolicy()),
-                        new CreatePasswordHash(new FakeHashAlgorithm(), PasswordPolicy::withDefaults)),
-                new RequestEmailVerification(
-                        users,
-                        (email, token) -> verificationLinks.add(email.value()),
-                        // registration asks for the link directly; this window is the stranger's
-                        new SourceThrottle(0, Duration.ofMinutes(15), clock)),
-                users,
-                email -> alreadyRegisteredNotices.add(email.value()),
-                new EmailPolicy(),
-                new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock),
-                new PassThroughTransactionBoundary());
+                        new CreatePasswordHash(new FakeHashAlgorithm(), PasswordPolicy::withDefaults),
+                        new RequestEmailVerification(
+                                users,
+                                (email, token) -> verificationLinks.add(email.value()),
+                                // registration asks for the link directly; this window is the stranger's
+                                new SourceThrottle(0, Duration.ofMinutes(15), clock)),
+                        email -> alreadyRegisteredNotices.add(email.value()),
+                        new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock)));
     }
 
     @Test
     void a_fresh_address_is_registered_and_mailed_a_verification_link() {
-        RegistrationService.Outcome outcome = service.register("user@example.com", STRONG_PASSWORD, SOURCE);
+        Register.Result outcome = service.register("user@example.com", STRONG_PASSWORD, SOURCE);
 
-        assertInstanceOf(RegistrationService.Outcome.Registered.class, outcome);
+        assertInstanceOf(Register.Result.Registered.class, outcome);
         assertTrue(users.findBy(Email.of("user@example.com")).isPresent());
         assertEquals(List.of("user@example.com"), verificationLinks);
         assertTrue(alreadyRegisteredNotices.isEmpty());
@@ -78,9 +74,9 @@ class RegistrationServiceTest {
         users.save(new User(taken, new HashedPassword("seed-hash")));
         users.markVerified(taken);
 
-        RegistrationService.Outcome outcome = service.register("user@example.com", STRONG_PASSWORD, SOURCE);
+        Register.Result outcome = service.register("user@example.com", STRONG_PASSWORD, SOURCE);
 
-        assertInstanceOf(RegistrationService.Outcome.EmailAlreadyTaken.class, outcome);
+        assertInstanceOf(Register.Result.EmailAlreadyTaken.class, outcome);
         assertEquals(List.of("user@example.com"), alreadyRegisteredNotices);
         assertTrue(verificationLinks.isEmpty());
     }
@@ -89,44 +85,45 @@ class RegistrationServiceTest {
     void a_taken_but_unverified_address_gets_a_fresh_link_and_no_notice() {
         users.save(new User(Email.of("user@example.com"), new HashedPassword("seed-hash")));
 
-        RegistrationService.Outcome outcome = service.register("user@example.com", STRONG_PASSWORD, SOURCE);
+        Register.Result outcome = service.register("user@example.com", STRONG_PASSWORD, SOURCE);
 
-        assertInstanceOf(RegistrationService.Outcome.EmailAlreadyTaken.class, outcome);
+        assertInstanceOf(Register.Result.EmailAlreadyTaken.class, outcome);
         assertEquals(List.of("user@example.com"), verificationLinks);
         assertTrue(alreadyRegisteredNotices.isEmpty());
     }
 
     @Test
     void strings_the_domain_cannot_construct_come_back_as_broken_rules_of_both_channels() {
-        RegistrationService.Outcome outcome = service.register("not-an-address", "weak", SOURCE);
+        Register.Result outcome = service.register("not-an-address", "weak", SOURCE);
 
-        RegistrationService.Outcome.Rejected rejected =
-                assertInstanceOf(RegistrationService.Outcome.Rejected.class, outcome);
+        Register.Result.BothRejected rejected =
+                assertInstanceOf(Register.Result.BothRejected.class, outcome);
         assertFalse(rejected.emailErrors().isEmpty());
         assertTrue(
-                rejected.passwordErrors().contains(
-                        new BrokenRule("MIN_LENGTH_NOT_MET", PasswordPolicy.withDefaults().minLength().value())),
-                "the broken rule carries the parameter in force: " + rejected.passwordErrors());
+                rejected.passwordErrors().contains(PasswordError.MIN_LENGTH_NOT_MET),
+                "the broken rule is named: " + rejected.passwordErrors());
+        assertEquals(
+                PasswordPolicy.withDefaults().minLength(), rejected.policy().minLength(),
+                "and it comes with the policy in force");
         assertTrue(verificationLinks.isEmpty());
     }
 
     @Test
     void a_missing_address_and_password_are_broken_rules_not_exceptions() {
-        RegistrationService.Outcome outcome = service.register(null, null, SOURCE);
+        Register.Result outcome = service.register(null, null, SOURCE);
 
-        RegistrationService.Outcome.Rejected rejected =
-                assertInstanceOf(RegistrationService.Outcome.Rejected.class, outcome);
+        Register.Result.BothRejected rejected =
+                assertInstanceOf(Register.Result.BothRejected.class, outcome);
         assertFalse(rejected.emailErrors().isEmpty());
         assertFalse(rejected.passwordErrors().isEmpty());
     }
 
     @Test
-    void a_channel_that_passed_is_an_empty_list() {
-        RegistrationService.Outcome outcome = service.register("user@example.com", "weak", SOURCE);
+    void a_channel_that_passed_is_not_in_the_refusal() {
+        Register.Result outcome = service.register("user@example.com", "weak", SOURCE);
 
-        RegistrationService.Outcome.Rejected rejected =
-                assertInstanceOf(RegistrationService.Outcome.Rejected.class, outcome);
-        assertTrue(rejected.emailErrors().isEmpty());
+        Register.Result.PasswordRejected rejected =
+                assertInstanceOf(Register.Result.PasswordRejected.class, outcome);
         assertFalse(rejected.passwordErrors().isEmpty());
     }
 
@@ -135,10 +132,10 @@ class RegistrationServiceTest {
         RegistrationService throttled = service(1);
         throttled.register("first@example.com", STRONG_PASSWORD, SOURCE);
 
-        RegistrationService.Outcome outcome = throttled.register("second@example.com", STRONG_PASSWORD, SOURCE);
+        Register.Result outcome = throttled.register("second@example.com", STRONG_PASSWORD, SOURCE);
 
-        RegistrationService.Outcome.Throttled refusal =
-                assertInstanceOf(RegistrationService.Outcome.Throttled.class, outcome);
+        Register.Result.Throttled refusal =
+                assertInstanceOf(Register.Result.Throttled.class, outcome);
         assertTrue(refusal.retryAfterSeconds() > 0);
         assertTrue(users.findBy(Email.of("second@example.com")).isEmpty());
     }
@@ -148,8 +145,8 @@ class RegistrationServiceTest {
         RegistrationService throttled = service(1);
         throttled.register("first@example.com", STRONG_PASSWORD, SOURCE);
 
-        RegistrationService.Outcome outcome = throttled.register("second@example.com", STRONG_PASSWORD, "192.168.0.2");
+        Register.Result outcome = throttled.register("second@example.com", STRONG_PASSWORD, "192.168.0.2");
 
-        assertInstanceOf(RegistrationService.Outcome.Registered.class, outcome);
+        assertInstanceOf(Register.Result.Registered.class, outcome);
     }
 }
