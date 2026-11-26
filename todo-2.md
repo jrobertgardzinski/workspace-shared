@@ -1,5 +1,10 @@
 # TODO-2: libka `orchestration` wychodzi z kernela, warstwa zostaje
 
+> **ODŁOŻONY 2026-11-26. NIE WYKONYWAĆ.** Werdykt właściciela z tego samego wieczoru: „Zostańmy
+> przy libce i odłóżmy todo2” (`todo.md`, 0.2). Libka `orchestration` zostaje w kernelu. Plik
+> zostaje jako zapis rozważonej drogi i inwentaryzacja tego, co w security zależy od libki. Wraca
+> do gry tylko na słowo właściciela, a wtedy sekcję 4 trzeba sprawdzić z kodem od nowa.
+
 Plan dla osobnej gałęzi. Wykonawca: Opus w świeżej sesji, bez rozmowy, w której plan powstał.
 Spisany 2026-11-26 na stanie `main` = `814953e4` (39 commitów przed `origin/main`, nic niewypchnięte).
 Jeśli `main` poszedł dalej, sprawdź najpierw, czy sekcja 4 (lista plików) dalej się zgadza.

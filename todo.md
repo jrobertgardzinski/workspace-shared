@@ -70,6 +70,22 @@ public <I, O> O run(Orchestration<I, O> orchestration, I input) {   // runner
   `switch` w `Metrics`, a jej wartości to nazwy klas (`AllOrNothing`, nie `ALL_OR_NOTHING`), jak
   w `result`.
 
+### 0.2 Libka zostaje (2026-11-26, wieczorem)
+
+Właściciel o libce: „Kompletnie nie rozumiem kodu w orchestration!” i „to jest … fatalne
+rozwiązanie”. Powstał plan jej usunięcia, `todo-2.md` (granica przez `@InTransaction` na punkcie
+wejścia, dowód testem atomowości na Postgresie). Właściciel zapytał jeszcze, czy libka umożliwia
+test sagi i czy obsługuje asynchroniczność (tak: zestaw `orchestration-test`, 9.L; w produkcji sam
+`runOnce` z `Inbox`), po czym rozstrzygnął: „Zostańmy przy libce i odłóżmy todo2”.
+
+- Libka `orchestration` zostaje w kernelu, w całości. Sekcje 1–9 tego pliku obowiązują dalej.
+- `todo-2.md` jest odłożony: nie wykonywać. Zostaje jako zapis rozważonej drogi i jako
+  inwentaryzacja tego, co w security zależy od libki.
+- Części bez użytkownika (`ReadOnly`, `StepByStep`, `ResumableSteps` z `Progress`, ponawianie po
+  `VersionConflict`, adapter springowy) zostają. Padła propozycja usunięcia `ResumableSteps`
+  i `Progress` (230 linii, zero użyć); werdyktu o niej nie było.
+- Otwarte zostaje to, od czego zaczął się wieczór: właściciel nie czyta kodu libki swobodnie.
+
 ## 1. Ustalenia
 
 1. Biblioteka (np. password) ma 3 warstwy: `domain` → `config` → `usecase`.
@@ -523,6 +539,16 @@ public final class RequestEmailVerification
   jeden na gałęzi) i czwarty z kontraktem sagi: zielone. Zmiany F i L nie dotykają logowania ani
   stanu statycznego; przyczyna nieznana. `Rejected` zlewa trzy powody (brak konta, złe hasło,
   trwające usuwanie), więc pierwszy krok to zalogować, który z nich padł.
+- [ ] **O. [propozycja] Cały input czytany na początku.** Właściciel 26.11 o
+  `RequestPasswordReset#execute`: „sprawdza source, wywala błąd, potem sprawdza jakiś throttle,
+  wywala błąd, potem sprawdza email, wywala błąd, na koniec coś tam robi. Wolałbym walidować input
+  na samym początku. Może nawet wymusimy to w abstract class?! Najlepiej na najwyższym poziomie.
+  W ten sposób … za jednym zamachem naprawimy cały input”. Kształt pokazany w rozmowie i
+  niezatwierdzony: `Orchestration<I, V, O>` z `protected abstract V read(I input) throws
+  UnreadableInput`, wołanym w `run` przed transakcją; scenariusz czyta wszystkich kandydatów, także
+  po pierwszej porażce, i odpowiada jednym `Result.Unreadable(List<InputError>)`; `execute(V)`
+  dostaje gotowe obiekty. Cena do werdyktu: throttle idzie wtedy po czytaniu inputu, co odwraca
+  test `an_unreadable_address_counts_against_the_window`. Czeka na słowo właściciela.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
   `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).
 - Przy okazji: `portal/account-closure-2` nie kompilował się od 25.11 (po przenosinach portów);
