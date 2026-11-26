@@ -25,9 +25,4 @@ public abstract non-sealed class StepByStep<I, O> extends Orchestration<I, O> {
     final O run(Transactions transactions, I input) {
         return execute(input);
     }
-
-    @Override
-    public final Kind kind() {
-        return Kind.STEP_BY_STEP;
-    }
 }

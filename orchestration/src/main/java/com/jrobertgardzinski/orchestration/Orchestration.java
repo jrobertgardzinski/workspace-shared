@@ -33,19 +33,9 @@ public abstract sealed class Orchestration<I, O> permits AllOrNothing, StepBySte
     /** Runs {@link #execute} the way the kind promised. Called by {@link OrchestrationRunner} only. */
     abstract O run(Transactions transactions, I input);
 
-    /** Which of the three promises the scenario makes, for logs and metrics. */
-    public abstract Kind kind();
-
     /** The name logs and metrics know the scenario by: its class's simple name. */
     public final String name() {
         String simple = getClass().getSimpleName();
         return simple.isEmpty() ? getClass().getName() : simple;
-    }
-
-    /** The three promises a scenario can make. */
-    public enum Kind {
-        ALL_OR_NOTHING,
-        STEP_BY_STEP,
-        READ_ONLY
     }
 }

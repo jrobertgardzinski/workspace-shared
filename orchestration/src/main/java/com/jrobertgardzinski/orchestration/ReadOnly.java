@@ -20,9 +20,4 @@ public abstract non-sealed class ReadOnly<I, O> extends Orchestration<I, O> {
         return transactions.inReadOnlyTransaction(
                 () -> execute(input));
     }
-
-    @Override
-    public final Kind kind() {
-        return Kind.READ_ONLY;
-    }
 }

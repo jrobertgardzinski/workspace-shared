@@ -46,11 +46,6 @@ public abstract non-sealed class AllOrNothing<I, O> extends Orchestration<I, O> 
                         : new OrchestrationRunner.Delivery.Duplicate<>());
     }
 
-    @Override
-    public final Kind kind() {
-        return Kind.ALL_OR_NOTHING;
-    }
-
     private static <R> R inOneTransaction(Transactions transactions, Supplier<R> work) {
         for (int attempt = 1; ; attempt++) {
             try {

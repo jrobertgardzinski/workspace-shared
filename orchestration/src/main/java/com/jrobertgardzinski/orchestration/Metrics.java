@@ -30,7 +30,7 @@ final class Metrics {
     private void tell(Orchestration<?, ?> orchestration, long start, String result, boolean failed) {
         OrchestrationListener.Run run = new OrchestrationListener.Run(
                 orchestration.name(),
-                orchestration.kind(),
+                kindOf(orchestration),
                 Duration.ofNanos(System.nanoTime() - start),
                 result,
                 failed);
@@ -40,6 +40,16 @@ final class Metrics {
             // the run is over and its answer stands; a broken metrics backend may not change it
             LOG.log(System.Logger.Level.WARNING, "the listener failed on " + run, listenerFailed);
         }
+    }
+
+    /** The sealed hierarchy is the list of kinds: a fourth one breaks this switch's compilation. */
+    private static String kindOf(Orchestration<?, ?> orchestration) {
+        Class<?> kind = switch (orchestration) {
+            case AllOrNothing<?, ?> allOrNothing -> AllOrNothing.class;
+            case StepByStep<?, ?> stepByStep -> StepByStep.class;
+            case ReadOnly<?, ?> readOnly -> ReadOnly.class;
+        };
+        return kind.getSimpleName();
     }
 
     private static String nameOf(Object answer) {

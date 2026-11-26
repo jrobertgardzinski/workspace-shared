@@ -60,8 +60,10 @@ public <I, O> O run(Orchestration<I, O> orchestration, I input) {   // runner
   w runnerze zostały same metryki, a łańcuch z jednego ogniwa nie ma sensu.
 - Limit prób przy konflikcie to stała `AllOrNothing` (3). Parametr konstruktora runnera wypadł,
   bo nikt w posiadłości nie podawał innej wartości niż domyślna.
-- Enum `Kind` został tylko dla metryk (tag `kind` w Micrometerze); każdy rodzaj zwraca swoją
-  stałą z `final kind()`, bez `switch`-a.
+- Enum `Kind` i `kind()` zniknęły (właściciel: „potrzebne nam to przy sealed interfaces?!”):
+  `sealed` to już jest lista rodzajów. Etykietę `kind` dla metryk liczy jeden wyczerpujący
+  `switch` w `Metrics`, a jej wartości to nazwy klas (`AllOrNothing`, nie `ALL_OR_NOTHING`), jak
+  w `result`.
 
 ## 1. Ustalenia
 

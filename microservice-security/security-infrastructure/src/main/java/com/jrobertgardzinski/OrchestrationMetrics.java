@@ -29,7 +29,7 @@ final class OrchestrationMetrics implements OrchestrationListener {
         Timer.builder("orchestration.runs")
                 .description("Runs of the service's scenarios, by name, kind and result")
                 .tag("orchestration", run.orchestration())
-                .tag("kind", run.kind().name())
+                .tag("kind", run.kind())
                 .tag("result", run.result())
                 .tag("failed", String.valueOf(run.failed()))
                 .register(registry)

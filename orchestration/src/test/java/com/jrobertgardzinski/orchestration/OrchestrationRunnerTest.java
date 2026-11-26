@@ -43,7 +43,7 @@ class OrchestrationRunnerTest {
         assertThat(answer).isEqualTo("cat uploaded");
         assertThat(transactions.log).isEmpty();
         assertThat(runs).extracting(OrchestrationListener.Run::kind)
-                .containsExactly(Orchestration.Kind.STEP_BY_STEP);
+                .containsExactly("StepByStep");
     }
 
     @Test
@@ -105,11 +105,9 @@ class OrchestrationRunnerTest {
     }
 
     @Test
-    @DisplayName("the kind is the class's own answer, the name its simple name")
-    void kind_and_name() {
-        assertThat(new Scenarios.PublishMeme().kind()).isEqualTo(Orchestration.Kind.ALL_OR_NOTHING);
+    @DisplayName("the name is the class's simple name, or its full name for an anonymous one")
+    void name() {
         assertThat(new Scenarios.PublishMeme().name()).isEqualTo("PublishMeme");
-        assertThat(Scenarios.readOnly(input -> input).kind()).isEqualTo(Orchestration.Kind.READ_ONLY);
         assertThat(Scenarios.readOnly(input -> input).name()).contains("Scenarios");
     }
 }

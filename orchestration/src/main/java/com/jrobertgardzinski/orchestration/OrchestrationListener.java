@@ -21,8 +21,9 @@ public interface OrchestrationListener {
      * One run, after it ended.
      *
      * @param orchestration the scenario's name ({@link Orchestration#name()})
-     * @param kind          its kind
-     * @param took          from the runner's first link to its last, the commit included
+     * @param kind          the simple name of its kind: {@code AllOrNothing}, {@code StepByStep}
+     *                      or {@code ReadOnly}
+     * @param took          the whole run, the commit included
      * @param result        the simple name of what it answered (a {@code Result} variant such as
      *                      {@code Sent} or {@code Throttled}; {@code void} for none, {@code Duplicate}
      *                      for a message seen before), or of the exception it threw
@@ -30,7 +31,7 @@ public interface OrchestrationListener {
      */
     record Run(
             String orchestration,
-            Orchestration.Kind kind,
+            String kind,
             Duration took,
             String result,
             boolean failed) {

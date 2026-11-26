@@ -23,7 +23,7 @@ class MetricsTest {
 
         assertThat(runs).singleElement().satisfies(run -> {
             assertThat(run.orchestration()).isEqualTo("PublishMeme");
-            assertThat(run.kind()).isEqualTo(Orchestration.Kind.ALL_OR_NOTHING);
+            assertThat(run.kind()).isEqualTo("AllOrNothing");
             assertThat(run.took().isNegative()).isFalse();
             assertThat(run.result()).isEqualTo("Published");
             assertThat(run.failed()).isFalse();
@@ -41,7 +41,7 @@ class MetricsTest {
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(runs).singleElement().satisfies(run -> {
-            assertThat(run.kind()).isEqualTo(Orchestration.Kind.READ_ONLY);
+            assertThat(run.kind()).isEqualTo("ReadOnly");
             assertThat(run.result()).isEqualTo("IllegalStateException");
             assertThat(run.failed()).isTrue();
         });
