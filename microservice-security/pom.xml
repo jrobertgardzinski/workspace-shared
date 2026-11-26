@@ -10,6 +10,8 @@
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
+        <!-- only security-infrastructure may depend on a framework; it sets this to true -->
+        <framework.allowed>false</framework.allowed>
         <micronaut.version>5.1.0</micronaut.version>
         <!-- the Maven plugin is versioned apart from the platform; 5.1.0 of it does not exist -->
         <micronaut-maven-plugin.version>5.0.2</micronaut-maven-plugin.version>
@@ -120,6 +122,27 @@
                         <configuration>
                             <rules>
                                 <requireUpperBoundDeps/>
+                            </rules>
+                        </configuration>
+                    </execution>
+                    <!-- the framework lives in infrastructure and nowhere below it (todo.md, section 7):
+                         domain, config, usecase, orchestration and application are plain Java, so a
+                         scenario can be run and tested without a container. Only
+                         security-infrastructure sets framework.allowed. -->
+                    <execution>
+                        <id>framework-stays-in-infrastructure</id>
+                        <goals><goal>enforce</goal></goals>
+                        <configuration>
+                            <skip>${framework.allowed}</skip>
+                            <rules>
+                                <bannedDependencies>
+                                    <excludes>
+                                        <exclude>io.micronaut*</exclude>
+                                        <exclude>org.springframework*</exclude>
+                                        <exclude>io.quarkus*</exclude>
+                                    </excludes>
+                                    <message>A framework below infrastructure: the layers under it stay plain Java.</message>
+                                </bannedDependencies>
                             </rules>
                         </configuration>
                     </execution>

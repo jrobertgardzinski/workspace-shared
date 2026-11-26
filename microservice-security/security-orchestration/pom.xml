@@ -53,6 +53,13 @@
             <groupId>com.jrobertgardzinski</groupId>
             <artifactId>unit-test-starter</artifactId>
         </dependency>
+        <dependency>
+            <!-- the promises of the layer the compiler cannot hold, checked on its classes -->
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>1.4.1</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
