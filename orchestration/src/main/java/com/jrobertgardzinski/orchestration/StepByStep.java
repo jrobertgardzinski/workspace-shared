@@ -14,6 +14,10 @@ package com.jrobertgardzinski.orchestration;
  * <p>What comes next, what counts as abandoned and how to repair it belongs to the scenario. When
  * and how it runs (delivering the outbox's events, firing a clean-up from the clock) belongs to
  * infrastructure.
+ *
+ * <p>A scenario whose steps can be listed, each with its compensation, extends
+ * {@link ResumableSteps}: then it takes itself back when a step cannot go on, and a message can
+ * start it once, going on where it stopped after a crash.
  */
 public abstract non-sealed class StepByStep<I, O> extends Orchestration<I, O> {
 

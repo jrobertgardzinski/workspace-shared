@@ -48,13 +48,45 @@ return runner.run(
 ## The runner
 
 It measures every run for the `OrchestrationListener` (name, kind, time, result) and hands the
-kind the engine. `runOnce(messageId, …)` takes an `AllOrNothing` only: the `Inbox` note is taken in
-the step's own transaction, so a second delivery of the message is skipped.
+kind the engine. `runOnce(messageId, …)` runs what a message asked for, once per message:
+
+- an `AllOrNothing`: the `Inbox` note is taken in the step's own transaction, so a second delivery
+  of the message is skipped;
+- a `ResumableSteps` (a `StepByStep` that lists its steps, each with its compensation): the message
+  is the process, and its `Progress` moves in every step's own transaction, so a second delivery
+  goes on from the first step that did not commit, and is skipped once the process finished.
+
+## StepByStep that resumes
+
+```java
+final class PublishInSteps extends ResumableSteps<String> {
+
+    PublishInSteps(Transactions transactions, Progress progress) {
+        super(transactions, progress);
+    }
+
+    @Override
+    protected List<Step<String>> steps() {
+        return List.of(reserveTitle, saveMeme, putInFeed);   // each: execute + compensate
+    }
+}
+
+// infrastructure, the Kafka consumer
+runner.runOnce(message.id(), publishInSteps, message.payload());
+```
+
+A step that cannot go on throws `CannotContinue` (checked): its transaction rolls back and the
+standing steps are compensated, the last one first, each in a transaction of its own; the answer is
+`Ending.Undone`. Any other exception is a crash, and the next delivery goes on where it stopped. The
+database work of every step lands exactly once; an effect beyond the database (a request, an upload)
+can still run twice and has to be idempotent. Run by `runner.run` instead, the same scenario has no
+memory: it still takes itself back, but a crash is left to a clean-up.
 
 ## Sibling modules
 
 - `orchestration-test`: `FakeTransactions` (joins like the real engine, breaks on request),
-  `InMemoryStore` (rolls back), `InMemoryOutbox`, `InMemoryBroker`, `InMemoryInbox`, and the contract
+  `InMemoryStore` (rolls back), `InMemoryOutbox`, `InMemoryBroker`, `InMemoryInbox`,
+  `InMemoryProgress`, and the contract
   tests `AllOrNothingContract`, `StepByStepContract`. Test scope only.
 - `infrastructure-spring-transactions`: `SpringTransactions` on `TransactionTemplate`.
 - `infrastructure-micronaut-transactions`: `MicronautTransactions` on `TransactionOperations`.

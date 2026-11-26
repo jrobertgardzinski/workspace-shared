@@ -6,7 +6,8 @@ package com.jrobertgardzinski.orchestration;
  * second time.
  *
  * <p>Only {@link AllOrNothing} steps go through it: they have no effects beyond the database, so
- * skipping the duplicate in the database is the whole answer.
+ * skipping the duplicate in the database is the whole answer. A {@link ResumableSteps} commits step
+ * by step, so it remembers its {@link Progress} instead.
  */
 @FunctionalInterface
 public interface Inbox {

@@ -51,12 +51,25 @@ public final class OrchestrationRunner {
 
     /**
      * Runs a step a message asked for, once per message: a second delivery of the same
-     * {@code messageId} is skipped. Only an {@link AllOrNothing}, because only there does the
-     * note in the inbox commit with everything the step did.
+     * {@code messageId} is skipped. An {@link AllOrNothing} here, because only there does the
+     * note in the inbox commit with everything the step did; a {@link StepByStep} runs once as a
+     * {@link ResumableSteps}, through the overload below.
      */
     public <I, O> Delivery<O> runOnce(String messageId, AllOrNothing<I, O> orchestration, I input) {
         return metrics.around(
                 orchestration,
                 () -> orchestration.runOnce(transactions, inbox, messageId, input));
+    }
+
+    /**
+     * Runs the steps a message started, as that message's process: a second delivery of the same
+     * {@code messageId} goes on from the first step that did not commit, and is skipped when the
+     * process already finished. No inbox: the scenario's {@link Progress} is its memory, moving in
+     * every step's own transaction.
+     */
+    public <I> Delivery<ResumableSteps.Ending> runOnce(String messageId, ResumableSteps<I> steps, I input) {
+        return metrics.around(
+                steps,
+                () -> steps.runOnce(messageId, input));
     }
 }
