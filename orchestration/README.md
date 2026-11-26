@@ -9,13 +9,16 @@ domain → config → usecase → orchestration → application → infrastructu
 
 ## Three kinds
 
-| Kind | Promise | What the runner does around it |
+| Kind | Promise | What the kind's `final run` does around `execute` |
 |---|---|---|
-| `AllOrNothing` | the whole scenario is one transaction | opens it; runs it again on a `VersionConflict` |
+| `AllOrNothing` | the whole scenario is one transaction | opens it; runs it again on a `VersionConflict`, three times at most |
 | `StepByStep` | every step commits alone; the scenario answers for its own consistency | nothing: the steps go through `Transactions` themselves |
 | `ReadOnly` | writes nothing | opens a read-only transaction |
 
-`execute` is protected, so only `OrchestrationRunner` calls it (and the compiler holds that line).
+The kind keeps its promise itself: a scenario writes only `execute`, and `run` is `final`. `run` is
+package-private, so only `OrchestrationRunner` calls it, and the runner hands it the `Transactions`
+engine as an argument, so the scenario never holds the engine. `execute` is protected, so only the
+kind calls it (the compiler holds both lines).
 It takes one argument; a scenario that needs several nests an `Input` record, the twin of its nested
 `Result`:
 
@@ -42,10 +45,11 @@ return runner.run(
                 () -> IpAddress.of(ipAddress)));
 ```
 
-## The runner's links
+## The runner
 
-Outermost first: metrics (`OrchestrationListener`), retry on `VersionConflict`, the transaction, and,
-for `runOnce(messageId, …)` only, the `Inbox` that skips a message's step the second time.
+It measures every run for the `OrchestrationListener` (name, kind, time, result) and hands the
+kind the engine. `runOnce(messageId, …)` takes an `AllOrNothing` only: the `Inbox` note is taken in
+the step's own transaction, so a second delivery of the message is skipped.
 
 ## Sibling modules
 

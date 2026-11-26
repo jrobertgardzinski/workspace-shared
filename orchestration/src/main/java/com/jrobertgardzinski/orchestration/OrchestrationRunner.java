@@ -1,46 +1,33 @@
 package com.jrobertgardzinski.orchestration;
 
-import java.util.List;
-import java.util.function.Supplier;
-
 /**
  * The one door to every scenario (Mediator). The application layer does not call a scenario; it
- * asks the runner to, and the runner puts the scenario through its chain of links, outermost
- * first:
- * <ol>
- *   <li>metrics: the {@link OrchestrationListener} hears name, kind, time and result,</li>
- *   <li>retry: an {@link AllOrNothing} that lost a race runs again, each time in a fresh
- *       transaction,</li>
- *   <li>transaction: the one the scenario's kind promises,</li>
- *   <li>inbox, for {@link #runOnce} only: a message's step that already ran is skipped.</li>
- * </ol>
+ * asks the runner to, and the runner hands the scenario's kind the {@link Transactions} engine, so
+ * the kind keeps its promise ({@link AllOrNothing}: one transaction, again after a lost race;
+ * {@link ReadOnly}: a read-only one; {@link StepByStep}: none, its steps open their own), and
+ * tells the {@link OrchestrationListener} how the run ended.
  *
  * <p>A scenario does not run another scenario (the kinds would mix: a {@code ReadOnly} calling an
  * {@code AllOrNothing} would write in a read-only transaction). Scenarios are joined by events.
  */
 public final class OrchestrationRunner {
 
-    /** How many times an {@link AllOrNothing} runs before a {@link VersionConflict} is final. */
-    public static final int DEFAULT_ATTEMPTS_ON_CONFLICT = 3;
-
+    private final Transactions transactions;
+    private final Metrics metrics;
     private final Inbox inbox;
-    private final List<Link> links;
 
     /** A runner with no listener and no inbox. */
     public OrchestrationRunner(Transactions transactions) {
-        this(transactions, OrchestrationListener.NONE, Inbox.NONE, DEFAULT_ATTEMPTS_ON_CONFLICT);
+        this(transactions, OrchestrationListener.NONE, Inbox.NONE);
     }
 
     public OrchestrationRunner(
                     Transactions transactions,
                     OrchestrationListener listener,
-                    Inbox inbox,
-                    int attemptsOnConflict) {
+                    Inbox inbox) {
+        this.transactions = transactions;
+        this.metrics = new Metrics(listener);
         this.inbox = inbox;
-        this.links = List.of(
-                new MetricsLink(listener),
-                new ConflictRetryLink(attemptsOnConflict),
-                new TransactionLink(transactions));
     }
 
     /**
@@ -57,9 +44,9 @@ public final class OrchestrationRunner {
     }
 
     public <I, O> O run(Orchestration<I, O> orchestration, I input) {
-        return through(
+        return metrics.around(
                 orchestration,
-                () -> orchestration.execute(input));
+                () -> orchestration.run(transactions, input));
     }
 
     /**
@@ -68,18 +55,8 @@ public final class OrchestrationRunner {
      * note in the inbox commit with everything the step did.
      */
     public <I, O> Delivery<O> runOnce(String messageId, AllOrNothing<I, O> orchestration, I input) {
-        InboxLink once = new InboxLink(inbox, messageId);
-        return through(
+        return metrics.around(
                 orchestration,
-                () -> once.around(() -> orchestration.execute(input)));
-    }
-
-    private <R> R through(Orchestration<?, ?> orchestration, Supplier<R> scenario) {
-        Supplier<R> chain = scenario;
-        for (Link link : links.reversed()) {
-            Supplier<R> rest = chain;
-            chain = () -> link.around(orchestration, rest);
-        }
-        return chain.get();
+                () -> orchestration.runOnce(transactions, inbox, messageId, input));
     }
 }

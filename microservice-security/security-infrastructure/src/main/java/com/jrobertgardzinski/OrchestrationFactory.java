@@ -34,7 +34,6 @@ class OrchestrationFactory {
         return new OrchestrationRunner(
                 transactions,
                 new OrchestrationMetrics(registry),
-                Inbox.NONE,
-                OrchestrationRunner.DEFAULT_ATTEMPTS_ON_CONFLICT);
+                Inbox.NONE);
     }
 }

@@ -9,17 +9,17 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class MetricsLinkTest {
+class MetricsTest {
 
     private final List<OrchestrationListener.Run> runs = new ArrayList<>();
-    private final MetricsLink link = new MetricsLink(runs::add);
+    private final Metrics metrics = new Metrics(runs::add);
 
     @Test
     @DisplayName("the listener hears the scenario's name, kind, time and the variant it answered")
     void the_listener_hears_name_kind_time_and_result() {
         Scenarios.PublishMeme publishMeme = new Scenarios.PublishMeme();
 
-        link.around(publishMeme, () -> publishMeme.execute("cat"));
+        metrics.around(publishMeme, () -> publishMeme.execute("cat"));
 
         assertThat(runs).singleElement().satisfies(run -> {
             assertThat(run.orchestration()).isEqualTo("PublishMeme");
@@ -33,7 +33,7 @@ class MetricsLinkTest {
     @Test
     @DisplayName("a failed run is heard with the exception's name, and the exception goes on")
     void a_failure_is_heard_and_goes_on() {
-        assertThatThrownBy(() -> link.around(
+        assertThatThrownBy(() -> metrics.around(
                 Scenarios.readOnly(input -> input),
                 () -> {
                     throw new IllegalStateException("no database");
@@ -50,11 +50,11 @@ class MetricsLinkTest {
     @Test
     @DisplayName("a scenario that answers nothing is heard as void; a skipped message as Duplicate")
     void nothing_and_duplicates_have_names_too() {
-        link.around(Scenarios.stepByStep(input -> input), () -> null);
-        link.around(
+        metrics.around(Scenarios.stepByStep(input -> input), () -> null);
+        metrics.around(
                 Scenarios.allOrNothing(input -> input),
                 () -> new OrchestrationRunner.Delivery.Duplicate<String>());
-        link.around(
+        metrics.around(
                 Scenarios.allOrNothing(input -> input),
                 () -> new OrchestrationRunner.Delivery.Handled<>(new Scenarios.PublishMeme.Result.Refused()));
 
@@ -66,7 +66,7 @@ class MetricsLinkTest {
     @Test
     @DisplayName("a listener that throws does not change how the run ended")
     void a_broken_listener_does_not_change_the_answer() {
-        MetricsLink broken = new MetricsLink(run -> {
+        Metrics broken = new Metrics(run -> {
             throw new IllegalStateException("metrics backend is down");
         });
 

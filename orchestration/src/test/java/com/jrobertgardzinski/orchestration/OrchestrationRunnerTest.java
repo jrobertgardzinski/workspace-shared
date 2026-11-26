@@ -11,7 +11,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The chain as a whole: the links in the order the runner promises. */
+/** The door as a whole: the kind keeps its promise inside, the listener hears it outside. */
 class OrchestrationRunnerTest {
 
     private final RecordingTransactions transactions = new RecordingTransactions();
@@ -23,8 +23,7 @@ class OrchestrationRunnerTest {
             messageId -> {
                 transactions.log.add(transactions.open() ? "noted inside" : "noted outside");
                 return noted.add(messageId);
-            },
-            OrchestrationRunner.DEFAULT_ATTEMPTS_ON_CONFLICT);
+            });
 
     @Test
     @DisplayName("an AllOrNothing goes through the engine, and the listener hears it")
@@ -106,7 +105,7 @@ class OrchestrationRunnerTest {
     }
 
     @Test
-    @DisplayName("the kind is read from the class, the name from its simple name")
+    @DisplayName("the kind is the class's own answer, the name its simple name")
     void kind_and_name() {
         assertThat(new Scenarios.PublishMeme().kind()).isEqualTo(Orchestration.Kind.ALL_OR_NOTHING);
         assertThat(new Scenarios.PublishMeme().name()).isEqualTo("PublishMeme");

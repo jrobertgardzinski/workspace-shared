@@ -2,7 +2,7 @@ package com.jrobertgardzinski.orchestration;
 
 import java.util.function.Function;
 
-/** Scenarios of every kind, each built around a lambda, for the tests of the runner and its links. */
+/** Scenarios of every kind, each built around a lambda, for the tests of the kinds and the runner. */
 final class Scenarios {
 
     private Scenarios() {
