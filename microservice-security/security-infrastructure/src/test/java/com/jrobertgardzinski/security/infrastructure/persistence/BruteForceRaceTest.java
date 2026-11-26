@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.security.infrastructure.persistence;
 
-import com.jrobertgardzinski.TransactionBoundary;
+import com.jrobertgardzinski.orchestration.Transactions;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.AuthenticationRequest;
@@ -73,7 +73,7 @@ class BruteForceRaceTest {
     @DisplayName("twenty parallel guesses from one source do not all get in under a limit of three")
     void parallel_attempts_cannot_walk_past_the_limit() throws Exception {
         Authentication authentication = context.getBean(Authentication.class);
-        TransactionBoundary transactions = context.getBean(TransactionBoundary.class);
+        Transactions transactions = context.getBean(Transactions.class);
         Source source = new Source(IpAddress.of("198.51.100.7"), "race/1.0");
 
         CountDownLatch go = new CountDownLatch(1);
@@ -85,7 +85,7 @@ class BruteForceRaceTest {
             new Thread(() -> {
                 try {
                     go.await(10, TimeUnit.SECONDS);
-                    Authentication.Result result = transactions.execute(() -> authentication.execute(
+                    Authentication.Result result = transactions.inTransaction(() -> authentication.execute(
                             new AuthenticationRequest(source, VICTIM, PlaintextPassword.of(WRONG_PASSWORD))));
                     if (result instanceof Authentication.Result.Blocked) {
                         blocked.incrementAndGet();

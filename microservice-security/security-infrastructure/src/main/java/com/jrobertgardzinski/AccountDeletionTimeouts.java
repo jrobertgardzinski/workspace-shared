@@ -1,5 +1,6 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.orchestration.Transactions;
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
 import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
 
@@ -24,21 +25,21 @@ class AccountDeletionTimeouts {
             org.slf4j.LoggerFactory.getLogger(AccountDeletionTimeouts.class);
 
     private final AccountDeletionService accountDeletionService;
-    private final TransactionBoundary transactionBoundary;
+    private final Transactions transactions;
     private final AccountDeletionConfig config;
 
     AccountDeletionTimeouts(AccountDeletionService accountDeletionService,
-                            TransactionBoundary transactionBoundary,
+                            Transactions transactions,
                             AccountDeletionConfig config) {
         this.accountDeletionService = accountDeletionService;
-        this.transactionBoundary = transactionBoundary;
+        this.transactions = transactions;
         this.config = config;
     }
 
     @Scheduled(fixedDelay = "30s", initialDelay = "30s")
     void tick() {
         try {
-            List<String> unlocked = transactionBoundary.execute(accountDeletionService::compensateOverdue);
+            List<String> unlocked = transactions.inTransaction(accountDeletionService::compensateOverdue);
             for (String email : unlocked) {
                 LOG.warn("account deletion compensated (no portal outcome in {}) for {}",
                         config.purgeTimeout(), masked(email));

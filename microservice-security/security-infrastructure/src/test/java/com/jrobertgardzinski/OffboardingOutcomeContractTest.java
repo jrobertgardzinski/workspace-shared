@@ -1,5 +1,7 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
 import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
 
@@ -58,12 +60,7 @@ class OffboardingOutcomeContractTest {
 
     private final OffboardingOutcomeListener listener = new OffboardingOutcomeListener(
             accountDeletionService,
-            new TransactionBoundary() {
-                @Override
-                public <T> T execute(Supplier<T> work) {
-                    return work.get();
-                }
-            },
+            new FakeTransactions(),
             JsonMapper.createDefault(),
             (outcomeId, outcomeType, at) -> alreadyActedOn.add(outcomeId),
             java.time.Clock.fixed(java.time.Instant.parse("2026-07-29T00:00:00Z"),

@@ -1,5 +1,6 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.orchestration.Transactions;
 import io.micronaut.configuration.kafka.annotation.ErrorStrategyValue;
 import io.micronaut.configuration.kafka.annotation.KafkaListener;
 import io.micronaut.configuration.kafka.annotation.OffsetStrategy;
@@ -67,9 +68,14 @@ class OffboardingOutcomeDeliveryTest {
     void a_failed_transaction_is_not_swallowed() {
         OffboardingOutcomeListener listener = new OffboardingOutcomeListener(
                 mock(com.jrobertgardzinski.security.application.account.AccountDeletionService.class),
-                new TransactionBoundary() {
+                new Transactions() {
                     @Override
-                    public <T> T execute(Supplier<T> work) {
+                    public <T> T inTransaction(Supplier<T> work) {
+                        throw new IllegalStateException("could not get a connection");
+                    }
+
+                    @Override
+                    public <T> T inReadOnlyTransaction(Supplier<T> work) {
                         throw new IllegalStateException("could not get a connection");
                     }
                 },

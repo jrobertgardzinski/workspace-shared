@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.security.infrastructure.persistence;
 
-import com.jrobertgardzinski.TransactionBoundary;
+import com.jrobertgardzinski.orchestration.Transactions;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.HashAlgorithmPort;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
@@ -161,8 +161,8 @@ class BruteForceCountingTest {
         String ticket = ((Authentication.Result.MfaRequired) first).ticket();
 
         ContinueAuthentication chain = context.getBean(ContinueAuthentication.class);
-        TransactionBoundary transactions = context.getBean(TransactionBoundary.class);
-        transactions.execute(() -> chain.execute(ticket, "000000"));
+        Transactions transactions = context.getBean(Transactions.class);
+        transactions.inTransaction(() -> chain.execute(ticket, "000000"));
 
         assertThat(context.getBean(RejectedAuthenticationRepository.class)
                 .countFailuresOnAccount(new LockoutSubject(source, AttemptedAccount.of(victim)),
@@ -175,8 +175,8 @@ class BruteForceCountingTest {
 
     private static Authentication.Result attempt(Source source, Email email, String password) {
         Authentication authentication = context.getBean(Authentication.class);
-        TransactionBoundary transactions = context.getBean(TransactionBoundary.class);
-        return transactions.execute(() -> authentication.execute(
+        Transactions transactions = context.getBean(Transactions.class);
+        return transactions.inTransaction(() -> authentication.execute(
                 new AuthenticationRequest(source, email, PlaintextPassword.of(password))));
     }
 
@@ -185,7 +185,7 @@ class BruteForceCountingTest {
         Email email = Email.of(address);
         UserRepository users = context.getBean(UserRepository.class);
         HashAlgorithmPort hashing = context.getBean(HashAlgorithmPort.class);
-        context.getBean(TransactionBoundary.class).execute(() -> {
+        context.getBean(Transactions.class).inTransaction(() -> {
             users.save(new User(email, hashing.hash(PlaintextPassword.of(THEIR_PASSWORD))));
             users.markVerified(email);
             return null;

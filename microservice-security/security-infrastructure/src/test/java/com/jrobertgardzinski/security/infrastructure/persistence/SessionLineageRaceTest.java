@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.security.infrastructure.persistence;
 
-import com.jrobertgardzinski.TransactionBoundary;
+import com.jrobertgardzinski.orchestration.Transactions;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.entity.SessionTokens;
 import com.jrobertgardzinski.security.domain.repository.SessionRepository;
@@ -76,12 +76,12 @@ class SessionLineageRaceTest {
     @DisplayName("a revoke lands on the successor a concurrent rotation is still writing")
     void revoking_a_family_takes_the_successor_being_written() throws Exception {
         SessionRepository sessions = context.getBean(SessionRepository.class);
-        TransactionBoundary transactions = context.getBean(TransactionBoundary.class);
+        Transactions transactions = context.getBean(Transactions.class);
         Clock clock = context.getBean(Clock.class);
 
         SessionFamily family = SessionFamily.start();
         SessionTokens original = SessionTokens.createFor(USER, CONFIG, clock, com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM);
-        transactions.execute(() -> sessions.create(original, family));
+        transactions.inTransaction(() -> sessions.create(original, family));
 
         CountDownLatch rotationIsHalfDone = new CountDownLatch(1);
         CountDownLatch revokeHasBeenAsked = new CountDownLatch(1);
@@ -89,7 +89,7 @@ class SessionLineageRaceTest {
 
         // The refreshing request: it has rotated the presented token and is about to write the
         // successor. It waits there, exactly where the window is.
-        Thread refreshing = new Thread(() -> transactions.execute(() ->
+        Thread refreshing = new Thread(() -> transactions.inTransaction(() ->
                 sessions.rotateAndCreate(original.refreshToken(), () -> {
                     SessionTokens next = SessionTokens.createFor(USER, CONFIG, clock, com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM);
                     successor.set(next);
@@ -110,7 +110,7 @@ class SessionLineageRaceTest {
                 .isTrue();
 
         // The other request: reuse of this lineage was detected, so the whole family goes.
-        Thread revoking = new Thread(() -> transactions.execute(() -> {
+        Thread revoking = new Thread(() -> transactions.inTransaction(() -> {
             revokeHasBeenAsked.countDown();
             sessions.revokeFamily(family);
             return null;
@@ -134,7 +134,7 @@ class SessionLineageRaceTest {
     @DisplayName("sign out everywhere takes the successor a concurrent rotation is still writing")
     void revoking_every_session_takes_the_successor_being_written() throws Exception {
         SessionRepository sessions = context.getBean(SessionRepository.class);
-        TransactionBoundary transactions = context.getBean(TransactionBoundary.class);
+        Transactions transactions = context.getBean(Transactions.class);
         Clock clock = context.getBean(Clock.class);
 
         // its own address: this test asserts that NOTHING of this user's is left, and the case above
@@ -142,13 +142,13 @@ class SessionLineageRaceTest {
         Email user = Email.of("race-everywhere@example.com");
         SessionFamily family = SessionFamily.start();
         SessionTokens original = SessionTokens.createFor(user, CONFIG, clock, com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM);
-        transactions.execute(() -> sessions.create(original, family));
+        transactions.inTransaction(() -> sessions.create(original, family));
 
         CountDownLatch rotationIsHalfDone = new CountDownLatch(1);
         CountDownLatch revokeHasBeenAsked = new CountDownLatch(1);
         AtomicReference<SessionTokens> successor = new AtomicReference<>();
 
-        Thread refreshing = new Thread(() -> transactions.execute(() ->
+        Thread refreshing = new Thread(() -> transactions.inTransaction(() ->
                 sessions.rotateAndCreate(original.refreshToken(), () -> {
                     SessionTokens next = SessionTokens.createFor(user, CONFIG, clock, com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM);
                     successor.set(next);
@@ -170,7 +170,7 @@ class SessionLineageRaceTest {
         // "Sign out everywhere" — asked by somebody who believes their password has leaked, or by
         // the service itself after the address changed hands. It is a different statement from
         // revokeFamily (by address, across every lineage) and so needs its own proof.
-        Thread revoking = new Thread(() -> transactions.execute(() -> {
+        Thread revoking = new Thread(() -> transactions.inTransaction(() -> {
             revokeHasBeenAsked.countDown();
             sessions.revokeAllSessions(user);
             return null;

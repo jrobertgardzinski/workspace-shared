@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.persistence;
 
-import com.jrobertgardzinski.TransactionBoundary;
+import com.jrobertgardzinski.orchestration.Transactions;
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
 import com.jrobertgardzinski.security.config.retention.vo.UnverifiedAccountDays;
 import io.micronaut.context.annotation.Requires;
@@ -40,16 +40,16 @@ class UnverifiedAccountReaper {
 
     private final UserJdbcRepository users;
     private final AccountDeletionService accountDeletionService;
-    private final TransactionBoundary transactionBoundary;
+    private final Transactions transactions;
     private final UnverifiedAccountDays retention;
     private final Clock clock;
 
     UnverifiedAccountReaper(UserJdbcRepository users, AccountDeletionService accountDeletionService,
-                            TransactionBoundary transactionBoundary,
+                            Transactions transactions,
                             UnverifiedAccountDays retention, Clock clock) {
         this.users = users;
         this.accountDeletionService = accountDeletionService;
-        this.transactionBoundary = transactionBoundary;
+        this.transactions = transactions;
         this.retention = retention;
         this.clock = clock;
     }
@@ -62,7 +62,7 @@ class UnverifiedAccountReaper {
             // accounts it reached, and the one it stumbled on is tried again in an hour
             int removed = 0;
             for (UserEntity account : users.findUnverifiedOpenedBefore(cutoff)) {
-                transactionBoundary.execute(() -> {
+                transactions.inTransaction(() -> {
                     accountDeletionService.deleteNeverVerified(account.email());
                     return null;
                 });

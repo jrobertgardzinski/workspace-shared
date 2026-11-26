@@ -1,5 +1,7 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -47,12 +49,7 @@ class AccountDeletionLoggingTest {
 
     private static final String EMAIL = "victim@example.com";
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-07-30T12:00:00Z"), ZoneOffset.UTC);
-    private static final TransactionBoundary PASS_THROUGH = new TransactionBoundary() {
-        @Override
-        public <T> T execute(Supplier<T> work) {
-            return work.get();
-        }
-    };
+    private static final Transactions PASS_THROUGH = new FakeTransactions();
 
     private final List<Logger> loggers = List.of(
             (Logger) LoggerFactory.getLogger(OffboardingOutcomeListener.class),

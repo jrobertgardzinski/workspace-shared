@@ -1,5 +1,7 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.persistence.InMemoryOutboxAppender;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
@@ -111,12 +113,7 @@ class StaleOutcomeSettlesItsOwnSagaTest {
      * here. The service's other half, the request that STARTS a deletion, is not on this path.
      */
     private OffboardingOutcomeListener listener(AccountDeletionSaga saga) {
-        TransactionBoundary passThrough = new TransactionBoundary() {
-            @Override
-            public <T> T execute(Supplier<T> work) {
-                return work.get();
-            }
-        };
+        Transactions passThrough = new FakeTransactions();
         return new OffboardingOutcomeListener(
                 new AccountDeletionService(
                         mock(StartAccountDeletion.class), saga, deleteAccount),

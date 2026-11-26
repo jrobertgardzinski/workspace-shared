@@ -1,5 +1,6 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.orchestration.Transactions;
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
 import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
 
@@ -79,14 +80,19 @@ class AccountDeletionTimeoutsTest {
         assertThat(schedule.fixedDelay()).isNotBlank();
     }
 
-    private static TransactionBoundary recording(List<String> order) {
-        return new TransactionBoundary() {
+    private static Transactions recording(List<String> order) {
+        return new Transactions() {
             @Override
-            public <T> T execute(Supplier<T> work) {
+            public <T> T inTransaction(Supplier<T> work) {
                 order.add("transaction opened");
                 T result = work.get();
                 order.add("transaction closed");
                 return result;
+            }
+
+            @Override
+            public <T> T inReadOnlyTransaction(Supplier<T> work) {
+                throw new AssertionError("the sweep writes, so it never asks for a read-only transaction");
             }
         };
     }

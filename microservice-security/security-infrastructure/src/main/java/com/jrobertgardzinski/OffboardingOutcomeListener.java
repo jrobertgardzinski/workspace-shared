@@ -1,5 +1,6 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.orchestration.Transactions;
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
 import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
 
@@ -80,17 +81,17 @@ class OffboardingOutcomeListener {
     private static final Logger LOG = LoggerFactory.getLogger(OffboardingOutcomeListener.class);
 
     private final AccountDeletionService accountDeletionService;
-    private final TransactionBoundary transactionBoundary;
+    private final Transactions transactions;
     private final JsonMapper json;
     private final com.jrobertgardzinski.persistence.ProcessedOutcomes processedOutcomes;
     private final java.time.Clock clock;
 
-    OffboardingOutcomeListener(AccountDeletionService accountDeletionService, TransactionBoundary transactionBoundary,
+    OffboardingOutcomeListener(AccountDeletionService accountDeletionService, Transactions transactions,
                                JsonMapper json,
                                com.jrobertgardzinski.persistence.ProcessedOutcomes processedOutcomes,
                                java.time.Clock clock) {
         this.accountDeletionService = accountDeletionService;
-        this.transactionBoundary = transactionBoundary;
+        this.transactions = transactions;
         this.json = json;
         this.processedOutcomes = processedOutcomes;
         this.clock = clock;
@@ -125,7 +126,7 @@ class OffboardingOutcomeListener {
         String email = String.valueOf(event.get("email"));
         String outcomeId = String.valueOf(event.get("id"));
         java.util.UUID sagaId = sagaOf(event, type, email);
-        transactionBoundary.execute(() -> {
+        transactions.inTransaction(() -> {
             // The id, not the e-mail, decides whether this outcome has already been acted on.
             // offboarding derives it from (saga, type) precisely so a re-announcement is
             // byte-identical — "consumers deduplicate on the id", says its own comment — and this
