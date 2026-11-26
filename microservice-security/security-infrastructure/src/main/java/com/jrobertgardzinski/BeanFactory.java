@@ -7,7 +7,7 @@ import com.jrobertgardzinski.config.source.live.LiveConfigPort;
 import com.jrobertgardzinski.config.source.live.SnapshotLiveConfigPort;
 import com.jrobertgardzinski.config.source.restart.RestartConfigPort;
 import com.jrobertgardzinski.persistence.SecuritySettingsTable;
-import com.jrobertgardzinski.security.orchestration.passwordreset.PasswordResetNotifier;
+import com.jrobertgardzinski.security.usecase.passwordreset.PasswordResetNotifier;
 import com.jrobertgardzinski.security.orchestration.passwordreset.RequestPasswordReset;
 import com.jrobertgardzinski.security.usecase.settings.SetSetting;
 import com.jrobertgardzinski.security.usecase.settings.SettingCatalog;

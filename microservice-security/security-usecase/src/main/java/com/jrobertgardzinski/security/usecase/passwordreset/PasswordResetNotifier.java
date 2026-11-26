@@ -1,4 +1,4 @@
-package com.jrobertgardzinski.security.orchestration.passwordreset;
+package com.jrobertgardzinski.security.usecase.passwordreset;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;

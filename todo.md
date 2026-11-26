@@ -23,6 +23,9 @@ cała sekcja 5 i punkty A–E przyjęte według rekomendacji:
 - E. Pierwszy serwis: security. Zaraz po nim memes.
 - 5.1: port leży w najniższej warstwie, która go używa (np. `UserRepository` czyta mały
   `VerifyPassword`, więc nie idzie w górę). Podział bazodanowe/zewnętrzne i Reader/Writer: tak.
+  Doprecyzowanie po uwadze właściciela nad `PasswordResetNotifier` („nie wiem czy to dobre
+  miejsce”): najwyżej do `usecase`, bo werdykt D mówi „porty to `security-usecase`”. Port, którego
+  używa tylko scenariusz, leży w `security-usecase`, nie w `security-orchestration` (zob. 9.K).
 - 5.3: wariant A. `execute(I input)` ma jeden parametr, więc Suppliery („I WANT SUPPLIER PARAMS
   EVERYWHERE!”) wchodzą do zagnieżdżonego rekordu `Input`, bliźniaka zagnieżdżonego `Result`.
 - 5.4: cztery warunki tak; klasa bazowa z wznawianiem według reguły trzech (dziś jedna saga).
@@ -471,6 +474,15 @@ public final class RequestEmailVerification
 - **I. Porty (5.1):** podział na bazodanowe i zewnętrzne oraz Reader/Writer razem z B; potem lista
   dozwolonych w `ScenarioRulesTest`.
 - **J.** `@InTransaction` i `InTransactionInterceptor` znikają z ostatnim endpointem.
+- [x] **K. W orchestration tylko scenariusze.** Pilot zabrał `PasswordResetNotifier` ze sobą do
+  `orchestration.passwordreset` według litery 5.1 („najniższa warstwa, która go używa”). Wrócił do
+  `usecase.passwordreset`, obok bliźniaków `EmailVerificationNotifier` i
+  `RegistrationNoticeNotifier`, które implementuje ten sam `OutboxMailNotifiers`. Inaczej każdy z 34
+  scenariuszy wciągałby swoje porty w górę (z `CodeChannel` jego fałszywka z test-jara
+  `security-usecase`), a C/D sprowadzałyby je z powrotem przy wydzielaniu kroku. Pilnuje
+  `ScenarioRulesTest.the_layer_holds_scenarios_only`: każda klasa najwyższego poziomu w module to
+  `Orchestration` (dowód: zabłąkany interfejs w `orchestration.passwordreset` ją czerwieni).
+  Przy okazji upraszcza I: lista dozwolonych to pakiety `security-usecase` i `domain.repository`.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
   `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).
 - Przy okazji: `portal/account-closure-2` nie kompilował się od 25.11 (po przenosinach portów);
