@@ -29,6 +29,8 @@ cała sekcja 5 i punkty A–E przyjęte według rekomendacji:
 - 5.3: wariant A. `execute(I input)` ma jeden parametr, więc Suppliery („I WANT SUPPLIER PARAMS
   EVERYWHERE!”) wchodzą do zagnieżdżonego rekordu `Input`, bliźniaka zagnieżdżonego `Result`.
 - 5.4: cztery warunki tak; klasa bazowa z wznawianiem według reguły trzech (dziś jedna saga).
+  Zbudowana 26.11 mimo reguły trzech, na „No to dokończ” po pytaniu, czy `StepByStep` wspiera
+  komunikację asynchroniczną: `ResumableSteps` w libce, zob. 9.L.
 - 5.5: `ReadOnly` od razu.
 - 5.6: ogniwo ponawiania i `VersionConflict` tak; pole wersji tylko tam, gdzie test 6.3 pokaże
   wyścig.
@@ -120,6 +122,10 @@ Każdy element warstwy `orchestration` coś obiecuje. Tabela mówi, który wzorz
 - Krok z efektem poza bazą (np. wgranie obrazka) może się wykonać drugi raz, więc musi być idempotentny, np. dzięki stałej nazwie pliku.
 - Gdy scenariusza nie da się dokończyć, klasa bazowa woła `compensate` dla zrobionych kroków od końca, jak cofanie w edytorze.
 - To opcjonalny klocek dla luźnego `StepByStep` (1.8), nie obowiązek. Kiedy go zbudować, zob. 5.4.
+- Zbudowane 26.11 jako `ResumableSteps` (9.L). Różnice wobec szkicu: postęp to `Progress.Position`
+  (ile kroków stoi i czy trwa cofanie), zapis porównuje i ustawia (`move(process, from, to)`, przegrany
+  wyścig to `VersionConflict`), a pamięć ma tylko droga `runner.runOnce(messageId, …)`: id wiadomości
+  to id procesu, więc dane scenariusza wiezie sama wiadomość i nie trzeba ich zapisywać.
 
 ```java
 interface Step<C> {
@@ -306,7 +312,8 @@ public abstract non-sealed class StepByStep<I, O> extends Orchestration<I, O> {}
 - [ ] Każdy `StepByStep` przechodzi wspólne testy kontraktowe (6.1).
 - [ ] Podział odpowiedzialności: **co** (następny krok, co uznać za porzucone, jak to naprawić) to orkiestracja; **kiedy i jak** (dostarczanie zdarzeń z outboxa, odpalanie z zegara) to `infrastructure`.
 - [ ] Sprzątanie jako osobna orkiestracja, np. `CleanUpOrphanImages` (obrazek w magazynie plików bez mema w bazie), odpalana przez `infrastructure` z zegara.
-- [ ] Klasa bazowa z wznawianiem (2.3): zbudować od razu albo dopiero wtedy, gdy trzeci `StepByStep` będzie wyglądał podobnie do poprzednich (reguła trzech, rule of three).
+- [x] Klasa bazowa z wznawianiem (2.3): zbudować od razu albo dopiero wtedy, gdy trzeci `StepByStep` będzie wyglądał podobnie do poprzednich (reguła trzech, rule of three).
+      Zbudowana 26.11 (`ResumableSteps`, 9.L), zanim powstał trzeci `StepByStep`: na polecenie.
 
 ### 5.5 Trzeci rodzaj: ReadOnly [propozycja: od razu, bo portal głównie się czyta]
 
@@ -459,11 +466,21 @@ public final class RequestEmailVerification
 
 - **E. To nie scenariusz:** `MfaCompliance` (polityka czytana przez `DescribeCaller`, `RemoveFactor`,
   `AuthorizationService`, `JwtAccessTokenMint`) zostaje w `security-usecase`.
-- **F. Saga usuwania konta:** `AccountDeletionSaga` rozpada się na kroki. `begin` to mały use case za
+- [x] **F. Saga usuwania konta:** `AccountDeletionSaga` rozpada się na kroki. `begin` to mały use case za
   portem `ContentPurge`. `completePurge` i `compensate` to `AllOrNothing` odpalane przez
   `OffboardingOutcomeListener` przez `runOnce`: jego dzisiejsza tabela „już obsłużone” (claim po
   `outcomeId`) to dokładnie `Inbox` z 5.8, więc przechodzi na port. `compensateOverdue` to
   `AllOrNothing` z zegara (`AccountDeletionTimeouts`). Sama saga dostaje kontrakt `StepByStep`.
+  Zrobione 26.11: `BeginAccountDeletion` (usecase), `CompletePurge`, `CompensatePurge`,
+  `CompensateOverduePurges` (orchestration, pakiet `account`). `AccountDeletionService` daje je
+  runnerowi: wynik z id przez `completePurgeOnce`/`compensateOnce` (`runOnce`), wynik bez id przez
+  `run`, jak dotąd bez ochrony przed duplikatem. Listener i zegar nie otwierają już transakcji.
+  `JdbcProcessedOutcomes` implementuje `Inbox`, interfejs `ProcessedOutcomes` zniknął, kolumna
+  `outcome_type` (nikt jej nie czytał, a inbox zna tylko id) odchodzi migracją V2; bez datasource
+  jest twin `InMemoryProcessedOutcomes`. Kontrakt `StepByStep` całej sagi:
+  `AccountDeletionSagaContractTest` (krok żądania, potem wynik portalu przez `runOnce`; naprawa to
+  ponowna dostawa wyniku i sweep zegara). Wbrew H nie potrzebował fałszywek z rollbackiem: kontrakt
+  zabija proces PO commicie albo powtarza transakcję, a na to wystarczą gołe mapy.
 - **G. „I WANT SUPPLIER PARAMS EVERYWHERE!”** (komentarz nad `AccountDeletionService.start`): przy
   przenosinach każdy parametr wchodzi do `Input` jako Supplier, także `Caller`
   (`Supplier<Caller>`, odmowa konstrukcji to nazwany wariant) i token. Pytanie: token jako
@@ -483,6 +500,29 @@ public final class RequestEmailVerification
   `ScenarioRulesTest.the_layer_holds_scenarios_only`: każda klasa najwyższego poziomu w module to
   `Orchestration` (dowód: zabłąkany interfejs w `orchestration.passwordreset` ją czerwieni).
   Przy okazji upraszcza I: lista dozwolonych to pakiety `security-usecase` i `domain.repository`.
+- [x] **L. `StepByStep` a komunikacja asynchroniczna** (pytanie właściciela 26.11, potem „No to
+  dokończ”). Libka: `ResumableSteps<I>` (krok = `Step` z `execute` i `compensate`; krok, który nie
+  może iść dalej, rzuca checked `CannotContinue` i stojące kroki cofają się od końca, każdy we
+  własnej transakcji) oraz `runner.runOnce(messageId, steps, input)`: wiadomość jest procesem, a jej
+  `Progress` (nowy port, bliźniak `Inbox`) przesuwa się w transakcji kroku. Ponowna dostawa idzie od
+  pierwszego niezatwierdzonego kroku albo dalej cofa, skończony proces to `Duplicate`; praca każdego
+  kroku na bazie trafia raz, efekt poza bazą nadal musi być idempotentny. Dowód:
+  `ResumableStepsChainTest` (śmierć procesu po każdym commicie, w przód i przy cofaniu; czerwony w
+  pięciu miejscach z zapisem postępu w osobnej transakcji). W security nikt jeszcze nie dziedziczy po
+  `ResumableSteps`: saga usuwania konta to łańcuch `AllOrNothing` łączonych zdarzeniami (F).
+- [ ] **M. [obserwacja] Jeden inbox, dwa scenariusze na tę samą wiadomość.** `AllOrNothing.runOnce`
+  pyta `Inbox` o samo id wiadomości. Gdyby dwie subskrypcje w jednym serwisie odpalały na tę samą
+  wiadomość dwa różne scenariusze, drugi dostałby `Duplicate`. Dziś to się nie zdarza (wyniki portalu
+  mają różne id per typ), a `ResumableSteps` już klucze procesu poprzedza nazwą scenariusza. Naprawa
+  w libce: klucz `nazwa scenariusza + id`; w security wymaga to szerszej kolumny niż `varchar(36)`.
+- [ ] **N. [obserwacja] Logowanie w testach HTTP bywa odrzucane.** 26.11, przy pełnych przebiegach
+  security z Dockerem: dwa pierwsze przebiegi po zimnym starcie Docker Desktop (gałąź F/L) padły na
+  401 `WRONG_CREDENTIALS` przy logowaniu zaraz po rejestracji, w różnych klasach (`RunHttpPasswordPolicyTest`,
+  `RunHttpVerifyEmailTest`, `RunHttpChangePasswordTest`, `RunHttpAuthenticateTest`, potem samo
+  `MfaHttpTest`). Te same klasy osobno: zielone. Trzy kolejne pełne przebiegi (dwa na czystym `main`,
+  jeden na gałęzi) i czwarty z kontraktem sagi: zielone. Zmiany F i L nie dotykają logowania ani
+  stanu statycznego; przyczyna nieznana. `Rejected` zlewa trzy powody (brak konta, złe hasło,
+  trwające usuwanie), więc pierwszy krok to zalogować, który z nich padł.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
   `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).
 - Przy okazji: `portal/account-closure-2` nie kompilował się od 25.11 (po przenosinach portów);

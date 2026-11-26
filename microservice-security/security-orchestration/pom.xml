@@ -56,6 +56,13 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- the engine and inbox that break on request, and the StepByStep contract the saga keeps -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>orchestration-test</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- the fakes of the use cases' ports (the deletion saga's store) -->
             <groupId>com.jrobertgardzinski</groupId>
             <artifactId>security-usecase</artifactId>
