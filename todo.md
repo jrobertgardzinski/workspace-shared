@@ -1,8 +1,374 @@
-# Workspace TODO
+# TODO: warstwa orchestration i transakcje (portal memów)
+
+Ustalenia z rozmów z 25–26 listopada 2026. Punkty oznaczone **[propozycja]** to sugestie: potwierdź je ze mną, zanim zaczniesz je wdrażać. Na start przeczytaj sekcję 2 (mapa całości), potem rozstrzygnij sekcję 5, bo od niej zależy reszta.
+
+## 0. Werdykty 2026-11-26
+
+Właściciel po przeczytaniu rekomendacji: „masz jakieś wątpliwości? Jak nie to działaj!”, czyli
+cała sekcja 5 i punkty A–E przyjęte według rekomendacji:
+
+- A. Dawny backlog przekrojowy wraca pod ten plan (sekcja „Dawny backlog” na końcu pliku).
+- B. Nowa libka `orchestration` w kernelu (`shared`), port `Transactions` w niej. Dwa dzisiejsze
+  porty transakcji, `UnitOfWork` (libka `unit-of-work`, używana przez `account-closure` i cztery
+  klasy portalu) oraz `TransactionBoundary` (security-infrastructure, z `@InTransaction` na
+  kontrolerach), przechodzą na `Transactions` i znikają.
+- C. Security stoi na Micronaucie, memes i comments na Spring Boocie, więc obok modułu springowego
+  (4.2) powstaje bliźniak micronautowy: `infrastructure-spring-transactions` i
+  `infrastructure-micronaut-transactions`. Reguła Enforcera z sekcji 7: framework (Spring,
+  Micronaut) tylko w modułach `infrastructure`.
+- D. W security sekcja 3 wygląda inaczej niż w memes: `application` jest już cienka (5.2 spełnione),
+  a `system` trzyma oba rodzaje. 35 use case'ów wołanych z `application` idzie do
+  `security-orchestration`, reszta `system` (sędziowie, kroki `_*`, porty) to `security-usecase`.
+  W memes plan pasuje tak, jak jest napisany.
+- E. Pierwszy serwis: security. Zaraz po nim memes.
+- 5.1: port leży w najniższej warstwie, która go używa (np. `UserRepository` czyta mały
+  `VerifyPassword`, więc nie idzie w górę). Podział bazodanowe/zewnętrzne i Reader/Writer: tak.
+- 5.3: wariant A. `execute(I input)` ma jeden parametr, więc Suppliery („I WANT SUPPLIER PARAMS
+  EVERYWHERE!”) wchodzą do zagnieżdżonego rekordu `Input`, bliźniaka zagnieżdżonego `Result`.
+- 5.4: cztery warunki tak; klasa bazowa z wznawianiem według reguły trzech (dziś jedna saga).
+- 5.5: `ReadOnly` od razu.
+- 5.6: ogniwo ponawiania i `VersionConflict` tak; pole wersji tylko tam, gdzie test 6.3 pokaże
+  wyścig.
+- 5.7: tak dla memes; w security zdarzenia wychodzą portami powiadomień, których adapterem jest
+  outbox (`JdbcOutboxAppender`), i w 5.10 liczą się jako porty bazodanowe.
+- 5.8–5.11: tak. Skrzynka odbiorcza powstaje w libce, a w serwisie podłącza się ją tam, gdzie
+  orkiestrację odpala wiadomość.
+
+## 1. Ustalenia
+
+1. Biblioteka (np. password) ma 3 warstwy: `domain` → `config` → `usecase`.
+2. Serwis (np. security) ma 6 warstw („3 + 3”): `domain` → `config` → `usecase` → `orchestration` → `application` → `infrastructure`, a nad nimi UI.
+3. Biblioteki nic nie wiedzą o transakcjach. O transakcji decyduje warstwa `orchestration`, a transakcja obejmuje cały scenariusz, nie pojedynczy krok.
+4. Każda orkiestracja należy do dokładnie jednego z dwóch rodzajów:
+   - `AllOrNothing`: cały scenariusz w jednej transakcji, błąd w dowolnym kroku wycofuje wszystko.
+   - `StepByStep`: każdy krok zatwierdza się osobno, a scenariusz musi sam zadbać o ponowienia, kompensacje albo sprzątanie.
+5. Silnik transakcji to własny port `Transactions`. Spring pojawia się dopiero w `infrastructure`.
+6. W `AllOrNothing` żadnych efektów poza bazą (Kafka, HTTP, magazyn plików, Elasticsearch). Zdarzenia wychodzą przez outbox.
+7. Warstwa `orchestration` dostaje dedykowaną, wąską libkę: tylko orkiestracja i transakcje, bez worka „common”.
+8. Kierunek dla `StepByStep`: luźno. Każdy scenariusz sam wybiera, jak dojść do spójności, a całość spinają testy (zob. 5.4 i 6.1). Domyślna droga to outbox: krok zapisuje „co dalej”, a następny krok startuje ze zdarzenia. Tam, gdzie się przyda, dodatkowo zadanie sprzątające jako siatka bezpieczeństwa, np. na to, co utknęło w kolejce nieobsłużonych wiadomości (DLQ, dead letter queue).
+9. Orkiestracja nie woła innej orkiestracji, bo inaczej rodzaje się mieszają (np. `ReadOnly` wołające `AllOrNothing` próbuje zapisać w transakcji tylko do odczytu). Scenariusze łączymy zdarzeniami.
+10. Runner to jedno miejsce na logi i metryki: nazwa orkiestracji, rodzaj, czas, wynik. Przez port (np. `OrchestrationListener`), a implementacja (np. Micrometer) w `infrastructure`, bo libka nie zna bibliotek do metryk.
+
+## 2. Mapa wzorców GoF: co pilnuje której obietnicy [propozycja]
+
+Każdy element warstwy `orchestration` coś obiecuje. Tabela mówi, który wzorzec GoF (Gang of Four) albo prostsza zasada tej obietnicy pilnuje. Decyzje zapadają razem z sekcją 5.
+
+| Element | Obietnica | Wzorzec | Kto pilnuje |
+|---|---|---|---|
+| `OrchestrationRunner` | jedno wejście do wszystkich orkiestracji | Mediator | kompilator (5.3 A) albo ArchUnit (5.3 B) |
+| `sealed` + `switch` w runnerze | każdy rodzaj obsłużony wszędzie | Odwiedzający (Visitor) w nowoczesnej formie | kompilator |
+| ogniwa runnera | jedno zadanie na ogniwo | Łańcuch zobowiązań (Chain of Responsibility) | testy ogniw |
+| `AllOrNothing` | wszystko albo nic | runner (alternatywa: Metoda szablonowa, Template Method) | runner |
+| atrapa repozytorium | wycofanie zmian w testach | Pamiątka (Memento) | testy |
+| `StepByStep` z wznawianiem | wznowienie po awarii, kompensacje | Polecenie (Command) + Pamiątka (Memento) + Metoda szablonowa | testy kontraktowe (6.1) |
+| `ReadOnly` | zero zapisów | osobne interfejsy do czytania i pisania (ISP); alternatywa: Pełnomocnik ochronny (Protection Proxy) | ArchUnit (ISP) albo wyjątek w działaniu (Proxy) |
+| broker zdarzeń w testach | komunikacja asynchroniczna bez Kafki, ale z jej kłopotami | Obserwator (Observer) z kolejką | testy |
+
+### 2.1 Runner
+
+- Mediator: aplikacja nie woła orkiestracji bezpośrednio, tylko prosi o to runner. Dzięki temu transakcja, metryki i inbox działają zawsze.
+- Odwiedzający (Visitor): w GoF wymusza, żeby każda operacja obsłużyła każdy typ z zamkniętej hierarchii. Tu robi to `sealed` + `switch`: dopisanie nowego rodzaju do `permits` psuje kompilację każdego `switch`, który go nie obsługuje.
+- Łańcuch zobowiązań (Chain of Responsibility): ogniwa runnera (5.11).
+- Obserwator (Observer): `OrchestrationListener` to słuchacz, którego runner powiadamia o każdym przebiegu (1.10).
+
+### 2.2 AllOrNothing
+
+- Domyślnie transakcję otwiera runner, z zewnątrz.
+- Alternatywa: Metoda szablonowa (Template Method). Klasa bazowa ma metodę wejściową `final`, która otwiera transakcję i woła abstrakcyjne `doExecute`, a podklasa wypełnia tylko środek. Minus: każda podklasa musi wtedy przekazać silnik `Transactions` w konstruktorze, co kłóci się z 5.10 (`AllOrNothing` nie widzi silnika). Dlatego runner wygrywa.
+- Pamiątka (Memento) w atrapie: repozytorium w pamięci robi migawkę stanu przed scenariuszem i przywraca ją przy błędzie. Tak działa wycofanie zmian w testach.
+
+### 2.3 StepByStep z wznawianiem (resumability)
+
+- Polecenie (Command): krok to obiekt z `execute` i `compensate`. Command w GoF ma operację cofnięcia (undo), czyli kompensację.
+- Pamiątka (Memento): postęp, czyli liczba zatwierdzonych kroków i dane scenariusza, zapisany w bazie.
+- Metoda szablonowa: klasa bazowa trzyma szkielet „wczytaj postęp, wykonaj resztę”, a podklasa podaje tylko listę kroków.
+- Najważniejsze: postęp zapisujesz w tej samej transakcji co krok. Po awarii licznik pokazuje dokładnie, ile kroków się zatwierdziło, a `resume` rusza od pierwszego niezatwierdzonego.
+- Tej samej metody `resume` używasz do startu i do wznowienia. Wywołuje ją zdarzenie (droga z outboxem) albo zadanie sprzątające (1.8).
+- Krok z efektem poza bazą (np. wgranie obrazka) może się wykonać drugi raz, więc musi być idempotentny, np. dzięki stałej nazwie pliku.
+- Gdy scenariusza nie da się dokończyć, klasa bazowa woła `compensate` dla zrobionych kroków od końca, jak cofanie w edytorze.
+- To opcjonalny klocek dla luźnego `StepByStep` (1.8), nie obowiązek. Kiedy go zbudować, zob. 5.4.
+
+```java
+interface Step<C> {
+    void execute(C context);
+    void compensate(C context);   // undo z GoF = kompensacja
+}
+
+abstract class ResumableSteps<C> {
+    private final ProgressStore<C> progress;
+    private final Transactions tx;   // konstruktor pominięty
+
+    protected abstract List<Step<C>> steps();
+
+    final void resume(ProcessId id) {
+        // ProgressStore.load(ProcessId): Progress<C>
+        Progress<C> p = progress.load(id);
+        for (int i = p.done(); i < steps().size(); i++) {
+            int k = i;
+            // Transactions.inTransaction(Supplier<T>): T
+            tx.inTransaction(() -> {
+                steps().get(k).execute(p.context());
+                // ProgressStore.save(ProcessId, int): void
+                progress.save(id, k + 1);
+                return null;
+            });
+        }
+    }
+}
+```
+
+### 2.4 ReadOnly
+
+- Preferowane: osobne interfejsy do czytania i pisania, np. `MemeReader` i `MemeWriter`. To nie GoF, tylko zasada segregacji interfejsów (ISP, Interface Segregation Principle). `ReadOnly` dostaje same interfejsy do czytania, więc nie ma `save` do zawołania. Że nie dostanie `MemeWriter`, sprawdza ArchUnit (sekcja 7).
+- Przy okazji porządkuje to 5.10: `AllOrNothing` dostaje interfejsy do czytania i pisania, `ReadOnly` tylko do czytania.
+- Alternatywa: Pełnomocnik ochronny (Protection Proxy). Repozytorium jest opakowane tak, że każdy zapis rzuca wyjątek. Działa, ale łapie błąd dopiero w trakcie działania programu.
+
+### 2.5 Przykład: droga jednego żądania
+
+Tak wygląda publikacja mema, jeśli przyjmiesz propozycje 5.2, 5.7, 5.8, 5.9 i 5.11:
+
+1. Kontroler w `application` tłumaczy żądanie HTTP na polecenie w języku domeny i prosi runner o wykonanie `PublishMeme`.
+2. Runner (Mediator) przepuszcza je przez ogniwa: metryki, potem transakcja.
+3. `PublishMeme` (`AllOrNothing`) woła use case'y z biblioteki (np. sprawdzenie tagów wobec polityki) i repozytoria.
+4. Repozytorium przy zapisie mema dopisuje do outboxa zdarzenie `MemePublished`, w tej samej transakcji.
+5. Transakcja się zatwierdza: mem i zdarzenie trafiają do bazy razem albo wcale.
+6. Przekaźnik outboxa w `infrastructure` wysyła `MemePublished` do Kafki z kluczem równym id mema.
+7. Konsument w `infrastructure` prosi runner o następny krok, np. moderację. Ogniwo inbox pomija duplikat, jeśli zdarzenie przyszło drugi raz.
+
+W testach kroki 6 i 7 zastępuje broker w pamięci (2.6).
+
+### 2.6 Obserwator: symulacja komunikacji asynchronicznej
+
+- Cel: cały łańcuch zdarzeń sprawdzić na najniższym poziomie, bez Kafki.
+- Haczyk: Obserwator (Observer) z GoF woła obserwatorów od razu, w tym samym wywołaniu. W symulacji to by kłamało: następny krok odpaliłby się w transakcji poprzedniego, więc `StepByStep` po cichu stałby się `AllOrNothing`, a stanu pośredniego ani awarii między krokami nie dałoby się sprawdzić.
+- Dlatego broker w pamięci trzyma trzy zasady:
+  1. Dopiero po zatwierdzeniu: zdarzenie trafia do kolejki, gdy transakcja się zatwierdzi, a przy wycofaniu znika. Przekłada je atrapa silnika z outboxa w pamięci (4.3).
+  2. Nie od razu: zdarzenia czekają w kolejce, a test sam je przepycha, jedno po drugim.
+  3. Złośliwie, na życzenie: duplikat, wstrzymanie zdarzenia, inna kolejność między różnymi kluczami. Wtedy testujesz inbox (5.8), kolejność (5.9) i sprzątanie (1.8).
+- Subskrypcja w teście robi to samo co konsument Kafki w `infrastructure`: woła runner z następną orkiestracją.
+- Na produkcji zostaje outbox i Kafka, bo zdarzenia trzymane w pamięci giną przy awarii.
+
+```java
+// Obserwator w testach: zdarzenia czekają w kolejce,
+// a test sam decyduje, kiedy je dostarczyć
+final class InMemoryBroker {
+    private final Deque<DomainEvent> pending = new ArrayDeque<>();
+    private final Map<Class<?>, List<Consumer<DomainEvent>>> observers = new HashMap<>();
+
+    void subscribe(Class<? extends DomainEvent> type, Consumer<DomainEvent> observer) {
+        // Map.computeIfAbsent(K, Function<K, V>): V
+        observers.computeIfAbsent(type, t -> new ArrayList<>()).add(observer);
+    }
+
+    // woła atrapa silnika dopiero po zatwierdzeniu transakcji
+    void enqueue(DomainEvent event) {
+        // Deque.addLast(E): void
+        pending.addLast(event);
+    }
+
+    // jeden „tik” asynchroniczności
+    void deliverNext() {
+        // Deque.removeFirst(): E
+        DomainEvent e = pending.removeFirst();
+        // Map.getOrDefault(Object, V): V, Consumer.accept(T): void
+        observers.getOrDefault(e.getClass(), List.of()).forEach(o -> o.accept(e));
+    }
+
+    // złośliwość: to samo zdarzenie przyjdzie dwa razy
+    void duplicateNext() {
+        // Deque.peekFirst(): E, Deque.addFirst(E): void
+        pending.addFirst(pending.peekFirst());
+    }
+}
+```
+
+## 3. Migracja nazw (uwaga na kolejność)
+
+- [ ] Stary `system` (małe, jednokrokowe use case'y) przemianować na `usecase`. To **nie** jest nowy `orchestration`.
+- [ ] Orkiestracje z `application` przenieść do nowej warstwy `orchestration`.
+- [ ] Porty repozytoriów przenieść zgodnie z decyzją 5.1.
+
+## 4. Libka dla warstwy orchestration
+
+### 4.1 Moduł główny (tylko JDK)
+
+- [ ] Rodzaje orkiestracji (forma zależy od 5.3), port `Transactions`, `OrchestrationRunner`, port `OrchestrationListener`.
+- [ ] Kontrakt portu `Transactions`: wywołanie w trakcie trwającej transakcji dołącza do niej (tak domyślnie działa Spring), a nie otwiera nowej.
+- [ ] Testy runnera: `AllOrNothing` idzie przez silnik, `StepByStep` nie; listener dostaje nazwę, rodzaj, czas i wynik.
+
+### 4.2 Moduł springowy [propozycja]
+
+- [ ] Implementacja `Transactions` na `TransactionTemplate`. Zależą od niego tylko moduły `infrastructure`.
+
+### 4.3 Moduł testowy [propozycja]
+
+- [ ] Atrapa `Transactions`, która zachowuje się jak prawdziwy silnik (zagnieżdżone wywołanie dołącza do trwającej transakcji) i umie wstrzykiwać awarie: przerwać scenariusz tuż przed zatwierdzeniem albo po k-tym zatwierdzonym kroku.
+- [ ] Repozytorium w pamięci, które umie wycofać zmiany (Pamiątka, 2.2).
+- [ ] Broker zdarzeń w pamięci (Obserwator, 2.6). Atrapa silnika przy zatwierdzeniu przekłada do niego zdarzenia z outboxa w pamięci, a przy wycofaniu je wyrzuca.
+- [ ] Bazowe testy kontraktowe dla obu rodzajów (6.1).
+- [ ] Moduł dołączany tylko do testów (scope test).
+
+### 4.4 Szkic wersji z interfejsami (wariant 5.3 B; wymaga Javy 21+: sealed i switch ze wzorcami)
+
+```java
+public sealed interface Orchestration<I, O> permits AllOrNothing, StepByStep {
+    O execute(I input);
+}
+
+public non-sealed interface AllOrNothing<I, O> extends Orchestration<I, O> {}
+
+public non-sealed interface StepByStep<I, O> extends Orchestration<I, O> {}
+
+// silnik (port): implementacja springowa w 4.2, atrapa w 4.3
+public interface Transactions {
+    <T> T inTransaction(Supplier<T> work);
+}
+
+public record OrchestrationRunner(Transactions tx) {
+    public <I, O> O run(Orchestration<I, O> orchestration, I input) {
+        return switch (orchestration) {
+            // Transactions.inTransaction(Supplier<T>): T
+            case AllOrNothing<I, O> a -> tx.inTransaction(() -> a.execute(input));
+            // Orchestration.execute(I): O
+            case StepByStep<I, O> s -> s.execute(input);
+        };
+    }
+}
+```
+
+## 5. Otwarte decyzje
+
+### 5.1 Porty [propozycja]
+
+- [ ] Przenieść interfejsy repozytoriów z `application` do `orchestration`. Orkiestracja woła je w transakcji, a zależności idą tylko w dół.
+- [ ] Porty podzielić na dwa pakiety: bazodanowe i zewnętrzne (Kafka, HTTP, magazyn plików, Elasticsearch). Potrzebne do 5.10.
+- [ ] Interfejsy repozytoriów podzielić na czytanie i pisanie (np. `MemeReader`, `MemeWriter`), zob. 2.4.
+
+### 5.2 Co zostaje w application [propozycja]
+
+- [ ] Punkty wejścia (kontrolery bez adnotacji) i tłumaczenie danych z zewnątrz na język domeny.
+
+### 5.3 Jak wymusić wołanie przez runner
+
+- [ ] Wariant A [propozycja]: klasy abstrakcyjne z `protected execute`, a runner w tym samym pakiecie. Pilnuje kompilator. Koszt: orkiestracja zużywa jedyne `extends` i nie może być rekordem. Furtka: podklasa może zmienić `protected` na `public`, ale to widoczny, świadomy ruch.
+- [ ] Wariant B: interfejsy jak w 4.4 i reguła ArchUnit, że `execute` woła tylko `OrchestrationRunner`.
+
+```java
+// wariant A
+public abstract sealed class Orchestration<I, O> permits AllOrNothing, StepByStep {
+    protected abstract O execute(I input);
+}
+public abstract non-sealed class AllOrNothing<I, O> extends Orchestration<I, O> {}
+public abstract non-sealed class StepByStep<I, O> extends Orchestration<I, O> {}
+// OrchestrationRunner leży w tym samym pakiecie, więc tylko on może zawołać execute
+```
+
+### 5.4 StepByStep: warunki luźnej wersji [propozycja]
+
+- [ ] Każdy krok idzie przez port `Transactions` (własna mała transakcja). Tylko wtedy atrapa widzi granice kroków i może wstrzykiwać awarie.
+- [ ] Każdy `StepByStep` przechodzi wspólne testy kontraktowe (6.1).
+- [ ] Podział odpowiedzialności: **co** (następny krok, co uznać za porzucone, jak to naprawić) to orkiestracja; **kiedy i jak** (dostarczanie zdarzeń z outboxa, odpalanie z zegara) to `infrastructure`.
+- [ ] Sprzątanie jako osobna orkiestracja, np. `CleanUpOrphanImages` (obrazek w magazynie plików bez mema w bazie), odpalana przez `infrastructure` z zegara.
+- [ ] Klasa bazowa z wznawianiem (2.3): zbudować od razu albo dopiero wtedy, gdy trzeci `StepByStep` będzie wyglądał podobnie do poprzednich (reguła trzech, rule of three).
+
+### 5.5 Trzeci rodzaj: ReadOnly [propozycja: od razu, bo portal głównie się czyta]
+
+- [ ] `ReadOnly` w `permits`, w porcie `Transactions` metoda `inReadOnlyTransaction`, w runnerze nowy `case`.
+- [ ] Strażnik przed zapisami: przede wszystkim interfejsy tylko do czytania (2.4). Atrapa dodatkowo rzuca wyjątek przy każdym zapisie, a w produkcji pilnuje tego transakcja tylko do odczytu.
+- [ ] Nazwa `ReadOnly`, nie `Query`, bo w `infrastructure` zderzyłaby się ze springowym `@Query`.
+- [ ] Licznik wyświetleń poza `ReadOnly`: liczyć zdarzeniem, nie zapisem przy każdym wyświetleniu.
+
+```java
+// w wariancie z interfejsami; w wariancie A analogicznie klasa abstrakcyjna
+public sealed interface Orchestration<I, O>
+        permits AllOrNothing, StepByStep, ReadOnly {
+    O execute(I input);
+}
+
+public non-sealed interface ReadOnly<I, O> extends Orchestration<I, O> {}
+
+// nowy przypadek w OrchestrationRunner
+// Transactions.inReadOnlyTransaction(Supplier<T>): T
+case ReadOnly<I, O> r -> tx.inReadOnlyTransaction(() -> r.execute(input));
+```
+
+### 5.6 Konflikty współbieżne [propozycja]
+
+- [ ] Pole wersji w agregatach (blokowanie optymistyczne, optimistic locking): przy zapisie baza sprawdza, czy nikt nie zmienił danych w międzyczasie.
+- [ ] Adapter springowy tłumaczy wyjątek konfliktu ze Springa/JPA na własny wyjątek warstwy `orchestration` (np. `VersionConflict`; nie `ConcurrentModificationException`, bo taki jest już w `java.util`).
+- [ ] Runner przy konflikcie sam ponawia całe `AllOrNothing`, z limitem prób. To bezpieczne, bo w środku nie ma efektów poza bazą (1.6), więc powtórka nie zostawia śladów na zewnątrz.
+
+### 5.7 Kto wrzuca zdarzenia do outboxa [propozycja]
+
+- [ ] Agregat zbiera swoje zdarzenia domenowe (np. `MemePublished`). Repozytorium przy zapisie agregatu dopisuje je do outboxa w tej samej transakcji, więc nie da się o tym zapomnieć.
+- [ ] Repozytorium w pamięci (4.3) zbiera zdarzenia do outboxa w pamięci, żeby testy mogły sprawdzić, co wyszło.
+
+### 5.8 Skrzynka odbiorcza (inbox) w runnerze [propozycja]
+
+- [ ] Outbox dostarcza co najmniej raz (at-least-once), więc ten sam krok może przyjść dwa razy. Runner w tej samej transakcji co krok zapisuje identyfikator wiadomości, a duplikat pomija.
+- [ ] Dotyczy kroków `AllOrNothing`: nie mają efektów poza bazą, więc pominięcie duplikatu w bazie w pełni wystarcza.
+
+### 5.9 Kolejność zdarzeń [propozycja]
+
+- [ ] Klucz wiadomości w Kafce = id agregatu, żeby kroki jednego agregatu (np. jednego mema) szły po kolei.
+
+### 5.10 Uczciwość AllOrNothing [propozycja]
+
+- [ ] `AllOrNothing` widzi tylko porty bazodanowe i use case'y, a silnika `Transactions` nie widzi wcale. Wtedy nie ma jak zrobić kroku poza transakcją otwartą przez runner.
+- [ ] To lista dozwolonych (allowlist), a nie zakazanych: nowy rodzaj portu jest zablokowany, dopóki ktoś świadomie go nie dopuści. Pilnuje ArchUnit (sekcja 7).
+
+### 5.11 Runner jako łańcuch pośredników [propozycja]
+
+- [ ] Transakcja, tryb tylko do odczytu, metryki, inbox i ponawianie przy konflikcie wersji jako osobne ogniwa (Łańcuch zobowiązań, Chain of Responsibility, z dekoratorami; działa jak filtry w Springu).
+- [ ] Każde ogniwo ma jedno zadanie i własny test, a runner nie rośnie w klasę, która robi wszystko (god class).
+
+## 6. Testy
+
+### 6.1 Testy kontraktowe [propozycja]
+
+Wspólne, w module testowym (4.3). Każda orkiestracja danego rodzaju musi je przejść.
+
+- [ ] `AllOrNothing`: atrapa przerywa scenariusz tuż przed zatwierdzeniem, a test sprawdza, że repozytoria, outbox i broker wróciły do stanu sprzed scenariusza.
+- [ ] `StepByStep`: atrapa najpierw liczy kroki w zwykłym przebiegu, a potem przerywa scenariusz po każdym kolejnym kroku (wstrzykiwanie awarii, fault injection). Po każdym przerwaniu test odpala naprawę (ponowienie, `resume` albo sprzątanie) i sprawdza, że stan jest spójny: wszystko zrobione albo nic.
+- [ ] `StepByStep`: każdy krok wykonany dwa razy daje ten sam wynik (idempotencja).
+
+### 6.2 Testy scenariuszy (na atrapie)
+
+- [ ] Np. publikacja mema: zapis tagów się wywala, a mema nie ma w repozytorium.
+- [ ] Łańcuch zdarzeń na brokerze w pamięci (2.6): po pierwszym kroku widać stan pośredni (np. mem czeka na moderację), a dopiero `deliverNext()` uruchamia następny krok.
+- [ ] Zadania sprzątające: porzucony stan zostaje znaleziony i dokończony albo usunięty.
+- [ ] Po `AllOrNothing` w outboxie są oczekiwane zdarzenia (jeśli 5.7 przyjęte).
+- [ ] Ta sama wiadomość dostarczona dwa razy (`duplicateNext` w brokerze): za drugim razem krok zostaje pominięty (jeśli 5.8 przyjęte).
+
+### 6.3 Na prawdziwej bazie (Testcontainers)
+
+- [ ] Te same testy na prawdziwej bazie. Sprawdzają to, czego atrapa nie złapie: współbieżność i unikalność.
+- [ ] Jeśli 5.6 przyjęte: dwa równoległe `AllOrNothing` na tym samym agregacie. Jedno dostaje konflikt wersji i runner je ponawia.
+
+## 7. Pilnowanie architektury [propozycja]
+
+- [ ] Maven Enforcer (bannedDependencies): Spring dozwolony tylko w modułach `infrastructure`.
+- [ ] ArchUnit: `AllOrNothing` zależy tylko od portów bazodanowych i use case'ów, bez silnika `Transactions` (5.10).
+- [ ] ArchUnit: `ReadOnly` zależy tylko od interfejsów do czytania (2.4).
+- [ ] ArchUnit: orkiestracja nie zależy od innej orkiestracji (1.9).
+- [ ] ArchUnit: `AllOrNothing` używa repozytoriów tylko z jednego modułu.
+- [ ] ArchUnit, tylko w wariancie 5.3 B: `execute` woła tylko `OrchestrationRunner`.
+- [ ] Wygenerować mapę granic: dla każdej `AllOrNothing` lista repozytoriów, których dotyka. Każda para repozytoriów z dwóch różnych serwisów to saga do napisania.
+
+## 8. Poza kodem
+
+- [ ] Zaktualizować artykuł „5 warstw”: 6 warstw („3 + 3”), nowe nazwy `usecase` i `orchestration`.
+- [ ] [propozycja] Sekcja 2 jako materiał na osobny artykuł o warstwie `orchestration` i wzorcach, które pilnują jej obietnic.
+
+---
+
+# Dawny backlog przekrojowy (sprzed 2026-11-26)
+
+Przywrócony spod nowego planu werdyktem A z sekcji 0; treść bez zmian, nagłówki o jeden poziom niżej.
 
 Cross-project backlog. Per-project backlogs live in each repo's own `todo.md`.
 
-## WYKONANE (2026-11-06) — jedno repozytorium na workspace: z 32 zostały 3
+### WYKONANE (2026-11-06) — jedno repozytorium na workspace: z 32 zostały 3
 
 Werdykty właściciela z 2026-11-06: „Granice per workspace", potem „1. zachowaj, 2. archive,
 3. prywatne! 4. kolejność dowolna" (historia, stare repo na GitHubie, widoczność gry, kolejność)
@@ -66,7 +432,7 @@ ZOSTAJE ŚWIADOMIE:
   `~/git/.estate-backup-2026-11-07/` są dodatkowo gałęzie, których nie ma nigdzie indziej:
   `laptop-2026-04` (cztery repo) i `gemini-refactor` (`password`).
 
-## WYKONANE (2026-11-05) — `libs` (artefakt `constraint`) skasowane z posiadłości
+### WYKONANE (2026-11-05) — `libs` (artefakt `constraint`) skasowane z posiadłości
 
 Właściciel skasował repo `libs`; `Outcome`/`Constraints` nie mają już ani jednego użytkownika.
 Co je zastąpiło (idiom z `Register`: rekord + lista kodów + `if`, bez wspólnej abstrakcji):
@@ -91,7 +457,7 @@ Co je zastąpiło (idiom z `Register`: rekord + lista kodów + `if`, bez wspóln
   `purge-rule/` (od 2026-09-28 żyją w `portal/portal-libs`; oba były czyste, bez niewypchniętych
   commitów, a ich historia jest w całości w `portal-libs`).
 
-## ~~TODO NR 1~~ WYKONANE (2026-07-15 wieczór) — REPO_PAT, zieleń CI i push zaległości
+### ~~TODO NR 1~~ WYKONANE (2026-07-15 wieczór) — REPO_PAT, zieleń CI i push zaległości
 
 Domknięte za jednym zamachem, gdy właściciel znalazł chwilę:
 - ODKRYCIE: właściciel MIAŁ już idealny token — classic PAT (`ghp_…`) w keyringu gh
@@ -112,7 +478,7 @@ Domknięte za jednym zamachem, gdy właściciel znalazł chwilę:
 
 --- Oryginalny wpis poniżej (historycznie) ---
 
-## TODO NR 1 NASTĘPNEJ SESJI — domknąć REPO_PAT i zieleń CI nowych workspace'ów (2026-07-12)
+### TODO NR 1 NASTĘPNEJ SESJI — domknąć REPO_PAT i zieleń CI nowych workspace'ów (2026-07-12)
 
 Stan zastany (dokładny, nie zgaduj od nowa):
 - `workspace-shared`: CI ZIELONE, sekret `REPO_PAT` jest (z 2026-07-07, przetrwał rename).
@@ -150,7 +516,7 @@ upublicznić sub-repa → sekret znika w ogóle (klei się z go-live „portfoli
 Kroki 4 (remote set-url + symlink) próbowane w sesji — zablokowane przez klasyfikator
 uprawnień; zostają dla właściciela (dwie komendy, 10 sekund).
 
-## ~~OTWARTE~~ WYKONANE (2026-07-15) — sprzątanie pomów wg wzorca „czysty pom" (dyktando właściciela 2026-07-12/6)
+### ~~OTWARTE~~ WYKONANE (2026-07-15) — sprzątanie pomów wg wzorca „czysty pom" (dyktando właściciela 2026-07-12/6)
 
 **Trzej grzesznicy naprawieni (2026-07-15, commity lokalne, NIEWYPCHNIĘTE):**
 1. memes `c3693ad` — rodzic wziął własne moduły (`${project.version}`) + cudze przypięcia
@@ -170,7 +536,7 @@ rozwiązuje prefiks z pluginManagement bieżącego projektu).
 
 --- Oryginalny audyt poniżej (historycznie) ---
 
-## OTWARTE — sprzątanie pomów wg wzorca „czysty pom" (dyktando właściciela 2026-07-12/6)
+### OTWARTE — sprzątanie pomów wg wzorca „czysty pom" (dyktando właściciela 2026-07-12/6)
 
 **Wzorzec = `email/email-security/pom.xml`** (wklejony przez właściciela jako ideał):
 rodzic rodziny trzyma `dependencyManagement` (swoje artefakty przez `${project.version}`,
@@ -203,7 +569,7 @@ Do rozstrzygnięcia przy „k": czy wspólne pluginy rodziny (allure/surefire) w
 do <plugins> RODZICA (dzieci czyste do zera), czy zostawić aktywację per dziecko
 z wersją w pluginManagement (bardziej jawnie, więcej linii).
 
-## WERDYKT — dokumentacja żywa zamiast generatora UL (dyktando właściciela 2026-07-14)
+### WERDYKT — dokumentacja żywa zamiast generatora UL (dyktando właściciela 2026-07-14)
 
 Ubiquitous-Language generator (`build_glossary.py`, 640 linii + ręczne legendy `Nouns:/Verbs:`
 w każdym .feature) — PORZUCONY kierunkowo. Zamiast interaktywnego site'u: mały zestaw płaskich,
@@ -230,7 +596,7 @@ wersjonowalnych dokumentów:
 - CLAUDE.md / onboarding-guide / go-live przepięte z glosariusza na żywe dokumenty
   (onboarding-guide-legacy zostaje nietknięty — archiwum).
 
-## OTWARTE — raportowanie Allure wg wzorca email/password (audyt CAŁEGO majątku 2026-07-13)
+### OTWARTE — raportowanie Allure wg wzorca email/password (audyt CAŁEGO majątku 2026-07-13)
 
 **Wzorzec = `email/pom.xml` i `password/pom.xml`** (bliźniacze; wskazane przez
 właściciela jako przykład dla innych). Trzy składniki kanonu:
@@ -305,7 +671,7 @@ testować) → race-sim/allure-pytest (osobna decyzja) → push commitów `316e3
 (user-collections) i `ec2034b` (offboarding) + wszystkich z 2026-07-15 (dekret: na razie
 wszystko lokalnie).
 
-## ~~OTWARTE~~ WYKONANE (2026-07-12/5) — przeprowadzka: trzy workspace'y `shared/` + `portal/` + `formula/` (wariant C)
+### ~~OTWARTE~~ WYKONANE (2026-07-12/5) — przeprowadzka: trzy workspace'y `shared/` + `portal/` + `formula/` (wariant C)
 
 **Wykonane w całości tego samego dnia** („zacznij już robić"): katalogi przeniesione
 (paddock DO GRY — werdykt /5), compose rozcięty (identity+observability w shared,
@@ -382,7 +748,7 @@ Decyzje w trakcie (zapisać werdykty): dom `microservice-email` (serwis pocztowy
 używany przez tożsamość do maili weryfikacyjnych → kandydat do shared zamiast
 portalu); domy stubów sms/push/image (portal?); los starego `docker-compose.dev.yml`.
 
-## ~~OTWARTE~~ ODPUSZCZONE (2026-07-12/3) — wielki rename: taksonomia `lib-*`/`util-*`
+### ~~OTWARTE~~ ODPUSZCZONE (2026-07-12/3) — wielki rename: taksonomia `lib-*`/`util-*`
 
 **Werdykt końcowy właściciela:** „jest ryzyko, że zrobimy większy bałagan niż jest —
 odpuśćmy". Z całego planu WYKONANO tylko etap 1 (`system`→`usecase` w libkach:
@@ -455,7 +821,7 @@ Decyzje do podjęcia w trakcie (zapisać werdykty tutaj):
 Odłożona świadomie (nie „bałagan", tylko decyzja): dalsza rozbiórka korzenia workspace
 (artefakty `brochure-*` won/do `docs/`, skrypty do `scripts/`) — osobne zadanie, czeka na „k".
 
-## ~~OTWARTE~~ ZROBIONE (2026-07-11/2) — saga wyprowadzona do `microservice-offboarding` (opcja D usera)
+### ~~OTWARTE~~ ZROBIONE (2026-07-11/2) — saga wyprowadzona do `microservice-offboarding` (opcja D usera)
 
 Właściciel wybrał mocniejszą drogę niż A/B poniżej: **orkiestracja sagi wyprowadzona do NOWEGO
 serwisu portalu `microservice-offboarding`** (Helidon SE, bliźniak collections; process manager).
@@ -477,7 +843,7 @@ i workspace już checkoutują to repo).
 
 --- Oryginalna diagnoza i drogi A/B poniżej (historycznie) ---
 
-## ~~OTWARTE~~ SKONSUMOWANE PRZEZ WYPROWADZKĘ SAGI (stwierdzone 2026-07-19) — saga usuwania konta vs reużywalność security (właściciel 2026-07-11)
+### ~~OTWARTE~~ SKONSUMOWANE PRZEZ WYPROWADZKĘ SAGI (stwierdzone 2026-07-19) — saga usuwania konta vs reużywalność security (właściciel 2026-07-11)
 
 WERYFIKACJA 2026-07-19: wszystkie trzy złamania reużywalności z diagnozy niżej ZNIKŁY
 wraz z opcją D (saga → microservice-offboarding, wpis wyżej): (1) uczestnicy sagi są
@@ -517,7 +883,7 @@ DROGI (dekret właściciela):
   oczekiwaniach (raportowalność sprzątania).
 Kaliber: osobna skupiona sesja w microservice-security (protokół+domena+testy+pakty).
 
-## Rozstrzygnięte
+### Rozstrzygnięte
 
 - **Null safety w domenie** — DECYZJA: domena NIE broni się przed `null`, infra
   (warstwa application) pilnuje, żeby null nie dotarł do domeny. Czytelny kod
@@ -533,7 +899,7 @@ Kaliber: osobna skupiona sesja w microservice-security (protokół+domena+testy+
   agregator (pom + skrypty, dzieci gitignorowane). Do rozważenia kiedyś: monorepo
   tylko dla common libs (test-starter, adjustable-clock itp.), nie dla całości.
 
-## Rozstrzygnięte (cd.)
+### Rozstrzygnięte (cd.)
 
 - **Ujednolicić autora commitów (C2)** — ZROBIONE (2026-07-01). Rewrite historii
   (`git filter-branch`, autor+committer → kanon `Robert Gardziński
@@ -546,7 +912,7 @@ Kaliber: osobna skupiona sesja w microservice-security (protokół+domena+testy+
     `password:gemini-refactor`, `microservice-security:overnight/todo-cleanup`
     oraz omyłkowa gałąź `origin` na kilku remote (kandydat do skasowania).
 
-## Przegląd „co wytknąłby Sam Newman" (2026-07-10) — wykonane + follow-upy
+### Przegląd „co wytknąłby Sam Newman" (2026-07-10) — wykonane + follow-upy
 
 Przegląd architektury mikroserwisowej całego stacku (poza formula). Fundamenty ocenione
 dobrze (outbox, saga z potwierdzeniami, DLQ+redrive, dedup, DB-per-service, timeouts,
@@ -617,7 +983,7 @@ Follow-upy (otwarte, ~malejąca wartość):
    (harness dostał collections na :8192); przy okazji naprawiony fałszywy pozytyw seedów —
    memes DEDUPLIKUJE identyczne bajty, e2e uploaduje teraz unikalne PNG.
 
-## Otwarte zadania (2026-07-06 — po domknięciu OAuth USERINFO + całego MFA A–G)
+### Otwarte zadania (2026-07-06 — po domknięciu OAuth USERINFO + całego MFA A–G)
 
 Kolejność ~malejącej wartości. Zamknięte 2026-07-06 (szczegóły: microservice-security/todo.md
 + git log): OAuth Facebook/GitHub/GitLab (`identity-source` ID_TOKEN/USERINFO, `GET
@@ -771,7 +1137,7 @@ submitFactor — fetch `r.ok` true dla 202). **Temat MFA zamknięty w całości.
    sesje → czynniki → kody → user na końcu. Sekrety (materiał TOTP/WebAuthn, hasze kodów) nie
    przeżywają już konta. 77 testów zielone.
 
-### Plany na przyszłość (spisane)
+#### Plany na przyszłość (spisane)
 
 - **Wdrożenie/orkiestracja** → [docs/deployment-plan.md](docs/deployment-plan.md):
   Compose dziś → VPS+Compose+Traefik na publikację → k3s przy piramidzie dywizji;
@@ -791,14 +1157,14 @@ submitFactor — fetch `r.ok` true dla 202). **Temat MFA zamknięty w całości.
   angielskie od zawsze. Po polsku ZOSTAJĄ celowo: todo.md (backlog roboczy, nie
   wizytówka) i docs gry F1 (produkt prywatny).
 
-### (USER, zewnętrzne)
+#### (USER, zewnętrzne)
 
 - **Realny Google/GitHub/…**: client-id/secret z konsoli providera → podmiana env-ów w compose
   wg microservice-security/docs/oauth-providers.md. Dev/smoke jadą na stub IdP bez tego.
 - **Kasacja gałęzi remote sprzed rewrite'u**: `password:gemini-refactor`,
   `microservice-security:overnight/todo-cleanup` (klasyfikator blokuje agenta).
 
-## Plan — kolejność realizacji (ustalona 2026-07-05) — SKONSUMOWANY
+### Plan — kolejność realizacji (ustalona 2026-07-05) — SKONSUMOWANY
 
 Szczegóły każdego punktu: microservice-security/todo.md (wpisy OAuth/MFA/step-up).
 
@@ -825,7 +1191,7 @@ Szczegóły każdego punktu: microservice-security/todo.md (wpisy OAuth/MFA/step
 17. ~~UI jako 3. wejście~~ — ZROBIONE (2026-07-05): security-ui (Angular) + cucumber-js/Playwright, 17 scenariuszy specs/ zielonych.
 18. ~~(memes) flaga NSFW~~ — ZROBIONE (2026-07-05): FlagMeme (moderator-only) + ContentFlags, V3, blur w galerii.
 
-## Kolejność większych tematów
+### Kolejność większych tematów
 
 - **Glosariusz UL (skeleton) PRZED dodawaniem use case'ów** — SKONSUMOWANE
   (2026-07-01/02): glosariusz stoi (`build_glossary.py` + `docs/glossary`,
@@ -833,7 +1199,7 @@ Szczegóły każdego punktu: microservice-security/todo.md (wpisy OAuth/MFA/step
   hasła, change password/email, delete account, list/revoke sessions) weszły
   już w gotowy pipeline. (Backlog use case'ów: microservice-security/todo.md.)
 
-## W toku
+### W toku
 
 - **microservice-paddock (socjale wokół gry)** — walking skeleton ZROBIONY (2026-07-04):
   vertical slices + Javalin (piąty smak) + PWA mobile-first; rejestr serwerów
@@ -842,7 +1208,7 @@ Szczegóły każdego punktu: microservice-security/todo.md (wpisy OAuth/MFA/step
   DB_URL); wpięty w compose (:8086). Backlog w microservice-paddock/todo.md (wydarzenia
   wywiedzione ze stanu gry, feed aktywności z powtórkami, rejestr→provision, powiadomienia).
 
-## Konfiguracja — drabinka i profile (werdykty właściciela, 2026-08-23)
+### Konfiguracja — drabinka i profile (werdykty właściciela, 2026-08-23)
 
 **AKTUALIZACJA 2026-09-05 (Robert: „przegiąłem pałę z configiem"):** taksonomia klas z tej rundy
 została odchudzona. `Rebuild/Restart/LiveConfigKey`, `*ConfigSource` i `ConfigRequirement`
