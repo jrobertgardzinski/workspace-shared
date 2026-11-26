@@ -12,6 +12,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 /**
@@ -23,6 +24,17 @@ class ScenarioRulesTest {
     private static final JavaClasses SCENARIOS = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages("com.jrobertgardzinski.security.orchestration");
+
+    @Test
+    @DisplayName("the layer holds scenarios only: a port or a step a scenario calls lives in security-usecase")
+    void the_layer_holds_scenarios_only() {
+        classes()
+                .that().areTopLevelClasses()
+                .should().beAssignableTo(Orchestration.class)
+                .because("ports and steps go to security-usecase (verdict D); a port that followed its"
+                        + " one scenario up would move again with every scenario that came to need it")
+                .check(SCENARIOS);
+    }
 
     @Test
     @DisplayName("an AllOrNothing never sees the transaction engine, so it cannot step outside the runner's transaction")

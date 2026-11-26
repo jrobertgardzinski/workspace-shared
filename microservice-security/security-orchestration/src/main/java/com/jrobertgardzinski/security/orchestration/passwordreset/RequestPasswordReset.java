@@ -8,6 +8,7 @@ import com.jrobertgardzinski.security.domain.repository.MailedLinkRepository;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
+import com.jrobertgardzinski.security.usecase.passwordreset.PasswordResetNotifier;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 
 import java.util.function.Supplier;
