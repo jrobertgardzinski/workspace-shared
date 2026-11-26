@@ -1,4 +1,4 @@
-package com.jrobertgardzinski.security.usecase.passwordreset;
+package com.jrobertgardzinski.security.orchestration.passwordreset;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.HashedPassword;
@@ -57,7 +57,7 @@ class RequestPasswordResetTest {
     @Example
     @Label("An address with an account gets a pending reset and the mail")
     void a_known_address_is_minted_and_mailed() {
-        RequestPasswordReset.Result result = requestPasswordReset(5).execute(() -> OWNER, () -> SOURCE);
+        RequestPasswordReset.Result result = requestPasswordReset(5).execute(new RequestPasswordReset.Input(() -> OWNER, () -> SOURCE));
 
         assertInstanceOf(RequestPasswordReset.Result.LinkSent.class, result);
         assertTrue(mailedLinkRepository.hasPendingResetFor(OWNER));
@@ -69,7 +69,7 @@ class RequestPasswordResetTest {
     void an_unknown_address_is_left_alone() {
         Email stranger = Email.of("stranger@example.com");
 
-        RequestPasswordReset.Result result = requestPasswordReset(5).execute(() -> stranger, () -> SOURCE);
+        RequestPasswordReset.Result result = requestPasswordReset(5).execute(new RequestPasswordReset.Input(() -> stranger, () -> SOURCE));
 
         assertInstanceOf(RequestPasswordReset.Result.UserNotFound.class, result);
         assertFalse(mailedLinkRepository.hasPendingResetFor(stranger));
@@ -83,10 +83,10 @@ class RequestPasswordResetTest {
 
         assertInstanceOf(
                 RequestPasswordReset.Result.UnreadableEmail.class,
-                requestPasswordReset.execute(() -> Email.of("not-an-address"), () -> SOURCE));
+                requestPasswordReset.execute(new RequestPasswordReset.Input(() -> Email.of("not-an-address"), () -> SOURCE)));
         assertInstanceOf(
                 RequestPasswordReset.Result.UnreadableEmail.class,
-                requestPasswordReset.execute(() -> Email.of(null), () -> SOURCE));
+                requestPasswordReset.execute(new RequestPasswordReset.Input(() -> Email.of(null), () -> SOURCE)));
         assertTrue(mailed.isEmpty());
     }
 
@@ -94,7 +94,7 @@ class RequestPasswordResetTest {
     @Label("A source the domain cannot construct is a named refusal, and nothing is looked up or mailed")
     void an_unreadable_source_is_a_refusal() {
         RequestPasswordReset.Result result =
-                requestPasswordReset(5).execute(() -> OWNER, () -> IpAddress.of("not-an-address"));
+                requestPasswordReset(5).execute(new RequestPasswordReset.Input(() -> OWNER, () -> IpAddress.of("not-an-address")));
 
         assertInstanceOf(RequestPasswordReset.Result.UnreadableIpAddress.class, result);
         assertFalse(mailedLinkRepository.hasPendingResetFor(OWNER));
@@ -105,11 +105,11 @@ class RequestPasswordResetTest {
     @Label("A source that spent its window is throttled before anything is read or mailed")
     void a_spent_window_is_throttled() {
         RequestPasswordReset requestPasswordReset = requestPasswordReset(1);
-        requestPasswordReset.execute(() -> OWNER, () -> SOURCE);
+        requestPasswordReset.execute(new RequestPasswordReset.Input(() -> OWNER, () -> SOURCE));
 
         RequestPasswordReset.Result.Throttled throttled = assertInstanceOf(
                 RequestPasswordReset.Result.Throttled.class,
-                requestPasswordReset.execute(() -> OWNER, () -> SOURCE));
+                requestPasswordReset.execute(new RequestPasswordReset.Input(() -> OWNER, () -> SOURCE)));
 
         assertTrue(throttled.retryAfterSeconds() > 0);
         assertEquals(List.of(OWNER), mailed, "only the first attempt was mailed");
@@ -119,11 +119,11 @@ class RequestPasswordResetTest {
     @Label("An unreadable address still costs its source one of the window")
     void an_unreadable_address_counts_against_the_window() {
         RequestPasswordReset requestPasswordReset = requestPasswordReset(1);
-        requestPasswordReset.execute(() -> Email.of("not-an-address"), () -> SOURCE);
+        requestPasswordReset.execute(new RequestPasswordReset.Input(() -> Email.of("not-an-address"), () -> SOURCE));
 
         assertInstanceOf(
                 RequestPasswordReset.Result.Throttled.class,
-                requestPasswordReset.execute(() -> OWNER, () -> SOURCE));
+                requestPasswordReset.execute(new RequestPasswordReset.Input(() -> OWNER, () -> SOURCE)));
         assertTrue(mailed.isEmpty());
     }
 }

@@ -1,11 +1,14 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.config.ladder.ConfigLadder;
 import com.jrobertgardzinski.config.source.live.LiveConfigPort;
 import com.jrobertgardzinski.config.source.live.SnapshotLiveConfigPort;
 import com.jrobertgardzinski.config.source.restart.RestartConfigPort;
 import com.jrobertgardzinski.persistence.SecuritySettingsTable;
+import com.jrobertgardzinski.security.orchestration.passwordreset.PasswordResetNotifier;
+import com.jrobertgardzinski.security.orchestration.passwordreset.RequestPasswordReset;
 import com.jrobertgardzinski.security.usecase.settings.SetSetting;
 import com.jrobertgardzinski.security.usecase.settings.SettingCatalog;
 import com.jrobertgardzinski.security.usecase.settings.SettingsRepository;
@@ -40,7 +43,6 @@ import com.jrobertgardzinski.security.usecase.roles.RequireRole;
 import com.jrobertgardzinski.security.usecase.roles.RolesOf;
 import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.usecase.verification.EmailVerificationNotifier;
-import com.jrobertgardzinski.security.usecase.passwordreset.PasswordResetNotifier;
 import com.jrobertgardzinski.security.domain.repository.AuthenticationBlockRepository;
 import com.jrobertgardzinski.security.domain.repository.SessionRepository;
 import com.jrobertgardzinski.security.domain.repository.MailedLinkRepository;
@@ -66,7 +68,6 @@ import com.jrobertgardzinski.security.usecase.account.ContentPurge;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
 import com.jrobertgardzinski.security.usecase.account.RequestEmailChange;
-import com.jrobertgardzinski.security.usecase.passwordreset.RequestPasswordReset;
 import com.jrobertgardzinski.security.usecase.passwordreset.ResetPassword;
 import com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification;
 import com.jrobertgardzinski.security.usecase.verification.VerifyEmail;
@@ -300,10 +301,11 @@ public class BeanFactory {
 
     @Singleton
     com.jrobertgardzinski.security.application.passwordreset.PasswordResetService passwordResetService(
+            OrchestrationRunner runner,
             RequestPasswordReset requestPasswordReset,
             ResetPassword resetPassword) {
         return new com.jrobertgardzinski.security.application.passwordreset.PasswordResetService(
-                requestPasswordReset, resetPassword);
+                runner, requestPasswordReset, resetPassword);
     }
 
     @Singleton

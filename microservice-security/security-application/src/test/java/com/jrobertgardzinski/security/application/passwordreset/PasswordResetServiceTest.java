@@ -2,6 +2,8 @@ package com.jrobertgardzinski.security.application.passwordreset;
 
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.password.policy.CreatePasswordHash;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;
@@ -10,7 +12,7 @@ import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeMailedLinkRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
-import com.jrobertgardzinski.security.usecase.passwordreset.RequestPasswordReset;
+import com.jrobertgardzinski.security.orchestration.passwordreset.RequestPasswordReset;
 import com.jrobertgardzinski.security.usecase.passwordreset.ResetPassword;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 import org.junit.jupiter.api.Test;
@@ -46,6 +48,7 @@ class PasswordResetServiceTest {
 
     private PasswordResetService service(int maxPerWindow) {
         return new PasswordResetService(
+                new OrchestrationRunner(new FakeTransactions()),
                 new RequestPasswordReset(
                         links, users,
                         (email, token) -> mailedTokens.add(token.value()),

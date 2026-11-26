@@ -3,7 +3,7 @@ package com.jrobertgardzinski.persistence;
 import com.jrobertgardzinski.CapturingPasswordResetNotifier;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
-import com.jrobertgardzinski.security.usecase.passwordreset.PasswordResetNotifier;
+import com.jrobertgardzinski.security.orchestration.passwordreset.PasswordResetNotifier;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Replaces;
 import io.micronaut.context.annotation.Requires;
@@ -29,14 +29,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * A reset link is remembered and mailed together, or not at all.
  *
- * <p>The bridge service no longer wraps the use case in a transaction by hand: the controller
- * method that answers the request is marked as one unit of work, and this is the test that the
- * mark does what the wrapper did. The use case writes the pending reset FIRST and mails the link
- * second, so a mail that cannot be written must take the pending reset back with it. A real
+ * <p>Nothing on the way marks the request as a unit of work any more: {@code RequestPasswordReset}
+ * is an {@code AllOrNothing}, so the orchestration runner opens its transaction, and this is the
+ * test that the kind keeps its promise. The scenario writes the pending reset FIRST and mails the
+ * link second, so a mail that cannot be written must take the pending reset back with it. A real
  * rollback of a real table, so only PostgreSQL can settle it.
  *
- * <p>Checked by mutation on 2026-11-25: with the mark removed from the controller method this goes
- * red, the pending reset stays behind.
+ * <p>Checked by mutation on 2026-11-25: with the mark removed from the controller method this went
+ * red, the pending reset stayed behind. Checked again on 2026-11-26, after the mark gave way to the
+ * runner: with the scenario made a {@code StepByStep} (no transaction around it) it goes red.
  */
 @Testcontainers(disabledWithoutDocker = true)
 class ResetRequestAtomicityTest {

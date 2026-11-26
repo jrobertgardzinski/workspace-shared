@@ -161,6 +161,16 @@
             <artifactId>micronaut-data-tx</artifactId>
         </dependency>
         <dependency>
+            <!-- the scenarios this service runs -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>security-orchestration</artifactId>
+        </dependency>
+        <dependency>
+            <!-- the runner's listener records every run as a timer -->
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+        </dependency>
+        <dependency>
             <!-- the engine double for tests that run a listener or a sweep without a database -->
             <groupId>com.jrobertgardzinski</groupId>
             <artifactId>orchestration-test</artifactId>

@@ -1,8 +1,9 @@
-package com.jrobertgardzinski.security.usecase.passwordreset;
+package com.jrobertgardzinski.security.orchestration.passwordreset;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.email.domain.NormalizedEmail;
+import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.domain.repository.MailedLinkRepository;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
@@ -24,8 +25,12 @@ import java.util.function.Supplier;
  *
  * <p>The whole request is decided here, so the source is counted first: an attempt costs its
  * source one of the window whatever it carried, an e-mail address nobody can read included.
+ *
+ * <p>All or nothing: the pending reset and its mail commit together. A reset remembered but never
+ * mailed is a live token for the account that its owner does not know exists.
  */
-public class RequestPasswordReset {
+public final class RequestPasswordReset
+        extends AllOrNothing<RequestPasswordReset.Input, RequestPasswordReset.Result> {
 
     private final MailedLinkRepository mailedLinkRepository;
     private final UserRepository userRepository;
@@ -41,6 +46,11 @@ public class RequestPasswordReset {
         this.userRepository = userRepository;
         this.notifier = notifier;
         this.sourceThrottle = sourceThrottle;
+    }
+
+    public record Input(
+            Supplier<Email> emailCandidate,
+            Supplier<IpAddress> sourceCandidate) {
     }
 
     public sealed interface Result {
@@ -60,11 +70,12 @@ public class RequestPasswordReset {
         record Throttled(long retryAfterSeconds) implements Result {}
     }
 
-    public Result execute(Supplier<Email> emailCandidate, Supplier<IpAddress> sourceCandidate) {
+    @Override
+    protected Result execute(Input input) {
 
         IpAddress source;
         try {
-            source = sourceCandidate.get();
+            source = input.sourceCandidate().get();
         } catch (IllegalArgumentException unreadable) {
             return new Result.UnreadableIpAddress();
         }
@@ -80,7 +91,7 @@ public class RequestPasswordReset {
 
         Email email;
         try {
-            email = emailCandidate.get();
+            email = input.emailCandidate().get();
         } catch (InvalidEmailException unreadable) {
             return new Result.UnreadableEmail();
         }
