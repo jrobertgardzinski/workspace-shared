@@ -2,6 +2,10 @@ package com.jrobertgardzinski.security.application.account;
 
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.orchestration.OrchestrationListener;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.InMemoryInbox;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.application.OneShotElevations;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
@@ -16,7 +20,10 @@ import com.jrobertgardzinski.security.domain.vo.AccountClosure;
 import com.jrobertgardzinski.security.domain.vo.DeletionInitiator;
 import com.jrobertgardzinski.security.domain.vo.PurgeChoices;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
+import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
+import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
+import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
+import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import com.jrobertgardzinski.security.usecase.account.FakeAccountDeletionSagaStore;
@@ -70,27 +77,26 @@ class AccountDeletionServiceTest {
             new FakeEnrolledFactorRepository(),
             new FakeMailedLinkRepository(clock));
 
-    private final AccountDeletionSaga saga = new AccountDeletionSaga(
-            new FakeAccountDeletionSagaStore(),
-            new ClosureAnnouncer() {
-                @Override
-                public void announce(AccountClosure closure, UUID sagaId, Optional<UserId> leaver) {
-                }
+    private final FakeAccountDeletionSagaStore sagaStore = new FakeAccountDeletionSagaStore();
+    private final AccountDeletionConfig config = new AccountDeletionConfig(Duration.ofMinutes(12), true);
+    private final ClosureAnnouncer announcer = new ClosureAnnouncer() {
+        @Override
+        public void announce(AccountClosure closure, UUID sagaId, Optional<UserId> leaver) {
+        }
 
-                @Override
-                public void goodbye(Email to) {
-                    goodbyes.add(to.value());
-                }
+        @Override
+        public void goodbye(Email to) {
+            goodbyes.add(to.value());
+        }
 
-                @Override
-                public void apology(Email to) {
-                    apologies.add(to.value());
-                }
-            },
-            deleteAccount,
-            users,
-            new AccountDeletionConfig(Duration.ofMinutes(12), true),
-            clock);
+        @Override
+        public void apology(Email to) {
+            apologies.add(to.value());
+        }
+    };
+    private final BeginAccountDeletion beginAccountDeletion = new BeginAccountDeletion(
+            sagaStore, announcer, deleteAccount, users, config, clock);
+    private final FakeTransactions transactions = new FakeTransactions();
 
     private final AccountDeletionService service = new AccountDeletionService(
             new StartAccountDeletion(
@@ -99,8 +105,11 @@ class AccountDeletionServiceTest {
                             BootstrapAdmins.of(List.of(ADMIN)),
                             email -> users.findBy(email).map(User::roles).orElse(Set.of())),
                     elevations),
-            saga,
-            deleteAccount);
+            deleteAccount,
+            new OrchestrationRunner(transactions, OrchestrationListener.NONE, new InMemoryInbox(transactions)),
+            new CompletePurge(sagaStore, deleteAccount, announcer, clock),
+            new CompensatePurge(sagaStore, users, announcer, clock),
+            new CompensateOverduePurges(sagaStore, users, announcer, config, clock));
 
     private void anAccountOf(String email) {
         users.save(new User(Email.of(email), hashAlgorithm.hash(PlaintextPassword.of(PASSWORD))));
@@ -232,7 +241,7 @@ class AccountDeletionServiceTest {
     private void aDeletionUnderWayFor(String email) {
         anAccountOf(email);
         users.markPendingDeletion(Email.of(email));
-        saga.begin(AccountClosure.requestedByOwner(Email.of(email)));
+        beginAccountDeletion.execute(AccountClosure.requestedByOwner(Email.of(email)));
     }
 
     @Test
@@ -240,10 +249,10 @@ class AccountDeletionServiceTest {
         aDeletionUnderWayFor(OWNER);
 
         assertInstanceOf(
-                AccountDeletionSaga.Completion.Completed.class,
+                CompletePurge.Result.Completed.class,
                 service.completePurge(null, OWNER));
         assertInstanceOf(
-                AccountDeletionSaga.Completion.NoRunningDeletion.class,
+                CompletePurge.Result.NoRunningDeletion.class,
                 service.completePurge(null, OWNER));
 
         assertTrue(users.findBy(Email.of(OWNER)).isEmpty());
@@ -251,11 +260,25 @@ class AccountDeletionServiceTest {
     }
 
     @Test
+    void an_outcome_message_delivered_twice_is_acted_on_once() {
+        aDeletionUnderWayFor(OWNER);
+
+        assertEquals(
+                new OrchestrationRunner.Delivery.Handled<>(new CompletePurge.Result.Completed()),
+                service.completePurgeOnce("outcome-1", null, OWNER));
+        assertEquals(
+                new OrchestrationRunner.Delivery.Duplicate<>(),
+                service.completePurgeOnce("outcome-1", null, OWNER));
+
+        assertEquals(List.of(OWNER), goodbyes, "one goodbye for one outcome");
+    }
+
+    @Test
     void the_content_services_failure_unlocks_the_account() {
         aDeletionUnderWayFor(OWNER);
 
         assertInstanceOf(
-                AccountDeletionSaga.Compensation.Compensated.class,
+                CompensatePurge.Result.Compensated.class,
                 service.compensate(null, OWNER));
 
         assertFalse(users.isPendingDeletion(Email.of(OWNER)));
@@ -268,10 +291,10 @@ class AccountDeletionServiceTest {
 
         // "null" is what a missing field becomes on its way out of the listener
         assertInstanceOf(
-                AccountDeletionSaga.Completion.UnreadableEmail.class,
+                CompletePurge.Result.UnreadableEmail.class,
                 service.completePurge(null, "null"));
         assertInstanceOf(
-                AccountDeletionSaga.Compensation.UnreadableEmail.class,
+                CompensatePurge.Result.UnreadableEmail.class,
                 service.compensate(null, "null"));
 
         assertTrue(users.isPendingDeletion(Email.of(OWNER)), "nothing was settled");
@@ -282,8 +305,8 @@ class AccountDeletionServiceTest {
         aDeletionUnderWayFor(OWNER);
         clock.advance(Duration.ofMinutes(13));
 
-        assertEquals(List.of(OWNER), service.compensateOverdue());
-        assertEquals(List.of(), service.compensateOverdue(), "each is unlocked once");
+        assertEquals(List.of(Email.of(OWNER)), service.compensateOverdue().emails());
+        assertEquals(List.of(), service.compensateOverdue().emails(), "each is unlocked once");
 
         assertFalse(users.isPendingDeletion(Email.of(OWNER)));
     }

@@ -66,7 +66,8 @@ class StoresWithADeadlineEvictThemTest {
             "InMemoryRejectedAuthenticationRepository", "RejectedAuthenticationReaper",
             "InMemoryMailedLinkRepository", "AbandonedEmailChangeReaper",
             "InMemorySessionRepository", "ExpiredSessionReaper",
-            "InMemoryAccountDeletionSagaStore", "SettledDeletionSagaReaper");
+            "InMemoryAccountDeletionSagaStore", "SettledDeletionSagaReaper",
+            "InMemoryProcessedOutcomes", "JdbcProcessedOutcomes");
 
     /** Entries die with the account. Sweeping these deletes what nobody asked to delete. */
     private static final Map<String, String> LIVES_WITH_THE_ACCOUNT = Map.ofEntries(

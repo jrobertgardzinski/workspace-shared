@@ -1,7 +1,17 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.orchestration.OrchestrationListener;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.orchestration.Transactions;
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
+import com.jrobertgardzinski.security.domain.repository.UserRepository;
+import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
+import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
+import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
+import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
+import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
 import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
 
 import io.micronaut.scheduling.annotation.Scheduled;
@@ -41,13 +51,26 @@ class AccountDeletionTimeoutsTest {
     @DisplayName("the sweep runs inside the transaction boundary")
     void the_sweep_is_transactional() {
         List<String> order = new ArrayList<>();
-        AccountDeletionService accountDeletionService = org.mockito.Mockito.mock(AccountDeletionService.class);
+        // the real road from the tick to the store: the service, the runner (which opens the
+        // transaction CompensateOverduePurges promises) and the scenario
+        AccountDeletionSagaStore sagas = org.mockito.Mockito.mock(AccountDeletionSagaStore.class);
         org.mockito.Mockito.doAnswer(invocation -> {
             order.add("swept");
             return List.of();
-        }).when(accountDeletionService).compensateOverdue();
+        }).when(sagas).compensateOverdue(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        ClosureAnnouncer announcer = org.mockito.Mockito.mock(ClosureAnnouncer.class);
+        UserRepository users = org.mockito.Mockito.mock(UserRepository.class);
+        DeleteAccount deleteAccount = org.mockito.Mockito.mock(DeleteAccount.class);
+        java.time.Clock clock = java.time.Clock.systemUTC();
+        AccountDeletionService accountDeletionService = new AccountDeletionService(
+                org.mockito.Mockito.mock(StartAccountDeletion.class),
+                deleteAccount,
+                new OrchestrationRunner(recording(order), OrchestrationListener.NONE, messageId -> true),
+                new CompletePurge(sagas, deleteAccount, announcer, clock),
+                new CompensatePurge(sagas, users, announcer, clock),
+                new CompensateOverduePurges(sagas, users, announcer, CONFIG, clock));
 
-        new AccountDeletionTimeouts(accountDeletionService, recording(order), CONFIG).tick();
+        new AccountDeletionTimeouts(accountDeletionService, CONFIG).tick();
 
         assertThat(order)
                 .as("unlocking the account and mailing the apology are one unit of work; a sweep"
@@ -62,7 +85,7 @@ class AccountDeletionTimeoutsTest {
         org.mockito.Mockito.doThrow(new IllegalStateException("the database is away"))
                 .when(accountDeletionService).compensateOverdue();
 
-        assertThatCode(() -> new AccountDeletionTimeouts(accountDeletionService, recording(new ArrayList<>()), CONFIG).tick())
+        assertThatCode(() -> new AccountDeletionTimeouts(accountDeletionService, CONFIG).tick())
                 .as("this is the ONLY thing that unlocks an account nobody answered for; letting"
                         + " the exception out leaves those people locked out with nothing coming")
                 .doesNotThrowAnyException();

@@ -18,7 +18,8 @@ import java.sql.Connection;
  * runner every scenario goes through. With a datasource (dev, prod) the engine is Micronaut Data's
  * transaction manager; without one, {@link NoTransactions}.
  *
- * <p>The runner has no inbox yet: no scenario of this service is started by a message so far.
+ * <p>The runner's inbox is {@code processed_offboarding_outcomes} (or its in-memory twin): the
+ * deletion saga's outcome messages start {@code CompletePurge} and {@code CompensatePurge} once each.
  */
 @Factory
 class OrchestrationFactory {
@@ -30,10 +31,10 @@ class OrchestrationFactory {
     }
 
     @Singleton
-    OrchestrationRunner orchestrationRunner(Transactions transactions, MeterRegistry registry) {
+    OrchestrationRunner orchestrationRunner(Transactions transactions, MeterRegistry registry, Inbox inbox) {
         return new OrchestrationRunner(
                 transactions,
                 new OrchestrationMetrics(registry),
-                Inbox.NONE);
+                inbox);
     }
 }

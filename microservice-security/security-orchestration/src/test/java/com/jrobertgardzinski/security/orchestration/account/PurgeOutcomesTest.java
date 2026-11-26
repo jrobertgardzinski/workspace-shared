@@ -1,4 +1,4 @@
-package com.jrobertgardzinski.security.usecase.account;
+package com.jrobertgardzinski.security.orchestration.account;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.identity.UserId;
@@ -7,6 +7,10 @@ import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.domain.vo.AccountClosure;
+import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
+import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
+import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
+import com.jrobertgardzinski.security.usecase.account.FakeAccountDeletionSagaStore;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import net.jqwik.api.Example;
@@ -34,9 +38,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-@Epic("Use case")
+/**
+ * The steps of the deletion saga that settle it: the two outcomes the content side can announce,
+ * and the safety net for an outcome that never comes. The saga is opened by
+ * {@link BeginAccountDeletion}, the way {@code StartAccountDeletion} opens it.
+ */
+@Epic("Orchestration")
 @Feature("Account deletion saga")
-class AccountDeletionSagaTest {
+class PurgeOutcomesTest {
 
     private static final Email LEAVER = Email.of("leaver@example.com");
     private static final Duration PURGE_TIMEOUT = Duration.ofMinutes(12);
@@ -55,14 +64,12 @@ class AccountDeletionSagaTest {
     /** What the saga said to the outside, in order. */
     private static final class RecordingAnnouncer implements ClosureAnnouncer {
         private final List<UUID> announcedSagas = new ArrayList<>();
-        private final List<Optional<UserId>> announcedLeavers = new ArrayList<>();
         private final List<Email> goodbyes = new ArrayList<>();
         private final List<Email> apologies = new ArrayList<>();
 
         @Override
         public void announce(AccountClosure closure, UUID sagaId, Optional<UserId> leaver) {
             announcedSagas.add(sagaId);
-            announcedLeavers.add(leaver);
         }
 
         @Override
@@ -81,7 +88,10 @@ class AccountDeletionSagaTest {
     private RecordingAnnouncer announcer;
     private DeleteAccount deleteAccount;
     private FakeUserRepository userRepository;
-    private User leaver;
+    private BeginAccountDeletion beginAccountDeletion;
+    private CompletePurge completePurge;
+    private CompensatePurge compensatePurge;
+    private CompensateOverduePurges compensateOverduePurges;
 
     @BeforeTry
     void init() {
@@ -90,86 +100,41 @@ class AccountDeletionSagaTest {
         announcer = new RecordingAnnouncer();
         deleteAccount = Mockito.mock(DeleteAccount.class);
         userRepository = new FakeUserRepository(clock);
-        leaver = userRepository.save(new User(LEAVER, new HashedPassword("hash:old")));
+        userRepository.save(new User(LEAVER, new HashedPassword("hash:old")));
         // what StartAccountDeletion has done by the time the saga begins
         userRepository.markPendingDeletion(LEAVER);
+        AccountDeletionConfig config = new AccountDeletionConfig(PURGE_TIMEOUT, true);
+        beginAccountDeletion = new BeginAccountDeletion(
+                sagaStore, announcer, deleteAccount, userRepository, config, clock);
+        completePurge = new CompletePurge(sagaStore, deleteAccount, announcer, clock);
+        compensatePurge = new CompensatePurge(sagaStore, userRepository, announcer, clock);
+        compensateOverduePurges = new CompensateOverduePurges(
+                sagaStore, userRepository, announcer, config, clock);
     }
 
-    private AccountDeletionSaga saga(boolean awaitPortalPurge) {
-        return new AccountDeletionSaga(
-                sagaStore,
-                announcer,
-                deleteAccount,
-                userRepository,
-                new AccountDeletionConfig(PURGE_TIMEOUT, awaitPortalPurge),
-                clock);
+    private void begin() {
+        beginAccountDeletion.execute(AccountClosure.requestedByOwner(LEAVER));
     }
 
-    private AccountDeletionSaga saga() {
-        return saga(true);
+    private CompletePurge.Result completePurge(UUID sagaId, Email email) {
+        return completePurge.execute(new CompletePurge.Input(sagaId, () -> email));
     }
 
-    private static AccountClosure closure() {
-        return AccountClosure.requestedByOwner(LEAVER);
-    }
-
-    @Example
-    @Label("Beginning opens the saga and announces the deletion with the leaver's identity")
-    void beginning_announces_the_deletion() {
-        AccountDeletionSaga.Begun begun = saga().begin(closure());
-
-        assertInstanceOf(AccountDeletionSaga.Begun.Announced.class, begun);
-        assertTrue(sagaStore.isRunning(LEAVER.value()));
-        assertEquals(List.of(Optional.of(leaver.id())), announcer.announcedLeavers);
-        verify(deleteAccount, never()).execute(any());
-    }
-
-    @Example
-    @Label("An account this service cannot find is still announced, without an identity")
-    void an_unknown_account_is_announced_without_an_identity() {
-        Email stranger = Email.of("stranger@example.com");
-
-        saga().begin(AccountClosure.requestedByOwner(stranger));
-
-        assertEquals(List.of(Optional.empty()), announcer.announcedLeavers);
-    }
-
-    @Example
-    @Label("A second request for the same address joins the deletion under way instead of announcing another")
-    void a_second_request_joins_the_one_under_way() {
-        AccountDeletionSaga saga = saga();
-        saga.begin(closure());
-
-        AccountDeletionSaga.Begun again = saga.begin(closure());
-
-        assertInstanceOf(AccountDeletionSaga.Begun.AlreadyUnderWay.class, again);
-        assertEquals(1, announcer.announcedSagas.size(), "one fact for one deletion");
-    }
-
-    @Example
-    @Label("A deployment with no content services deletes the account at once and says goodbye")
-    void without_content_services_the_account_goes_at_once() {
-        AccountDeletionSaga.Begun begun = saga(false).begin(closure());
-
-        assertInstanceOf(AccountDeletionSaga.Begun.DeletedAtOnce.class, begun);
-        verify(deleteAccount).execute(LEAVER);
-        assertEquals(List.of(LEAVER), announcer.goodbyes);
-        assertTrue(announcer.announcedSagas.isEmpty(), "there is nobody to announce it to");
-        assertFalse(sagaStore.isRunning(LEAVER.value()), "and no saga to wait on");
+    private CompensatePurge.Result compensatePurge(UUID sagaId, Email email) {
+        return compensatePurge.execute(new CompensatePurge.Input(sagaId, () -> email));
     }
 
     @Example
     @Label("A confirmed purge deletes the account for good and says goodbye, once")
     void a_confirmed_purge_completes_the_deletion_once() {
-        AccountDeletionSaga saga = saga();
-        saga.begin(closure());
+        begin();
         UUID sagaId = announcer.announcedSagas.get(0);
 
-        AccountDeletionSaga.Completion first = saga.completePurge(sagaId, () -> LEAVER);
-        AccountDeletionSaga.Completion duplicate = saga.completePurge(sagaId, () -> LEAVER);
+        CompletePurge.Result first = completePurge(sagaId, LEAVER);
+        CompletePurge.Result duplicate = completePurge(sagaId, LEAVER);
 
-        assertInstanceOf(AccountDeletionSaga.Completion.Completed.class, first);
-        assertInstanceOf(AccountDeletionSaga.Completion.NoRunningDeletion.class, duplicate);
+        assertInstanceOf(CompletePurge.Result.Completed.class, first);
+        assertInstanceOf(CompletePurge.Result.NoRunningDeletion.class, duplicate);
         verify(deleteAccount, times(1)).execute(LEAVER);
         assertEquals(List.of(LEAVER), announcer.goodbyes);
     }
@@ -177,26 +142,24 @@ class AccountDeletionSagaTest {
     @Example
     @Label("An outcome that names no saga settles the one running for the address")
     void an_uncorrelated_outcome_settles_by_address() {
-        AccountDeletionSaga saga = saga();
-        saga.begin(closure());
+        begin();
 
         assertInstanceOf(
-                AccountDeletionSaga.Completion.Completed.class,
-                saga.completePurge(null, () -> LEAVER));
+                CompletePurge.Result.Completed.class,
+                completePurge(null, LEAVER));
     }
 
     @Example
     @Label("A failed purge unlocks the account and apologises, once")
     void a_failed_purge_compensates_once() {
-        AccountDeletionSaga saga = saga();
-        saga.begin(closure());
+        begin();
         UUID sagaId = announcer.announcedSagas.get(0);
 
-        AccountDeletionSaga.Compensation first = saga.compensate(sagaId, () -> LEAVER);
-        AccountDeletionSaga.Compensation duplicate = saga.compensate(sagaId, () -> LEAVER);
+        CompensatePurge.Result first = compensatePurge(sagaId, LEAVER);
+        CompensatePurge.Result duplicate = compensatePurge(sagaId, LEAVER);
 
-        assertInstanceOf(AccountDeletionSaga.Compensation.Compensated.class, first);
-        assertInstanceOf(AccountDeletionSaga.Compensation.NoRunningDeletion.class, duplicate);
+        assertInstanceOf(CompensatePurge.Result.Compensated.class, first);
+        assertInstanceOf(CompensatePurge.Result.NoRunningDeletion.class, duplicate);
         assertFalse(userRepository.isPendingDeletion(LEAVER), "the lock is rolled back");
         assertEquals(List.of(LEAVER), announcer.apologies);
         verify(deleteAccount, never()).execute(any());
@@ -205,14 +168,13 @@ class AccountDeletionSagaTest {
     @Example
     @Label("A confirmation arriving after the deletion was given up on is named apart, and deletes nothing")
     void a_confirmation_after_compensation_is_not_a_duplicate() {
-        AccountDeletionSaga saga = saga();
-        saga.begin(closure());
+        begin();
         UUID sagaId = announcer.announcedSagas.get(0);
-        saga.compensate(sagaId, () -> LEAVER);
+        compensatePurge(sagaId, LEAVER);
 
-        AccountDeletionSaga.Completion late = saga.completePurge(sagaId, () -> LEAVER);
+        CompletePurge.Result late = completePurge(sagaId, LEAVER);
 
-        assertInstanceOf(AccountDeletionSaga.Completion.ContentErasedAfterCompensation.class, late);
+        assertInstanceOf(CompletePurge.Result.ContentErasedAfterCompensation.class, late);
         verify(deleteAccount, never()).execute(any());
         assertTrue(announcer.goodbyes.isEmpty(), "the account still exists: nobody is told it is gone");
     }
@@ -223,15 +185,14 @@ class AccountDeletionSagaTest {
         Email patient = Email.of("patient@example.com");
         userRepository.save(new User(patient, new HashedPassword("hash:old")));
         userRepository.markPendingDeletion(patient);
-        AccountDeletionSaga saga = saga();
-        saga.begin(closure());
+        begin();
         clock.advance(PURGE_TIMEOUT.minusMinutes(1));
-        saga.begin(AccountClosure.requestedByOwner(patient));
+        beginAccountDeletion.execute(AccountClosure.requestedByOwner(patient));
         clock.advance(Duration.ofMinutes(2));
 
-        List<Email> unlocked = saga.compensateOverdue();
+        CompensateOverduePurges.Unlocked unlocked = compensateOverduePurges.execute(null);
 
-        assertEquals(List.of(LEAVER), unlocked);
+        assertEquals(List.of(LEAVER), unlocked.emails());
         assertFalse(userRepository.isPendingDeletion(LEAVER));
         assertTrue(userRepository.isPendingDeletion(patient), "its portal still has ten minutes");
         assertEquals(List.of(LEAVER), announcer.apologies);
@@ -240,18 +201,17 @@ class AccountDeletionSagaTest {
     @Example
     @Label("The outcome of a given-up deletion leaves the person's newer one running")
     void a_stale_outcome_does_not_settle_the_newer_saga() {
-        AccountDeletionSaga saga = saga();
-        saga.begin(closure());
+        begin();
         UUID sagaA = announcer.announcedSagas.get(0);
         clock.advance(PURGE_TIMEOUT.plusMinutes(1));
-        saga.compensateOverdue();
-        saga.begin(closure());
+        compensateOverduePurges.execute(null);
+        begin();
         UUID sagaB = announcer.announcedSagas.get(1);
         assertNotEquals(sagaA, sagaB, "a second request opens a second saga");
 
-        AccountDeletionSaga.Completion stale = saga.completePurge(sagaA, () -> LEAVER);
+        CompletePurge.Result stale = completePurge(sagaA, LEAVER);
 
-        assertInstanceOf(AccountDeletionSaga.Completion.NoRunningDeletion.class, stale);
+        assertInstanceOf(CompletePurge.Result.NoRunningDeletion.class, stale);
         verify(deleteAccount, never()).execute(any());
         assertTrue(sagaStore.isRunning(LEAVER.value()), "saga B is still owed its own outcome");
     }
@@ -259,15 +219,14 @@ class AccountDeletionSagaTest {
     @Example
     @Label("An outcome naming an address nobody can read is a named refusal and settles nothing")
     void an_unreadable_address_settles_nothing() {
-        AccountDeletionSaga saga = saga();
-        saga.begin(closure());
+        begin();
 
         assertInstanceOf(
-                AccountDeletionSaga.Completion.UnreadableEmail.class,
-                saga.completePurge(null, () -> Email.of("null")));
+                CompletePurge.Result.UnreadableEmail.class,
+                completePurge.execute(new CompletePurge.Input(null, () -> Email.of("null"))));
         assertInstanceOf(
-                AccountDeletionSaga.Compensation.UnreadableEmail.class,
-                saga.compensate(null, () -> Email.of("null")));
+                CompensatePurge.Result.UnreadableEmail.class,
+                compensatePurge.execute(new CompensatePurge.Input(null, () -> Email.of("null"))));
         assertTrue(sagaStore.isRunning(LEAVER.value()));
     }
 }

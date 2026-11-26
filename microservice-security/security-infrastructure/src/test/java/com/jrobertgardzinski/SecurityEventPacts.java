@@ -13,8 +13,13 @@ import com.jrobertgardzinski.security.domain.vo.PurgeChoices;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
 import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
+import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
 import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
+import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import io.micronaut.json.JsonMapper;
 
@@ -111,21 +116,48 @@ public class SecurityEventPacts {
     }
 
 
-    /** The real saga and its real announcer over a stubbed saga store: outcomes latch, timeouts expire. */
-    private static AccountDeletionSaga saga(OutboxAppender outbox) {
-        AccountDeletionSagaStore sagas = mock(AccountDeletionSagaStore.class);
-        // the account exists, so the fact carries its id — the portal's pact expects one
-        UserRepository users = mock(UserRepository.class);
-        when(users.findBy(any())).thenReturn(Optional.of(new User(UserId.random(),
-                Email.of("leaver@example.com"), null, null, Set.of())));
-        // the saga opens: without this it would take the "already running" branch and
-        // announce no fact at all, and the pact would fail on an empty outbox
-        when(sagas.start(any(), any(), any())).thenReturn(true);
-        when(sagas.complete(any(), any(), any())).thenReturn(true);
-        when(sagas.compensateOverdue(any(), any())).thenReturn(List.of("leaver@example.com"));
-        return new AccountDeletionSaga(sagas, new OutboxClosureAnnouncer(outbox, JSON),
-                mock(DeleteAccount.class), users,
-                new AccountDeletionConfig(Duration.ofMinutes(5), true), Clock.systemUTC());
+    /** The real steps of the saga and their real announcer over a stubbed saga store: outcomes latch, timeouts expire. */
+    private static Saga saga(OutboxAppender outbox) {
+        return new Saga(outbox);
+    }
+
+    /** The saga's first step, and the scenarios settling it, run the way production runs them. */
+    private static final class Saga {
+
+        private final AccountDeletionSagaStore sagas = mock(AccountDeletionSagaStore.class);
+        private final UserRepository users = mock(UserRepository.class);
+        private final AccountDeletionConfig config = new AccountDeletionConfig(Duration.ofMinutes(5), true);
+        private final OrchestrationRunner runner = new OrchestrationRunner(new FakeTransactions());
+        private final ClosureAnnouncer announcer;
+
+        Saga(OutboxAppender outbox) {
+            announcer = new OutboxClosureAnnouncer(outbox, JSON);
+            // the account exists, so the fact carries its id — the portal's pact expects one
+            when(users.findBy(any())).thenReturn(Optional.of(new User(UserId.random(),
+                    Email.of("leaver@example.com"), null, null, Set.of())));
+            // the saga opens: without this it would take the "already running" branch and
+            // announce no fact at all, and the pact would fail on an empty outbox
+            when(sagas.start(any(), any(), any())).thenReturn(true);
+            when(sagas.complete(any(), any(), any())).thenReturn(true);
+            when(sagas.compensateOverdue(any(), any())).thenReturn(List.of("leaver@example.com"));
+        }
+
+        void begin(AccountClosure closure) {
+            new BeginAccountDeletion(sagas, announcer, mock(DeleteAccount.class), users, config, Clock.systemUTC())
+                    .execute(closure);
+        }
+
+        void completePurge(java.util.UUID sagaId, java.util.function.Supplier<Email> email) {
+            runner.run(
+                    new CompletePurge(sagas, mock(DeleteAccount.class), announcer, Clock.systemUTC()),
+                    new CompletePurge.Input(sagaId, email));
+        }
+
+        void compensateOverdue() {
+            runner.run(
+                    new CompensateOverduePurges(sagas, users, announcer, config, Clock.systemUTC()),
+                    null);
+        }
     }
 
     /** Captures what the producer appended; the payload on the expected topic IS the message. */

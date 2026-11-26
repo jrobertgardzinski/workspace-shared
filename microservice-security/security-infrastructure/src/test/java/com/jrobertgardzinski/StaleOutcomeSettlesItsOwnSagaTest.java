@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.OrchestrationListener;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.persistence.InMemoryOutboxAppender;
@@ -8,8 +9,12 @@ import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.vo.AccountClosure;
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
 import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
+import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
+import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
+import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
 import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
+import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
 import io.micronaut.context.ApplicationContext;
@@ -48,7 +53,7 @@ import static org.mockito.Mockito.verify;
  * <p>The real store is used rather than a double on purpose: WHICH saga an outcome settles is a
  * store semantic, and this is the situation the double has already drifted on once (see
  * {@code AccountDeletionSagaStoreContract}). Everything above it is the production path — the real
- * listener parsing the portal's payload, the real service and saga acting on it.
+ * listener parsing the portal's payload, the real service, runner and scenarios acting on it.
  */
 @Epic("Account deletion")
 @Feature("Saga correlation")
@@ -76,26 +81,28 @@ class StaleOutcomeSettlesItsOwnSagaTest {
     void a_stale_outcome_does_not_settle_the_newer_saga() throws Exception {
         try (ApplicationContext context = ApplicationContext.run("test")) {
             AccountDeletionSagaStore sagas = context.getBean(AccountDeletionSagaStore.class);
-            AccountDeletionSaga saga = new AccountDeletionSaga(
-                    sagas, new OutboxClosureAnnouncer(outbox, JsonMapper.createDefault()),
-                    deleteAccount, mock(UserRepository.class),
-                    new AccountDeletionConfig(Duration.ofMinutes(12), true), clock);
+            ClosureAnnouncer announcer = new OutboxClosureAnnouncer(outbox, JsonMapper.createDefault());
+            UserRepository users = mock(UserRepository.class);
+            AccountDeletionConfig config = new AccountDeletionConfig(Duration.ofMinutes(12), true);
+            BeginAccountDeletion beginAccountDeletion = new BeginAccountDeletion(
+                    sagas, announcer, deleteAccount, users, config, clock);
+            AccountDeletionService service = service(sagas, announcer, users, config);
 
             // alice asks to be deleted: saga A opens and the fact goes to the portal
-            saga.begin(AccountClosure.requestedByOwner(Email.of(EMAIL)));
+            beginAccountDeletion.execute(AccountClosure.requestedByOwner(Email.of(EMAIL)));
             UUID sagaA = announcedSaga();
 
             // the portal says nothing in time, so the net unlocks the account and apologises
             clock.advance(Duration.ofMinutes(13));
-            saga.compensateOverdue();
+            service.compensateOverdue();
 
             // alice asks again: saga B opens, and the portal is purging for it right now
-            saga.begin(AccountClosure.requestedByOwner(Email.of(EMAIL)));
+            beginAccountDeletion.execute(AccountClosure.requestedByOwner(Email.of(EMAIL)));
             UUID sagaB = announcedSaga();
             assertNotEquals(sagaA, sagaB, "a second request opens a second saga");
 
             // ...and NOW saga A's confirmation arrives. First announcement, nothing to deduplicate.
-            listener(saga).handle(purged(sagaA));
+            new OffboardingOutcomeListener(service, JsonMapper.createDefault()).handle(purged(sagaA));
 
             verify(deleteAccount, never()).execute(any());
             assertTrue(outbox.appended().stream()
@@ -109,18 +116,22 @@ class StaleOutcomeSettlesItsOwnSagaTest {
     }
 
     /**
-     * The real listener over the real service and saga; the claim always succeeds — nothing repeats
-     * here. The service's other half, the request that STARTS a deletion, is not on this path.
+     * The real service over the real scenarios, on a runner whose inbox always lets the message
+     * through — nothing repeats here. The service's other half, the request that STARTS a
+     * deletion, is not on this path.
      */
-    private OffboardingOutcomeListener listener(AccountDeletionSaga saga) {
-        Transactions passThrough = new FakeTransactions();
-        return new OffboardingOutcomeListener(
-                new AccountDeletionService(
-                        mock(StartAccountDeletion.class), saga, deleteAccount),
-                passThrough,
-                JsonMapper.createDefault(),
-                (outcomeId, outcomeType, at) -> true,
-                clock);
+    private AccountDeletionService service(
+                    AccountDeletionSagaStore sagas,
+                    ClosureAnnouncer announcer,
+                    UserRepository users,
+                    AccountDeletionConfig config) {
+        return new AccountDeletionService(
+                mock(StartAccountDeletion.class),
+                deleteAccount,
+                new OrchestrationRunner(new FakeTransactions(), OrchestrationListener.NONE, messageId -> true),
+                new CompletePurge(sagas, deleteAccount, announcer, clock),
+                new CompensatePurge(sagas, users, announcer, clock),
+                new CompensateOverduePurges(sagas, users, announcer, config, clock));
     }
 
     /** The saga of the fact just announced — the handle the portal echoes back on its outcome. */

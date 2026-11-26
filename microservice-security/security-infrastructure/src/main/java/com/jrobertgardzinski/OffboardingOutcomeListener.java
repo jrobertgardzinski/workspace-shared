@@ -1,8 +1,9 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
+import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
+import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
 
 import com.jrobertgardzinski.closure.ClosureMessages;
 import io.micronaut.configuration.kafka.annotation.ErrorStrategy;
@@ -28,7 +29,9 @@ import static com.jrobertgardzinski.MaskedEmail.masked;
  * the portal's orchestrator (microservice-offboarding) collects those and announces ONE outcome
  * on {@code offboarding-events}. PORTAL_CONTENT_PURGED finishes the deletion for good;
  * PORTAL_PURGE_FAILED rolls the lock back and apologises. Everything else on the topic is not
- * ours. Idempotent by way of the claim on the outcome id.
+ * ours. Idempotent by way of the claim on the outcome id: each outcome is a scenario the runner
+ * starts once per message ({@code CompletePurge}, {@code CompensatePurge}), and its inbox holds the
+ * claims.
  *
  * <h2>Why the delivery settings are spelled out</h2>
  * Idempotence protects against processing an outcome TWICE. It says nothing about processing it
@@ -48,9 +51,9 @@ import static com.jrobertgardzinski.MaskedEmail.masked;
  *
  * <p>So: retry with a growing delay, and commit the offset ONLY after the record is through
  * ({@link OffsetStrategy#SYNC} — micronaut's retry strategies are inert while offsets
- * auto-commit). Redelivery is safe by construction: the claim on the outcome id is taken inside
- * the same transaction as the work, so a rollback releases it and a replay is a first attempt
- * again.
+ * auto-commit). Redelivery is safe by construction: the runner takes the claim on the outcome id
+ * inside the same transaction as the work, so a rollback releases it and a replay is a first
+ * attempt again.
  *
  * <p><b>What {@code stopOnExhaustedRetry} actually does, corrected.</b> This javadoc said "the
  * container STOPS rather than skips" for half a day, and that is not what happens. In
@@ -81,20 +84,11 @@ class OffboardingOutcomeListener {
     private static final Logger LOG = LoggerFactory.getLogger(OffboardingOutcomeListener.class);
 
     private final AccountDeletionService accountDeletionService;
-    private final Transactions transactions;
     private final JsonMapper json;
-    private final com.jrobertgardzinski.persistence.ProcessedOutcomes processedOutcomes;
-    private final java.time.Clock clock;
 
-    OffboardingOutcomeListener(AccountDeletionService accountDeletionService, Transactions transactions,
-                               JsonMapper json,
-                               com.jrobertgardzinski.persistence.ProcessedOutcomes processedOutcomes,
-                               java.time.Clock clock) {
+    OffboardingOutcomeListener(AccountDeletionService accountDeletionService, JsonMapper json) {
         this.accountDeletionService = accountDeletionService;
-        this.transactions = transactions;
         this.json = json;
-        this.processedOutcomes = processedOutcomes;
-        this.clock = clock;
     }
 
     @Topic("offboarding-events")
@@ -126,49 +120,64 @@ class OffboardingOutcomeListener {
         String email = String.valueOf(event.get("email"));
         String outcomeId = String.valueOf(event.get("id"));
         java.util.UUID sagaId = sagaOf(event, type, email);
-        transactions.inTransaction(() -> {
-            // The id, not the e-mail, decides whether this outcome has already been acted on.
-            // offboarding derives it from (saga, type) precisely so a re-announcement is
-            // byte-identical — "consumers deduplicate on the id", says its own comment — and this
-            // service, its only consumer, used to match on the e-mail instead. An e-mail is a
-            // person; a person can have two deletion sagas. A re-announced outcome from the first
-            // one then closed the second, unblocking an account while the portal was still erasing
-            // its content, and the real outcome of the second saga was ignored for having no
-            // STARTED saga left to close.
-            //
-            // That is as far as the claim reaches, and it was once read as reaching further: it
-            // tells a SECOND announcement from a first one, and says nothing about WHICH saga the
-            // first one belongs to. An outcome of a saga this service already gave up on arrives
-            // as a first announcement and is claimed like any other — which is why the saga it
-            // names, read below, is what settles it.
-            if ("null".equals(outcomeId) || outcomeId.isBlank()) {
-                // pre-ADR-0004 events and anything hand-published: fall through rather than drop,
-                // but say so — an outcome without an id cannot be deduplicated by anyone
-                LOG.warn("offboarding outcome {} for {} carries no id; acting on it without"
-                        + " duplicate protection", type, masked(email));
-            } else if (!processedOutcomes.claim(outcomeId, type, clock.instant())) {
-                LOG.info("offboarding outcome {} ({}) was already acted on — ignoring the"
-                        + " re-announcement", outcomeId, type);
-                return null;
-            }
+        // the partial-purge disclosure the portal has always sent and nobody read
+        Object confirmed = event.get("confirmed");
+        java.util.List<String> alreadyPurged = confirmed instanceof java.util.List<?> participants
+                ? participants.stream().map(String::valueOf).toList()
+                : java.util.List.of();
+
+        // The id, not the e-mail, decides whether this outcome has already been acted on.
+        // offboarding derives it from (saga, type) precisely so a re-announcement is byte-identical
+        // — "consumers deduplicate on the id", says its own comment — and this service, its only
+        // consumer, used to match on the e-mail instead. An e-mail is a person; a person can have
+        // two deletion sagas. A re-announced outcome from the first one then closed the second,
+        // unblocking an account while the portal was still erasing its content, and the real
+        // outcome of the second saga was ignored for having no STARTED saga left to close.
+        //
+        // That is as far as the claim reaches, and it was once read as reaching further: it tells a
+        // SECOND announcement from a first one, and says nothing about WHICH saga the first one
+        // belongs to. An outcome of a saga this service already gave up on arrives as a first
+        // announcement and is claimed like any other — which is why the saga it names is what
+        // settles it.
+        if ("null".equals(outcomeId) || outcomeId.isBlank()) {
+            // pre-ADR-0004 events and anything hand-published: fall through rather than drop, but
+            // say so — an outcome without an id cannot be deduplicated by anyone
+            LOG.warn("offboarding outcome {} for {} carries no id; acting on it without"
+                    + " duplicate protection", type, masked(email));
             if (ClosureMessages.PORTAL_CONTENT_PURGED.equals(type)) {
                 report(email, accountDeletionService.completePurge(sagaId, email));
             } else {
-                // the partial-purge disclosure the portal has always sent and nobody read
-                Object confirmed = event.get("confirmed");
-                report(email, accountDeletionService.compensate(sagaId, email),
-                        confirmed instanceof java.util.List<?> participants
-                                ? participants.stream().map(String::valueOf).toList()
-                                : java.util.List.of());
+                report(email, accountDeletionService.compensate(sagaId, email), alreadyPurged);
             }
-            return null;
-        });
+            return;
+        }
+
+        if (ClosureMessages.PORTAL_CONTENT_PURGED.equals(type)) {
+            switch (accountDeletionService.completePurgeOnce(outcomeId, sagaId, email)) {
+                case OrchestrationRunner.Delivery.Handled<CompletePurge.Result> handled ->
+                        report(email, handled.answer());
+                case OrchestrationRunner.Delivery.Duplicate<CompletePurge.Result> _ ->
+                        alreadyActedOn(outcomeId, type);
+            }
+        } else {
+            switch (accountDeletionService.compensateOnce(outcomeId, sagaId, email)) {
+                case OrchestrationRunner.Delivery.Handled<CompensatePurge.Result> handled ->
+                        report(email, handled.answer(), alreadyPurged);
+                case OrchestrationRunner.Delivery.Duplicate<CompensatePurge.Result> _ ->
+                        alreadyActedOn(outcomeId, type);
+            }
+        }
+    }
+
+    private static void alreadyActedOn(String outcomeId, String type) {
+        LOG.info("offboarding outcome {} ({}) was already acted on — ignoring the re-announcement",
+                outcomeId, type);
     }
 
     /** What an operator reads about a PORTAL_CONTENT_PURGED outcome, by what it led to. */
-    private static void report(String email, AccountDeletionSaga.Completion completion) {
+    private static void report(String email, CompletePurge.Result completion) {
         switch (completion) {
-            case AccountDeletionSaga.Completion.Completed _ ->
+            case CompletePurge.Result.Completed _ ->
                     LOG.info("account deletion completed for {}", masked(email));
             // Two very different reasons for an outcome to settle nothing, and they used to share
             // one INFO line.
@@ -178,7 +187,7 @@ class OffboardingOutcomeListener {
             // after this service had given up, unlocked the account and sent an apology. The user
             // keeps their account and loses every meme, comment and collection they had, and
             // nothing anywhere said so — the whole event was an INFO line nobody greps for.
-            case AccountDeletionSaga.Completion.ContentErasedAfterCompensation _ ->
+            case CompletePurge.Result.ContentErasedAfterCompensation _ ->
                     LOG.error("CONTENT ERASED AFTER COMPENSATION for {}: the portal confirmed the purge"
                                     + " after this service had already given up, unlocked the account and"
                                     + " apologised. The account exists; its content does not. This needs"
@@ -186,8 +195,8 @@ class OffboardingOutcomeListener {
                                     + " are independent dials in separate repositories.",
                             masked(email));
             // an address nobody can read names no deletion either: the same line, the same shrug
-            case AccountDeletionSaga.Completion.NoRunningDeletion _,
-                 AccountDeletionSaga.Completion.UnreadableEmail _ ->
+            case CompletePurge.Result.NoRunningDeletion _,
+                 CompletePurge.Result.UnreadableEmail _ ->
                     LOG.info("portal-purged outcome for {} matched no running deletion; ignoring",
                             masked(email));
         }
@@ -203,10 +212,10 @@ class OffboardingOutcomeListener {
      * cheap half of the fix and closes the operator's blind spot; putting it in front of the USER
      * means a new field on the mail request and a wider pact, which belongs with that decision.
      */
-    private static void report(String email, AccountDeletionSaga.Compensation compensation,
+    private static void report(String email, CompensatePurge.Result compensation,
                                java.util.List<String> alreadyPurged) {
         switch (compensation) {
-            case AccountDeletionSaga.Compensation.Compensated _ -> {
+            case CompensatePurge.Result.Compensated _ -> {
                 if (alreadyPurged.isEmpty()) {
                     LOG.warn("account deletion compensated (portal reported a failed purge) for {}",
                             masked(email));
@@ -227,8 +236,8 @@ class OffboardingOutcomeListener {
                             masked(email), alreadyPurged);
                 }
             }
-            case AccountDeletionSaga.Compensation.NoRunningDeletion _,
-                 AccountDeletionSaga.Compensation.UnreadableEmail _ ->
+            case CompensatePurge.Result.NoRunningDeletion _,
+                 CompensatePurge.Result.UnreadableEmail _ ->
                     LOG.info("purge-failed outcome for {} matched no running deletion; ignoring",
                             masked(email));
         }

@@ -204,14 +204,14 @@ public class HttpDeleteAccountSteps {
     public void thePortalConfirmsTheContentPurge() {
         // the service method the Kafka listener calls on a PORTAL_CONTENT_PURGED outcome
         server.getApplicationContext().getBean(AccountDeletionService.class)
-                .completePurge(announcedSagaId(), email);
+                .completePurgeOnce(UUID.randomUUID().toString(), announcedSagaId(), email);
     }
 
     @When("the portal reports the content purge failed")
     public void thePortalReportsTheContentPurgeFailed() {
         // ...and on a PORTAL_PURGE_FAILED outcome
         server.getApplicationContext().getBean(AccountDeletionService.class)
-                .compensate(announcedSagaId(), email);
+                .compensateOnce(UUID.randomUUID().toString(), announcedSagaId(), email);
     }
 
     /** The saga of the fact just announced — the handle the portal echoes back on its outcome. */

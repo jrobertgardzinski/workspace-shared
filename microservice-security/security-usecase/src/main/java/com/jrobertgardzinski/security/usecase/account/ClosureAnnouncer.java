@@ -8,7 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * What {@link AccountDeletionSaga} says to the world outside this service: the fact that a deletion
+ * What the account-deletion saga says to the world outside this service: the fact that a deletion
  * was requested, to the content services, and one of two mails to the person it concerns.
  *
  * <p>All three must be DURABLE and must commit with the saga's own state: an announcement lost

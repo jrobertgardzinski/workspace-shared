@@ -12,5 +12,5 @@ import java.time.LocalDateTime;
  * migration).
  */
 @MappedEntity("processed_offboarding_outcomes")
-record ProcessedOutcomeEntity(@Id String id, String outcomeType, LocalDateTime processedAt) {
+record ProcessedOutcomeEntity(@Id String id, LocalDateTime processedAt) {
 }

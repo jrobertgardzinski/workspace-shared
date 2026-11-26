@@ -419,10 +419,14 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.application.account.AccountDeletionService accountDeletionService(
             com.jrobertgardzinski.security.usecase.account.StartAccountDeletion startAccountDeletion,
-            com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga accountDeletionSaga,
-            DeleteAccount deleteAccount) {
+            DeleteAccount deleteAccount,
+            OrchestrationRunner runner,
+            com.jrobertgardzinski.security.orchestration.account.CompletePurge completePurge,
+            com.jrobertgardzinski.security.orchestration.account.CompensatePurge compensatePurge,
+            com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges compensateOverduePurges) {
         return new com.jrobertgardzinski.security.application.account.AccountDeletionService(
-                startAccountDeletion, accountDeletionSaga, deleteAccount);
+                startAccountDeletion, deleteAccount, runner,
+                completePurge, compensatePurge, compensateOverduePurges);
     }
 
     @Singleton
@@ -1024,15 +1028,46 @@ public class BeanFactory {
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga accountDeletionSaga(
+    com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion beginAccountDeletion(
             com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore accountDeletionSagaStore,
             com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer closureAnnouncer,
             DeleteAccount deleteAccount,
             UserRepository userRepository,
             com.jrobertgardzinski.security.config.account.AccountDeletionConfig accountDeletionConfig,
             Clock clock) {
-        return new com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga(
+        return new com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion(
                 accountDeletionSagaStore, closureAnnouncer, deleteAccount,
                 userRepository, accountDeletionConfig, clock);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.orchestration.account.CompletePurge completePurge(
+            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore accountDeletionSagaStore,
+            DeleteAccount deleteAccount,
+            com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer closureAnnouncer,
+            Clock clock) {
+        return new com.jrobertgardzinski.security.orchestration.account.CompletePurge(
+                accountDeletionSagaStore, deleteAccount, closureAnnouncer, clock);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.orchestration.account.CompensatePurge compensatePurge(
+            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore accountDeletionSagaStore,
+            UserRepository userRepository,
+            com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer closureAnnouncer,
+            Clock clock) {
+        return new com.jrobertgardzinski.security.orchestration.account.CompensatePurge(
+                accountDeletionSagaStore, userRepository, closureAnnouncer, clock);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges compensateOverduePurges(
+            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore accountDeletionSagaStore,
+            UserRepository userRepository,
+            com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer closureAnnouncer,
+            com.jrobertgardzinski.security.config.account.AccountDeletionConfig accountDeletionConfig,
+            Clock clock) {
+        return new com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges(
+                accountDeletionSagaStore, userRepository, closureAnnouncer, accountDeletionConfig, clock);
     }
 }

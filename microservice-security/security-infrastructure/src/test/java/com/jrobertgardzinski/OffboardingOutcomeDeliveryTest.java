@@ -1,6 +1,18 @@
 package com.jrobertgardzinski;
 
+import com.jrobertgardzinski.orchestration.OrchestrationListener;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.security.application.account.AccountDeletionService;
+import com.jrobertgardzinski.security.domain.repository.UserRepository;
+import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
+import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
+import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
+import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
+import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
+import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
 import io.micronaut.configuration.kafka.annotation.ErrorStrategyValue;
 import io.micronaut.configuration.kafka.annotation.KafkaListener;
 import io.micronaut.configuration.kafka.annotation.OffsetStrategy;
@@ -8,6 +20,8 @@ import io.micronaut.json.JsonMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -66,22 +80,33 @@ class OffboardingOutcomeDeliveryTest {
     @Test
     @DisplayName("a failure inside the transaction escapes the handler, so the container sees it")
     void a_failed_transaction_is_not_swallowed() {
-        OffboardingOutcomeListener listener = new OffboardingOutcomeListener(
-                mock(com.jrobertgardzinski.security.application.account.AccountDeletionService.class),
-                new Transactions() {
-                    @Override
-                    public <T> T inTransaction(Supplier<T> work) {
-                        throw new IllegalStateException("could not get a connection");
-                    }
+        // the real road from the handler to the transaction: the service, the runner and the
+        // scenario, with an engine that cannot get a connection
+        Transactions unreachable = new Transactions() {
+            @Override
+            public <T> T inTransaction(Supplier<T> work) {
+                throw new IllegalStateException("could not get a connection");
+            }
 
-                    @Override
-                    public <T> T inReadOnlyTransaction(Supplier<T> work) {
-                        throw new IllegalStateException("could not get a connection");
-                    }
-                },
-                JsonMapper.createDefault(),
-                (outcomeId, outcomeType, at) -> true,
-                java.time.Clock.systemUTC());
+            @Override
+            public <T> T inReadOnlyTransaction(Supplier<T> work) {
+                throw new IllegalStateException("could not get a connection");
+            }
+        };
+        AccountDeletionSagaStore sagas = mock(AccountDeletionSagaStore.class);
+        ClosureAnnouncer announcer = mock(ClosureAnnouncer.class);
+        UserRepository users = mock(UserRepository.class);
+        Clock clock = Clock.systemUTC();
+        OffboardingOutcomeListener listener = new OffboardingOutcomeListener(
+                new AccountDeletionService(
+                        mock(StartAccountDeletion.class),
+                        mock(DeleteAccount.class),
+                        new OrchestrationRunner(unreachable, OrchestrationListener.NONE, messageId -> true),
+                        new CompletePurge(sagas, mock(DeleteAccount.class), announcer, clock),
+                        new CompensatePurge(sagas, users, announcer, clock),
+                        new CompensateOverduePurges(sagas, users, announcer,
+                                new AccountDeletionConfig(Duration.ofMinutes(12), true), clock)),
+                JsonMapper.createDefault());
 
         // driven through the @Topic method, not handle(): the swallow this guards against can sit
         // anywhere between the broker and the work, and the entry point is where the container

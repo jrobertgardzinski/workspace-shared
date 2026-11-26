@@ -1,9 +1,9 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.orchestration.Transactions;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
+import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
+import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
 
 import au.com.dius.pact.consumer.MessagePactBuilder;
 import au.com.dius.pact.consumer.dsl.PactDslJsonBody;
@@ -38,6 +38,10 @@ import static org.mockito.Mockito.verify;
  * run. Now that the id decides whether an outcome has already been acted on, security genuinely
  * DEPENDS on it, and a dependency a consumer relies on belongs in the pact where the producer's
  * build can break on it.
+ *
+ * <p>Since 2026-11-26 the id is the message id the runner's inbox remembers: these tests show the
+ * listener hands it on, the same both times for a re-announcement. That the second one is then
+ * skipped is the runner's promise, proven in {@code AccountDeletionServiceTest} and the library.
  */
 @ExtendWith(PactConsumerTestExt.class)
 @PactTestFor(providerName = "microservice-offboarding", providerType = ProviderType.ASYNCH,
@@ -46,31 +50,27 @@ class OffboardingOutcomeContractTest {
 
     private final AccountDeletionService accountDeletionService = mock(AccountDeletionService.class);
 
+    private static final String PURGED_ID = "6b1f0e6a-2c1e-4f1a-9a3d-0f5a8c2b7e11";
+    private static final String FAILED_ID = "9d2c4b8e-7a10-4c33-8e21-3b6f5d9a0c42";
+
     @org.junit.jupiter.api.BeforeEach
     void theSagaAnswers() {
         // the listener reports what each step led to, so the steps must answer with something
-        org.mockito.Mockito.when(accountDeletionService.completePurge(any(), any()))
-                .thenReturn(new AccountDeletionSaga.Completion.Completed());
-        org.mockito.Mockito.when(accountDeletionService.compensate(any(), any()))
-                .thenReturn(new AccountDeletionSaga.Compensation.Compensated());
+        org.mockito.Mockito.when(accountDeletionService.completePurgeOnce(any(), any(), any()))
+                .thenReturn(new OrchestrationRunner.Delivery.Handled<>(new CompletePurge.Result.Completed()));
+        org.mockito.Mockito.when(accountDeletionService.compensateOnce(any(), any(), any()))
+                .thenReturn(new OrchestrationRunner.Delivery.Handled<>(new CompensatePurge.Result.Compensated()));
     }
-
-    /** Remembers what it was handed, so a re-announcement is recognisable — the real thing is a table. */
-    private final java.util.Set<String> alreadyActedOn = new java.util.HashSet<>();
 
     private final OffboardingOutcomeListener listener = new OffboardingOutcomeListener(
             accountDeletionService,
-            new FakeTransactions(),
-            JsonMapper.createDefault(),
-            (outcomeId, outcomeType, at) -> alreadyActedOn.add(outcomeId),
-            java.time.Clock.fixed(java.time.Instant.parse("2026-07-29T00:00:00Z"),
-                    java.time.ZoneOffset.UTC));
+            JsonMapper.createDefault());
 
     @Pact(consumer = "microservice-security")
     MessagePact portalPurged(MessagePactBuilder builder) {
         return builder.expectsToReceive("a portal content purged announcement")
                 .withContent(new PactDslJsonBody()
-                        .uuid("id", "6b1f0e6a-2c1e-4f1a-9a3d-0f5a8c2b7e11")
+                        .uuid("id", PURGED_ID)
                         .stringValue("type", "PORTAL_CONTENT_PURGED")
                         .stringType("email", "leaver@example.com"))
                 .toPact();
@@ -80,7 +80,7 @@ class OffboardingOutcomeContractTest {
     MessagePact portalPurgeFailed(MessagePactBuilder builder) {
         return builder.expectsToReceive("a portal purge failed announcement")
                 .withContent(new PactDslJsonBody()
-                        .uuid("id", "9d2c4b8e-7a10-4c33-8e21-3b6f5d9a0c42")
+                        .uuid("id", FAILED_ID)
                         .stringValue("type", "PORTAL_PURGE_FAILED")
                         .stringType("email", "leaver@example.com"))
                 .toPact();
@@ -93,25 +93,28 @@ class OffboardingOutcomeContractTest {
         // null: the pact states only the fields this consumer REQUIRES, and the saga id is not one
         // of them — the portal writes it only when the fact it answers carried one. This is the
         // fallback an uncorrelated outcome takes, driven by the contract's own payload.
-        verify(accountDeletionService).completePurge(null, "leaver@example.com");
+        verify(accountDeletionService).completePurgeOnce(PURGED_ID, null, "leaver@example.com");
     }
 
     @Test
     @PactTestFor(pactMethod = "portalPurgeFailed")
     void theFailureAnnouncementRollsTheDeletionBack(List<Message> messages) {
         listener.handle(messages.get(0).contentsAsString());
-        verify(accountDeletionService).compensate(null, "leaver@example.com");
+        verify(accountDeletionService).compensateOnce(FAILED_ID, null, "leaver@example.com");
     }
 
     @Test
     @PactTestFor(pactMethod = "portalPurged")
-    void theSameAnnouncementTwiceIsActedOnOnce(List<Message> messages) {
+    void theSameAnnouncementTwiceIsHandedOnUnderOneId(List<Message> messages) {
         // The sweeper re-publishes an outcome whose first announcement never got its outbox mark,
         // and it does so byte-identically. Acting on it twice used to apply one deletion's verdict
-        // twice; which saga a verdict applies TO is a separate question, answered by the saga id.
+        // twice; the runner's inbox skips the second only because it arrives under the same id.
+        // Which saga a verdict applies TO is a separate question, answered by the saga id.
         listener.handle(messages.get(0).contentsAsString());
         listener.handle(messages.get(0).contentsAsString());
 
-        verify(accountDeletionService, org.mockito.Mockito.times(1)).completePurge(null, "leaver@example.com");
+        verify(accountDeletionService, org.mockito.Mockito.times(2))
+                .completePurgeOnce(PURGED_ID, null, "leaver@example.com");
+        verify(accountDeletionService, org.mockito.Mockito.never()).completePurge(any(), any());
     }
 }

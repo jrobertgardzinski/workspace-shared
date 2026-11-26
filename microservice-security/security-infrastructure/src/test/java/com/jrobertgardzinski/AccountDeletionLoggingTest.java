@@ -1,7 +1,5 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.orchestration.Transactions;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -10,7 +8,10 @@ import com.jrobertgardzinski.security.application.account.AccountDeletionService
 import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.vo.AccountClosure;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
+import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
+import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
+import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
@@ -49,7 +50,6 @@ class AccountDeletionLoggingTest {
 
     private static final String EMAIL = "victim@example.com";
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-07-30T12:00:00Z"), ZoneOffset.UTC);
-    private static final Transactions PASS_THROUGH = new FakeTransactions();
 
     private final List<Logger> loggers = List.of(
             (Logger) LoggerFactory.getLogger(OffboardingOutcomeListener.class),
@@ -73,11 +73,10 @@ class AccountDeletionLoggingTest {
     @DisplayName("the completed-deletion line carries a masked address")
     void completingADeletionDoesNotLogTheAddress() {
         AccountDeletionService accountDeletionService = mock(AccountDeletionService.class);
-        when(accountDeletionService.completePurge(any(), any()))
-                .thenReturn(new AccountDeletionSaga.Completion.Completed());
+        when(accountDeletionService.completePurgeOnce(any(), any(), any()))
+                .thenReturn(new OrchestrationRunner.Delivery.Handled<>(new CompletePurge.Result.Completed()));
 
-        new OffboardingOutcomeListener(accountDeletionService, PASS_THROUGH, JsonMapper.createDefault(),
-                (outcomeId, outcomeType, at) -> true, CLOCK)
+        new OffboardingOutcomeListener(accountDeletionService, JsonMapper.createDefault())
                 .handle("{\"id\":\"" + UUID.randomUUID() + "\",\"type\":\"PORTAL_CONTENT_PURGED\","
                         + "\"email\":\"" + EMAIL + "\",\"sagaId\":\"" + UUID.randomUUID() + "\"}");
 
@@ -88,9 +87,10 @@ class AccountDeletionLoggingTest {
     @DisplayName("the overdue-compensation line carries a masked address")
     void compensatingAnOverdueDeletionDoesNotLogTheAddress() {
         AccountDeletionService accountDeletionService = mock(AccountDeletionService.class);
-        when(accountDeletionService.compensateOverdue()).thenReturn(List.of(EMAIL));
+        when(accountDeletionService.compensateOverdue())
+                .thenReturn(new CompensateOverduePurges.Unlocked(List.of(Email.of(EMAIL))));
 
-        new AccountDeletionTimeouts(accountDeletionService, PASS_THROUGH,
+        new AccountDeletionTimeouts(accountDeletionService,
                 new AccountDeletionConfig(Duration.ofMinutes(5), true)).tick();
 
         assertMasked("no portal outcome in");
@@ -99,7 +99,7 @@ class AccountDeletionLoggingTest {
     @Test
     @DisplayName("the identity-only immediate deletion line carries a masked address")
     void deletingImmediatelyDoesNotLogTheAddress() {
-        AccountDeletionSaga identityOnly = new AccountDeletionSaga(
+        BeginAccountDeletion identityOnly = new BeginAccountDeletion(
                 mock(AccountDeletionSagaStore.class), mock(ClosureAnnouncer.class),
                 mock(DeleteAccount.class), mock(UserRepository.class),
                 new AccountDeletionConfig(Duration.ofMinutes(5), false), CLOCK);

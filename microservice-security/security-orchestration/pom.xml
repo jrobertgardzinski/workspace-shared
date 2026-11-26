@@ -45,6 +45,25 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- the safety net's timeout -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>security-config</artifactId>
+        </dependency>
+        <dependency>
+            <!-- the leaver's identity, in the announcer the tests record -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>user-id</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- the fakes of the use cases' ports (the deletion saga's store) -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>security-usecase</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>com.jrobertgardzinski</groupId>
             <artifactId>password-domain</artifactId>
             <scope>test</scope>

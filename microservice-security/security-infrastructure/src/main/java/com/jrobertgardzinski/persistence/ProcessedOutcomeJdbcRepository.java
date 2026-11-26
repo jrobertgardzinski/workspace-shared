@@ -20,9 +20,9 @@ interface ProcessedOutcomeJdbcRepository extends CrudRepository<ProcessedOutcome
      * consumer group, or a retry racing a re-announcement, must not both act on the same outcome.
      * Under READ COMMITTED the loser blocks on the primary key and then inserts zero rows.
      */
-    @Query("INSERT INTO processed_offboarding_outcomes (id, outcome_type, processed_at)"
-            + " VALUES (:id, :outcomeType, :processedAt) ON CONFLICT (id) DO NOTHING")
-    int claim(String id, String outcomeType, LocalDateTime processedAt);
+    @Query("INSERT INTO processed_offboarding_outcomes (id, processed_at)"
+            + " VALUES (:id, :processedAt) ON CONFLICT (id) DO NOTHING")
+    int claim(String id, LocalDateTime processedAt);
 
     /** Retention: an outcome that can still be re-announced is young; the rest is history. */
     @Query("DELETE FROM processed_offboarding_outcomes WHERE processed_at < :cutoff")
