@@ -33,6 +33,8 @@ This repository holds the kernel as directories: the
 shared libraries (`test-starter`, `config`,
 `email`, `password`, `adjustable-clock`, `infrastructure-micronaut-clock`,
 `infrastructure-spring-outbox`, `transactional-outbox`, `unit-of-work`,
+`orchestration`, `orchestration-test`, `infrastructure-spring-transactions`,
+`infrastructure-micronaut-transactions`,
 `envelope`, `observation`, `user-id`, `voting`, `offline-jwt`), the hexagonal
 Micronaut auth service
 (`microservice-security`), the mail service (`microservice-email`, BCE Quarkus)

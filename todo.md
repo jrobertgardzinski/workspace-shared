@@ -192,20 +192,23 @@ final class InMemoryBroker {
 
 ### 4.1 Moduł główny (tylko JDK)
 
-- [ ] Rodzaje orkiestracji (forma zależy od 5.3), port `Transactions`, `OrchestrationRunner`, port `OrchestrationListener`.
-- [ ] Kontrakt portu `Transactions`: wywołanie w trakcie trwającej transakcji dołącza do niej (tak domyślnie działa Spring), a nie otwiera nowej.
-- [ ] Testy runnera: `AllOrNothing` idzie przez silnik, `StepByStep` nie; listener dostaje nazwę, rodzaj, czas i wynik.
+- [x] Rodzaje orkiestracji (forma zależy od 5.3), port `Transactions`, `OrchestrationRunner`, port `OrchestrationListener`.
+- [x] Kontrakt portu `Transactions`: wywołanie w trakcie trwającej transakcji dołącza do niej (tak domyślnie działa Spring), a nie otwiera nowej.
+- [x] Testy runnera: `AllOrNothing` idzie przez silnik, `StepByStep` nie; listener dostaje nazwę, rodzaj, czas i wynik.
 
 ### 4.2 Moduł springowy [propozycja]
 
-- [ ] Implementacja `Transactions` na `TransactionTemplate`. Zależą od niego tylko moduły `infrastructure`.
+- [x] Implementacja `Transactions` na `TransactionTemplate`. Zależą od niego tylko moduły `infrastructure`.
+- [x] Bliźniak na Micronaucie (werdykt C): `MicronautTransactions` na `TransactionOperations`,
+      moduł `infrastructure-micronaut-transactions`. Oba adaptery tłumaczą wyjątek konfliktu na
+      `VersionConflict` i mają testy na prawdziwym menedżerze transakcji nad H2.
 
 ### 4.3 Moduł testowy [propozycja]
 
-- [ ] Atrapa `Transactions`, która zachowuje się jak prawdziwy silnik (zagnieżdżone wywołanie dołącza do trwającej transakcji) i umie wstrzykiwać awarie: przerwać scenariusz tuż przed zatwierdzeniem albo po k-tym zatwierdzonym kroku.
-- [ ] Repozytorium w pamięci, które umie wycofać zmiany (Pamiątka, 2.2).
-- [ ] Broker zdarzeń w pamięci (Obserwator, 2.6). Atrapa silnika przy zatwierdzeniu przekłada do niego zdarzenia z outboxa w pamięci, a przy wycofaniu je wyrzuca.
-- [ ] Bazowe testy kontraktowe dla obu rodzajów (6.1).
+- [x] Atrapa `Transactions`, która zachowuje się jak prawdziwy silnik (zagnieżdżone wywołanie dołącza do trwającej transakcji) i umie wstrzykiwać awarie: przerwać scenariusz tuż przed zatwierdzeniem albo po k-tym zatwierdzonym kroku.
+- [x] Repozytorium w pamięci, które umie wycofać zmiany (Pamiątka, 2.2).
+- [x] Broker zdarzeń w pamięci (Obserwator, 2.6). Atrapa silnika przy zatwierdzeniu przekłada do niego zdarzenia z outboxa w pamięci, a przy wycofaniu je wyrzuca.
+- [x] Bazowe testy kontraktowe dla obu rodzajów (6.1).
 - [ ] Moduł dołączany tylko do testów (scope test).
 
 ### 4.4 Szkic wersji z interfejsami (wariant 5.3 B; wymaga Javy 21+: sealed i switch ze wzorcami)
@@ -250,7 +253,7 @@ public record OrchestrationRunner(Transactions tx) {
 
 ### 5.3 Jak wymusić wołanie przez runner
 
-- [ ] Wariant A [propozycja]: klasy abstrakcyjne z `protected execute`, a runner w tym samym pakiecie. Pilnuje kompilator. Koszt: orkiestracja zużywa jedyne `extends` i nie może być rekordem. Furtka: podklasa może zmienić `protected` na `public`, ale to widoczny, świadomy ruch.
+- [x] Wariant A [propozycja]: klasy abstrakcyjne z `protected execute`, a runner w tym samym pakiecie. Pilnuje kompilator. Koszt: orkiestracja zużywa jedyne `extends` i nie może być rekordem. Furtka: podklasa może zmienić `protected` na `public`, ale to widoczny, świadomy ruch.
 - [ ] Wariant B: interfejsy jak w 4.4 i reguła ArchUnit, że `execute` woła tylko `OrchestrationRunner`.
 
 ```java
@@ -273,9 +276,9 @@ public abstract non-sealed class StepByStep<I, O> extends Orchestration<I, O> {}
 
 ### 5.5 Trzeci rodzaj: ReadOnly [propozycja: od razu, bo portal głównie się czyta]
 
-- [ ] `ReadOnly` w `permits`, w porcie `Transactions` metoda `inReadOnlyTransaction`, w runnerze nowy `case`.
+- [x] `ReadOnly` w `permits`, w porcie `Transactions` metoda `inReadOnlyTransaction`, w runnerze nowy `case`.
 - [ ] Strażnik przed zapisami: przede wszystkim interfejsy tylko do czytania (2.4). Atrapa dodatkowo rzuca wyjątek przy każdym zapisie, a w produkcji pilnuje tego transakcja tylko do odczytu.
-- [ ] Nazwa `ReadOnly`, nie `Query`, bo w `infrastructure` zderzyłaby się ze springowym `@Query`.
+- [x] Nazwa `ReadOnly`, nie `Query`, bo w `infrastructure` zderzyłaby się ze springowym `@Query`.
 - [ ] Licznik wyświetleń poza `ReadOnly`: liczyć zdarzeniem, nie zapisem przy każdym wyświetleniu.
 
 ```java
@@ -295,8 +298,8 @@ case ReadOnly<I, O> r -> tx.inReadOnlyTransaction(() -> r.execute(input));
 ### 5.6 Konflikty współbieżne [propozycja]
 
 - [ ] Pole wersji w agregatach (blokowanie optymistyczne, optimistic locking): przy zapisie baza sprawdza, czy nikt nie zmienił danych w międzyczasie.
-- [ ] Adapter springowy tłumaczy wyjątek konfliktu ze Springa/JPA na własny wyjątek warstwy `orchestration` (np. `VersionConflict`; nie `ConcurrentModificationException`, bo taki jest już w `java.util`).
-- [ ] Runner przy konflikcie sam ponawia całe `AllOrNothing`, z limitem prób. To bezpieczne, bo w środku nie ma efektów poza bazą (1.6), więc powtórka nie zostawia śladów na zewnątrz.
+- [x] Adapter springowy tłumaczy wyjątek konfliktu ze Springa/JPA na własny wyjątek warstwy `orchestration` (np. `VersionConflict`; nie `ConcurrentModificationException`, bo taki jest już w `java.util`).
+- [x] Runner przy konflikcie sam ponawia całe `AllOrNothing`, z limitem prób. To bezpieczne, bo w środku nie ma efektów poza bazą (1.6), więc powtórka nie zostawia śladów na zewnątrz.
 
 ### 5.7 Kto wrzuca zdarzenia do outboxa [propozycja]
 
@@ -305,7 +308,7 @@ case ReadOnly<I, O> r -> tx.inReadOnlyTransaction(() -> r.execute(input));
 
 ### 5.8 Skrzynka odbiorcza (inbox) w runnerze [propozycja]
 
-- [ ] Outbox dostarcza co najmniej raz (at-least-once), więc ten sam krok może przyjść dwa razy. Runner w tej samej transakcji co krok zapisuje identyfikator wiadomości, a duplikat pomija.
+- [x] Outbox dostarcza co najmniej raz (at-least-once), więc ten sam krok może przyjść dwa razy. Runner w tej samej transakcji co krok zapisuje identyfikator wiadomości, a duplikat pomija.
 - [ ] Dotyczy kroków `AllOrNothing`: nie mają efektów poza bazą, więc pominięcie duplikatu w bazie w pełni wystarcza.
 
 ### 5.9 Kolejność zdarzeń [propozycja]
@@ -319,8 +322,8 @@ case ReadOnly<I, O> r -> tx.inReadOnlyTransaction(() -> r.execute(input));
 
 ### 5.11 Runner jako łańcuch pośredników [propozycja]
 
-- [ ] Transakcja, tryb tylko do odczytu, metryki, inbox i ponawianie przy konflikcie wersji jako osobne ogniwa (Łańcuch zobowiązań, Chain of Responsibility, z dekoratorami; działa jak filtry w Springu).
-- [ ] Każde ogniwo ma jedno zadanie i własny test, a runner nie rośnie w klasę, która robi wszystko (god class).
+- [x] Transakcja, tryb tylko do odczytu, metryki, inbox i ponawianie przy konflikcie wersji jako osobne ogniwa (Łańcuch zobowiązań, Chain of Responsibility, z dekoratorami; działa jak filtry w Springu).
+- [x] Każde ogniwo ma jedno zadanie i własny test, a runner nie rośnie w klasę, która robi wszystko (god class).
 
 ## 6. Testy
 
@@ -328,9 +331,9 @@ case ReadOnly<I, O> r -> tx.inReadOnlyTransaction(() -> r.execute(input));
 
 Wspólne, w module testowym (4.3). Każda orkiestracja danego rodzaju musi je przejść.
 
-- [ ] `AllOrNothing`: atrapa przerywa scenariusz tuż przed zatwierdzeniem, a test sprawdza, że repozytoria, outbox i broker wróciły do stanu sprzed scenariusza.
-- [ ] `StepByStep`: atrapa najpierw liczy kroki w zwykłym przebiegu, a potem przerywa scenariusz po każdym kolejnym kroku (wstrzykiwanie awarii, fault injection). Po każdym przerwaniu test odpala naprawę (ponowienie, `resume` albo sprzątanie) i sprawdza, że stan jest spójny: wszystko zrobione albo nic.
-- [ ] `StepByStep`: każdy krok wykonany dwa razy daje ten sam wynik (idempotencja).
+- [x] `AllOrNothing`: atrapa przerywa scenariusz tuż przed zatwierdzeniem, a test sprawdza, że repozytoria, outbox i broker wróciły do stanu sprzed scenariusza.
+- [x] `StepByStep`: atrapa najpierw liczy kroki w zwykłym przebiegu, a potem przerywa scenariusz po każdym kolejnym kroku (wstrzykiwanie awarii, fault injection). Po każdym przerwaniu test odpala naprawę (ponowienie, `resume` albo sprzątanie) i sprawdza, że stan jest spójny: wszystko zrobione albo nic.
+- [x] `StepByStep`: każdy krok wykonany dwa razy daje ten sam wynik (idempotencja).
 
 ### 6.2 Testy scenariuszy (na atrapie)
 

@@ -42,6 +42,12 @@
         <module>observation</module>
         <module>envelope</module>
         <module>unit-of-work</module>
+        <!-- the orchestration layer: the kinds, the Transactions port and the runner; its test
+             doubles and contracts; the port on Spring and on Micronaut -->
+        <module>orchestration</module>
+        <module>orchestration-test</module>
+        <module>infrastructure-spring-transactions</module>
+        <module>infrastructure-micronaut-transactions</module>
         <module>account-closure</module>
         <module>user-id</module>
         <module>test-starter</module>
