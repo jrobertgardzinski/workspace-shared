@@ -184,7 +184,8 @@ final class InMemoryBroker {
 
 ## 3. Migracja nazw (uwaga na kolejność)
 
-- [ ] Stary `system` (małe, jednokrokowe use case'y) przemianować na `usecase`. To **nie** jest nowy `orchestration`.
+- [x] Stary `system` (małe, jednokrokowe use case'y) przemianować na `usecase`. To **nie** jest nowy `orchestration`.
+      Security: `security-system` → `security-usecase` (2026-11-26). Memes: czeka.
 - [ ] Orkiestracje z `application` przenieść do nowej warstwy `orchestration`.
 - [ ] Porty repozytoriów przenieść zgodnie z decyzją 5.1.
 
@@ -350,10 +351,14 @@ Wspólne, w module testowym (4.3). Każda orkiestracja danego rodzaju musi je pr
 
 ## 7. Pilnowanie architektury [propozycja]
 
-- [ ] Maven Enforcer (bannedDependencies): Spring dozwolony tylko w modułach `infrastructure`.
+- [x] Maven Enforcer (bannedDependencies): Spring dozwolony tylko w modułach `infrastructure`.
+      Security: Micronaut, Spring i Quarkus zakazane poza `security-infrastructure` (property
+      `framework.allowed`). Memes: czeka.
 - [ ] ArchUnit: `AllOrNothing` zależy tylko od portów bazodanowych i use case'ów, bez silnika `Transactions` (5.10).
-- [ ] ArchUnit: `ReadOnly` zależy tylko od interfejsów do czytania (2.4).
-- [ ] ArchUnit: orkiestracja nie zależy od innej orkiestracji (1.9).
+      Security: „bez silnika” stoi (`ScenarioRulesTest`). Lista dozwolonych czeka na podział portów z 5.1.
+- [x] ArchUnit: `ReadOnly` zależy tylko od interfejsów do czytania (2.4).
+      Security: żaden `ReadOnly` nie bierze klasy `*Writer`; reguła ożyje z pierwszym `ReadOnly`.
+- [x] ArchUnit: orkiestracja nie zależy od innej orkiestracji (1.9). Security: `ScenarioRulesTest`.
 - [ ] ArchUnit: `AllOrNothing` używa repozytoriów tylko z jednego modułu.
 - [ ] ArchUnit, tylko w wariancie 5.3 B: `execute` woła tylko `OrchestrationRunner`.
 - [ ] Wygenerować mapę granic: dla każdej `AllOrNothing` lista repozytoriów, których dotyka. Każda para repozytoriów z dwóch różnych serwisów to saga do napisania.

@@ -138,9 +138,13 @@ domain (model + rules)         <- pure business rules, zero technology
   `InMemoryCollectionStore` (tests). Swap the adapter → change the technology without
   touching the logic.
 
-`microservice-security` slices this even finer, into **six layer-modules**:
-`security-domain` → `security-config` → `security-system` → `security-application` →
-`security-infrastructure` → `security-ui`. The **config** layer is a project
+`microservice-security` slices this even finer, into **seven layer-modules**:
+`security-domain` → `security-config` → `security-usecase` → `security-orchestration` →
+`security-application` → `security-infrastructure` → `security-ui`. The **usecase** layer
+holds the small, one-step use cases; the **orchestration** layer holds the scenarios built from
+them, each one `AllOrNothing`, `StepByStep` or `ReadOnly`, run only through the
+`OrchestrationRunner` of the kernel's `orchestration` library, which decides what commits
+together (since 2026-11-26; the move is under way, see the workspace `todo.md`). The **config** layer is a project
 peculiarity: all the "knobs" (limits, TTLs, policies) are **framework-free records** in
 `security-config`; the infrastructure only binds properties onto them. That makes the
 configuration unit-testable.
