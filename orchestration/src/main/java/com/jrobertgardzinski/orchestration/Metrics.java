@@ -4,22 +4,21 @@ import java.time.Duration;
 import java.util.function.Supplier;
 
 /** Tells the {@link OrchestrationListener} how every run ended and how long it took. */
-final class MetricsLink implements Link {
+final class Metrics {
 
-    private static final System.Logger LOG = System.getLogger(MetricsLink.class.getName());
+    private static final System.Logger LOG = System.getLogger(Metrics.class.getName());
 
     private final OrchestrationListener listener;
 
-    MetricsLink(OrchestrationListener listener) {
+    Metrics(OrchestrationListener listener) {
         this.listener = listener;
     }
 
-    @Override
-    public <R> R around(Orchestration<?, ?> orchestration, Supplier<R> rest) {
+    <R> R around(Orchestration<?, ?> orchestration, Supplier<R> run) {
         long start = System.nanoTime();
         R answer;
         try {
-            answer = rest.get();
+            answer = run.get();
         } catch (RuntimeException failure) {
             tell(orchestration, start, failure.getClass().getSimpleName(), true);
             throw failure;

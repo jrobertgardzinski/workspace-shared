@@ -26,8 +26,7 @@ class EventChainTest {
     private final OrchestrationRunner runner = new OrchestrationRunner(
             transactions,
             OrchestrationListener.NONE,
-            inbox,
-            OrchestrationRunner.DEFAULT_ATTEMPTS_ON_CONFLICT);
+            inbox);
     private final int[] moderations = new int[1];
 
     {

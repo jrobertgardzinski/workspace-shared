@@ -37,6 +37,35 @@ cała sekcja 5 i punkty A–E przyjęte według rekomendacji:
 - 5.8–5.11: tak. Skrzynka odbiorcza powstaje w libce, a w serwisie podłącza się ją tam, gdzie
   orkiestrację odpala wiadomość.
 
+### 0.1 Rodzaj trzyma obietnicę sam (2026-11-26, po południu) [czeka na przegląd]
+
+Właściciel o libce: „ten kod jest chujowy. Nie rozumiem istnienia `AllOrNothing`. On robi za
+tag?!”. Robił: trzy puste klasy, a to, co obiecują, siedziało w dwóch `switch`-ach po typie
+w ogniwach runnera (`TransactionLink`, `ConflictRetryLink`) i w trzecim w `Orchestration.kind()`.
+Odwraca to 2.2 i 5.11, przyjęte wcześniej hurtem („Jak nie to działaj!”):
+
+```java
+public abstract non-sealed class AllOrNothing<I, O> extends Orchestration<I, O> {
+    @Override
+    final O run(Transactions transactions, I input) {   // package-private: woła tylko runner
+        return inOneTransaction(transactions, () -> execute(input));  // + ponowienie przy VersionConflict
+    }
+}
+
+public <I, O> O run(Orchestration<I, O> orchestration, I input) {   // runner
+    return metrics.around(orchestration, () -> orchestration.run(transactions, input));
+}
+```
+
+- Metoda szablonowa (2.2) bez minusa, który ją wtedy odrzucił: silnik przychodzi argumentem od
+  runnera, nie konstruktorem scenariusza, więc 5.10 dalej stoi (scenariusz silnika nie widzi).
+- Ogniwa (5.11) zniknęły: transakcja, ponowienie i inbox to obietnica `AllOrNothing`, więc
+  w runnerze zostały same metryki, a łańcuch z jednego ogniwa nie ma sensu.
+- Limit prób przy konflikcie to stała `AllOrNothing` (3). Parametr konstruktora runnera wypadł,
+  bo nikt w posiadłości nie podawał innej wartości niż domyślna.
+- Enum `Kind` został tylko dla metryk (tag `kind` w Micrometerze); każdy rodzaj zwraca swoją
+  stałą z `final kind()`, bez `switch`-a.
+
 ## 1. Ustalenia
 
 1. Biblioteka (np. password) ma 3 warstwy: `domain` → `config` → `usecase`.
@@ -59,9 +88,8 @@ Każdy element warstwy `orchestration` coś obiecuje. Tabela mówi, który wzorz
 | Element | Obietnica | Wzorzec | Kto pilnuje |
 |---|---|---|---|
 | `OrchestrationRunner` | jedno wejście do wszystkich orkiestracji | Mediator | kompilator (5.3 A) albo ArchUnit (5.3 B) |
-| `sealed` + `switch` w runnerze | każdy rodzaj obsłużony wszędzie | Odwiedzający (Visitor) w nowoczesnej formie | kompilator |
-| ogniwa runnera | jedno zadanie na ogniwo | Łańcuch zobowiązań (Chain of Responsibility) | testy ogniw |
-| `AllOrNothing` | wszystko albo nic | runner (alternatywa: Metoda szablonowa, Template Method) | runner |
+| `sealed` + metody abstrakcyjne rodzaju | każdy rodzaj trzyma swoją obietnicę | polimorfizm (do 0.1: Odwiedzający przez `switch`) | kompilator |
+| `AllOrNothing` | wszystko albo nic | Metoda szablonowa (Template Method), `final run` (0.1) | kompilator |
 | atrapa repozytorium | wycofanie zmian w testach | Pamiątka (Memento) | testy |
 | `StepByStep` z wznawianiem | wznowienie po awarii, kompensacje | Polecenie (Command) + Pamiątka (Memento) + Metoda szablonowa | testy kontraktowe (6.1) |
 | `ReadOnly` | zero zapisów | osobne interfejsy do czytania i pisania (ISP); alternatywa: Pełnomocnik ochronny (Protection Proxy) | ArchUnit (ISP) albo wyjątek w działaniu (Proxy) |
@@ -70,13 +98,13 @@ Każdy element warstwy `orchestration` coś obiecuje. Tabela mówi, który wzorz
 ### 2.1 Runner
 
 - Mediator: aplikacja nie woła orkiestracji bezpośrednio, tylko prosi o to runner. Dzięki temu transakcja, metryki i inbox działają zawsze.
-- Odwiedzający (Visitor): w GoF wymusza, żeby każda operacja obsłużyła każdy typ z zamkniętej hierarchii. Tu robi to `sealed` + `switch`: dopisanie nowego rodzaju do `permits` psuje kompilację każdego `switch`, który go nie obsługuje.
-- Łańcuch zobowiązań (Chain of Responsibility): ogniwa runnera (5.11).
+- ~~Odwiedzający (Visitor) przez `sealed` + `switch`~~ i ~~Łańcuch zobowiązań (5.11)~~: zastąpione 0.1. Rodzaj ma abstrakcyjne `run` i `kind`, więc nowy rodzaj bez nich się nie skompiluje, a `switch` po typie nie jest potrzebny.
 - Obserwator (Observer): `OrchestrationListener` to słuchacz, którego runner powiadamia o każdym przebiegu (1.10).
 
 ### 2.2 AllOrNothing
 
-- Domyślnie transakcję otwiera runner, z zewnątrz.
+- Od 0.1: transakcję otwiera sam `AllOrNothing`, w metodzie `final run`, a silnik dostaje od runnera argumentem. Poniżej pierwotna ocena, której minus ten kształt omija.
+- ~~Domyślnie transakcję otwiera runner, z zewnątrz.~~
 - Alternatywa: Metoda szablonowa (Template Method). Klasa bazowa ma metodę wejściową `final`, która otwiera transakcję i woła abstrakcyjne `doExecute`, a podklasa wypełnia tylko środek. Minus: każda podklasa musi wtedy przekazać silnik `Transactions` w konstruktorze, co kłóci się z 5.10 (`AllOrNothing` nie widzi silnika). Dlatego runner wygrywa.
 - Pamiątka (Memento) w atrapie: repozytorium w pamięci robi migawkę stanu przed scenariuszem i przywraca ją przy błędzie. Tak działa wycofanie zmian w testach.
 
@@ -131,12 +159,12 @@ abstract class ResumableSteps<C> {
 Tak wygląda publikacja mema, jeśli przyjmiesz propozycje 5.2, 5.7, 5.8, 5.9 i 5.11:
 
 1. Kontroler w `application` tłumaczy żądanie HTTP na polecenie w języku domeny i prosi runner o wykonanie `PublishMeme`.
-2. Runner (Mediator) przepuszcza je przez ogniwa: metryki, potem transakcja.
+2. Runner (Mediator) mierzy przebieg i podaje silnik rodzajowi; `AllOrNothing` otwiera transakcję (0.1).
 3. `PublishMeme` (`AllOrNothing`) woła use case'y z biblioteki (np. sprawdzenie tagów wobec polityki) i repozytoria.
 4. Repozytorium przy zapisie mema dopisuje do outboxa zdarzenie `MemePublished`, w tej samej transakcji.
 5. Transakcja się zatwierdza: mem i zdarzenie trafiają do bazy razem albo wcale.
 6. Przekaźnik outboxa w `infrastructure` wysyła `MemePublished` do Kafki z kluczem równym id mema.
-7. Konsument w `infrastructure` prosi runner o następny krok, np. moderację. Ogniwo inbox pomija duplikat, jeśli zdarzenie przyszło drugi raz.
+7. Konsument w `infrastructure` prosi runner o następny krok, np. moderację (`runOnce`). Inbox pomija duplikat, jeśli zdarzenie przyszło drugi raz.
 
 W testach kroki 6 i 7 zastępuje broker w pamięci (2.6).
 
@@ -324,7 +352,7 @@ case ReadOnly<I, O> r -> tx.inReadOnlyTransaction(() -> r.execute(input));
 - [ ] `AllOrNothing` widzi tylko porty bazodanowe i use case'y, a silnika `Transactions` nie widzi wcale. Wtedy nie ma jak zrobić kroku poza transakcją otwartą przez runner.
 - [ ] To lista dozwolonych (allowlist), a nie zakazanych: nowy rodzaj portu jest zablokowany, dopóki ktoś świadomie go nie dopuści. Pilnuje ArchUnit (sekcja 7).
 
-### 5.11 Runner jako łańcuch pośredników [propozycja]
+### 5.11 Runner jako łańcuch pośredników [propozycja] — ODWRÓCONE 2026-11-26, zob. 0.1
 
 - [x] Transakcja, tryb tylko do odczytu, metryki, inbox i ponawianie przy konflikcie wersji jako osobne ogniwa (Łańcuch zobowiązań, Chain of Responsibility, z dekoratorami; działa jak filtry w Springu).
 - [x] Każde ogniwo ma jedno zadanie i własny test, a runner nie rośnie w klasę, która robi wszystko (god class).
