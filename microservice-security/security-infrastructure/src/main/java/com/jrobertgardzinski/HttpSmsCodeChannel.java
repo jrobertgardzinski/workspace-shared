@@ -2,7 +2,7 @@ package com.jrobertgardzinski;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.jrobertgardzinski.security.system.mfa.CodeChannel;
+import com.jrobertgardzinski.security.usecase.mfa.CodeChannel;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.annotation.Value;

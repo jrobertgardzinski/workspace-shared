@@ -3,9 +3,9 @@ package com.jrobertgardzinski.security.application.verification;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
-import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
-import com.jrobertgardzinski.security.system.verification.RequestEmailVerification;
-import com.jrobertgardzinski.security.system.verification.VerifyEmail;
+import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
+import com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification;
+import com.jrobertgardzinski.security.usecase.verification.VerifyEmail;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

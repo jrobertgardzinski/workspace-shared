@@ -5,10 +5,10 @@ import com.jrobertgardzinski.security.domain.vo.ActiveSession;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.SessionRefreshRequest;
 import com.jrobertgardzinski.security.domain.vo.token.RefreshToken;
-import com.jrobertgardzinski.security.system.session.ListActiveSessions;
-import com.jrobertgardzinski.security.system.session.Logout;
-import com.jrobertgardzinski.security.system.session.RefreshSession;
-import com.jrobertgardzinski.security.system.session.RevokeAllSessions;
+import com.jrobertgardzinski.security.usecase.session.ListActiveSessions;
+import com.jrobertgardzinski.security.usecase.session.Logout;
+import com.jrobertgardzinski.security.usecase.session.RefreshSession;
+import com.jrobertgardzinski.security.usecase.session.RevokeAllSessions;
 
 import java.util.List;
 

@@ -1,13 +1,13 @@
 package com.jrobertgardzinski.security.application.feature.mfa;
 
-import com.jrobertgardzinski.security.system.mfa.CapturingCodeChannel;
+import com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.domain.repository.FakeAuthenticationBlockRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeRejectedAuthenticationRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
-import com.jrobertgardzinski.security.system.mfa.FakeEnrolmentChallengeStore;
-import com.jrobertgardzinski.security.system.mfa.FakePendingAuthenticationStore;
+import com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore;
+import com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationStore;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.password.domain.HashedPassword;
@@ -24,12 +24,12 @@ import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
 import com.jrobertgardzinski.security.domain.vo.Source;
-import com.jrobertgardzinski.security.system.authentication.Authentication;
-import com.jrobertgardzinski.security.system.authentication.AuthenticationFactory;
-import com.jrobertgardzinski.security.system.authentication.ContinueAuthentication;
-import com.jrobertgardzinski.security.system.mfa.CodeFactor;
-import com.jrobertgardzinski.security.system.mfa.EnrolFactor;
-import com.jrobertgardzinski.security.system.mfa.FactorRegistry;
+import com.jrobertgardzinski.security.usecase.authentication.Authentication;
+import com.jrobertgardzinski.security.usecase.authentication.AuthenticationFactory;
+import com.jrobertgardzinski.security.usecase.authentication.ContinueAuthentication;
+import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
+import com.jrobertgardzinski.security.usecase.mfa.EnrolFactor;
+import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -72,28 +72,28 @@ public class MfaSteps {
             registry, enrolmentStore,
             // the scenarios enrol past the gate, with the type already in hand
             new com.jrobertgardzinski.security.application.OneShotElevations());
-    private final com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment confirmEnrolment =
-            new com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment(registry, enrolledFactors, enrolmentStore);
-    private final com.jrobertgardzinski.security.system.mfa.MfaChain mfaChain =
-            new com.jrobertgardzinski.security.system.mfa.MfaChain(registry, ChallengeCodeConfig.withDefaults(),
+    private final com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment confirmEnrolment =
+            new com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment(registry, enrolledFactors, enrolmentStore);
+    private final com.jrobertgardzinski.security.usecase.mfa.MfaChain mfaChain =
+            new com.jrobertgardzinski.security.usecase.mfa.MfaChain(registry, ChallengeCodeConfig.withDefaults(),
                     enrolledFactors, raw -> "hash:" + raw, clock, 10);
-    private final com.jrobertgardzinski.security.system.mfa.GenerateRecoveryCodes generateRecoveryCodes =
-            new com.jrobertgardzinski.security.system.mfa.GenerateRecoveryCodes(
+    private final com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes generateRecoveryCodes =
+            new com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes(
                     enrolledFactors, raw -> "hash:" + raw,
                     com.jrobertgardzinski.security.config.mfa.RecoveryCodeConfig.withDefaults(),
                     new com.jrobertgardzinski.security.application.OneShotElevations());
 
     private final AuthenticationFactory.AuthenticationUseCases useCases = AuthenticationFactory.assemble(
             users, rejections, blocks, sessions,
-            new com.jrobertgardzinski.security.system.password.VerifyPassword(users, hashAlgorithm),
+            new com.jrobertgardzinski.security.usecase.password.VerifyPassword(users, hashAlgorithm),
             BruteForceConfig.builder().build(), SESSION_TOKENS_CONFIG, clock,
             () -> 5, AccessTokenMintPort.RANDOM,
             enrolledFactors,
             mfaChain,
             pendingStore,
-            new com.jrobertgardzinski.security.system.mfa.OpenMfaChain(mfaChain, pendingStore),
+            new com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain(mfaChain, pendingStore),
             // the scenarios drive the use cases with requests already built, past the window
-            new com.jrobertgardzinski.security.system.throttle.SourceThrottle(0, java.time.Duration.ofMinutes(15), clock));
+            new com.jrobertgardzinski.security.usecase.throttle.SourceThrottle(0, java.time.Duration.ofMinutes(15), clock));
     private final Authentication authentication = useCases.authentication();
     private final ContinueAuthentication continueAuthentication = useCases.continueAuthentication();
 
@@ -113,9 +113,9 @@ public class MfaSteps {
     @Given("the USER has enrolled the e-mail FACTOR")
     public void enrolledEmailFactor() {
         enrolFactor.execute(new Caller(Email.of(email)), FactorType.EMAIL_CODE, email);
-        com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment.Result result =
+        com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment.Result result =
                 confirmEnrolment.execute(new Caller(Email.of(email)), FactorType.EMAIL_CODE, mailedCode());
-        assertInstanceOf(com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment.Result.Enrolled.class, result,
+        assertInstanceOf(com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment.Result.Enrolled.class, result,
                 "failed to seed the e-mail factor");
     }
 

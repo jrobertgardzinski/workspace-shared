@@ -8,12 +8,12 @@ import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.domain.vo.Role;
-import com.jrobertgardzinski.security.system.identity.DisplayNames;
-import com.jrobertgardzinski.security.system.identity.DescribeCaller;
-import com.jrobertgardzinski.security.system.mfa.MfaCompliance;
-import com.jrobertgardzinski.security.system.roles.BootstrapAdmins;
-import com.jrobertgardzinski.security.system.roles.RequireRole;
-import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
+import com.jrobertgardzinski.security.usecase.identity.DisplayNames;
+import com.jrobertgardzinski.security.usecase.identity.DescribeCaller;
+import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
+import com.jrobertgardzinski.security.usecase.roles.BootstrapAdmins;
+import com.jrobertgardzinski.security.usecase.roles.RequireRole;
+import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

@@ -1,8 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.passwordreset.PasswordResetService;
-import com.jrobertgardzinski.security.system.passwordreset.RequestPasswordReset;
-import com.jrobertgardzinski.security.system.passwordreset.ResetPassword;
+import com.jrobertgardzinski.security.usecase.passwordreset.RequestPasswordReset;
+import com.jrobertgardzinski.security.usecase.passwordreset.ResetPassword;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;

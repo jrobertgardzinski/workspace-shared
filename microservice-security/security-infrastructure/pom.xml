@@ -17,7 +17,7 @@
         </dependency>
         <dependency>
             <groupId>com.jrobertgardzinski</groupId>
-            <artifactId>security-system</artifactId>
+            <artifactId>security-usecase</artifactId>
         </dependency>
         <dependency>
             <groupId>com.jrobertgardzinski</groupId>

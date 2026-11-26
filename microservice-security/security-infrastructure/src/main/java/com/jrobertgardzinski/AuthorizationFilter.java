@@ -2,7 +2,7 @@ package com.jrobertgardzinski;
 
 
 import com.jrobertgardzinski.security.application.authorization.AuthorizationService;
-import com.jrobertgardzinski.security.system.authorization.Authorize;
+import com.jrobertgardzinski.security.usecase.authorization.Authorize;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;

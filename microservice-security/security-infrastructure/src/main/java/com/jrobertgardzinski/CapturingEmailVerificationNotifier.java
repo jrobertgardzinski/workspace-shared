@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.email.domain.Email;
-import com.jrobertgardzinski.security.system.verification.EmailVerificationNotifier;
+import com.jrobertgardzinski.security.usecase.verification.EmailVerificationNotifier;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
 import io.micronaut.context.annotation.Requires;
 import jakarta.inject.Singleton;

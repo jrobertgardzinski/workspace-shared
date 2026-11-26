@@ -4,8 +4,8 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
-import com.jrobertgardzinski.security.system.passwordreset.RequestPasswordReset;
-import com.jrobertgardzinski.security.system.passwordreset.ResetPassword;
+import com.jrobertgardzinski.security.usecase.passwordreset.RequestPasswordReset;
+import com.jrobertgardzinski.security.usecase.passwordreset.ResetPassword;
 
 /**
  * The bridge for a forgotten password: asking for the link, and setting a new password with the

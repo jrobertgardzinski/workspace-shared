@@ -2,9 +2,9 @@ package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.persistence.OutboxAppender;
-import com.jrobertgardzinski.security.system.verification.EmailVerificationNotifier;
-import com.jrobertgardzinski.security.system.passwordreset.PasswordResetNotifier;
-import com.jrobertgardzinski.security.system.registration.RegistrationNoticeNotifier;
+import com.jrobertgardzinski.security.usecase.verification.EmailVerificationNotifier;
+import com.jrobertgardzinski.security.usecase.passwordreset.PasswordResetNotifier;
+import com.jrobertgardzinski.security.usecase.registration.RegistrationNoticeNotifier;
 import com.jrobertgardzinski.security.domain.vo.token.AbstractToken;
 import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.annotation.Requires;

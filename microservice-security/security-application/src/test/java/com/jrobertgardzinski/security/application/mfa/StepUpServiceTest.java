@@ -13,16 +13,16 @@ import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorReposi
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
-import com.jrobertgardzinski.security.system.mfa.CapturingCodeChannel;
-import com.jrobertgardzinski.security.system.mfa.CodeFactor;
-import com.jrobertgardzinski.security.system.mfa.ContinueStepUp;
-import com.jrobertgardzinski.security.system.mfa.FactorRegistry;
-import com.jrobertgardzinski.security.system.mfa.MfaChain;
-import com.jrobertgardzinski.security.system.mfa.PresentProof;
-import com.jrobertgardzinski.security.system.mfa.StepUp;
-import com.jrobertgardzinski.security.system.mfa.StepUpStore;
-import com.jrobertgardzinski.security.system.password.VerifyPassword;
-import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
+import com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel;
+import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
+import com.jrobertgardzinski.security.usecase.mfa.ContinueStepUp;
+import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
+import com.jrobertgardzinski.security.usecase.mfa.MfaChain;
+import com.jrobertgardzinski.security.usecase.mfa.PresentProof;
+import com.jrobertgardzinski.security.usecase.mfa.StepUp;
+import com.jrobertgardzinski.security.usecase.mfa.StepUpStore;
+import com.jrobertgardzinski.security.usecase.password.VerifyPassword;
+import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

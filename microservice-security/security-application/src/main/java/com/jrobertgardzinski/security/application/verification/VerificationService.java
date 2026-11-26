@@ -3,8 +3,8 @@ package com.jrobertgardzinski.security.application.verification;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
-import com.jrobertgardzinski.security.system.verification.RequestEmailVerification;
-import com.jrobertgardzinski.security.system.verification.VerifyEmail;
+import com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification;
+import com.jrobertgardzinski.security.usecase.verification.VerifyEmail;
 
 /**
  * The bridge for proving that an address is one's own: asking for the link, and presenting the

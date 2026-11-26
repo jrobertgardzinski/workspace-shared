@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.federation.FederationService;
-import com.jrobertgardzinski.security.system.federation.FederatedSignIn;
+import com.jrobertgardzinski.security.usecase.federation.FederatedSignIn;
 import com.jrobertgardzinski.security.config.oauth.OauthProviderSettings;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.http.HttpRequest;

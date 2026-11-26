@@ -2,7 +2,7 @@ package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.email.config.EmailPolicy;
 import com.jrobertgardzinski.security.application.account.AccountService;
-import com.jrobertgardzinski.security.system.account.RequestEmailChange;
+import com.jrobertgardzinski.security.usecase.account.RequestEmailChange;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;

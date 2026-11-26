@@ -6,7 +6,7 @@ import com.jrobertgardzinski.identity.UserId;
 import com.jrobertgardzinski.password.domain.HashedPassword;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.vo.DisplayName;
-import com.jrobertgardzinski.security.system.identity.DisplayNames;
+import com.jrobertgardzinski.security.usecase.identity.DisplayNames;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -23,7 +23,7 @@ public class DisplayNamesSteps {
     private final DisplayNames displayNames = new DisplayNames(
             users,
             // the scenarios ask with ids already in hand, past the stranger's window
-            new com.jrobertgardzinski.security.system.throttle.SourceThrottle(
+            new com.jrobertgardzinski.security.usecase.throttle.SourceThrottle(
                     0, java.time.Duration.ofMinutes(1), java.time.Clock.systemUTC()));
     private final UserId nobody = UserId.random();
     private Map<UserId, DisplayName> answer;

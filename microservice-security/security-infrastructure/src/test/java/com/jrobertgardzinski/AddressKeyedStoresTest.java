@@ -15,8 +15,8 @@ import com.jrobertgardzinski.security.domain.vo.token.RefreshToken;
 import com.jrobertgardzinski.security.domain.vo.token.expiration.RefreshTokenExpiration;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
-import com.jrobertgardzinski.security.system.account.ConfirmEmailChange;
-import com.jrobertgardzinski.security.system.account.DeleteAccount;
+import com.jrobertgardzinski.security.usecase.account.ConfirmEmailChange;
+import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
 

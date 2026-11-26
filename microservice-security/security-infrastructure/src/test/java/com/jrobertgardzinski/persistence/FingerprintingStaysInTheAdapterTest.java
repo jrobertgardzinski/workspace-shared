@@ -37,7 +37,7 @@ class FingerprintingStaysInTheAdapterTest {
 
     private static final List<Path> LAYERS_BELOW_INFRASTRUCTURE = List.of(
             Path.of("../security-domain/src/main/java"),
-            Path.of("../security-system/src/main/java"));
+            Path.of("../security-usecase/src/main/java"));
 
     @Test
     void no_layer_below_infrastructure_mentions_how_the_account_is_stored() throws IOException {

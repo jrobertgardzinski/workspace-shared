@@ -15,11 +15,11 @@ import com.jrobertgardzinski.security.domain.repository.FakeMailedLinkRepository
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
-import com.jrobertgardzinski.security.system.account.ChangePassword;
-import com.jrobertgardzinski.security.system.account.ConfirmEmailChange;
-import com.jrobertgardzinski.security.system.account.RequestEmailChange;
-import com.jrobertgardzinski.security.system.password.VerifyPassword;
-import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
+import com.jrobertgardzinski.security.usecase.account.ChangePassword;
+import com.jrobertgardzinski.security.usecase.account.ConfirmEmailChange;
+import com.jrobertgardzinski.security.usecase.account.RequestEmailChange;
+import com.jrobertgardzinski.security.usecase.password.VerifyPassword;
+import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

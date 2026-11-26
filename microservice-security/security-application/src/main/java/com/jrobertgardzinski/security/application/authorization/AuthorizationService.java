@@ -2,8 +2,8 @@ package com.jrobertgardzinski.security.application.authorization;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
-import com.jrobertgardzinski.security.system.authorization.Authorize;
-import com.jrobertgardzinski.security.system.mfa.MfaCompliance;
+import com.jrobertgardzinski.security.usecase.authorization.Authorize;
+import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
 
 /**
  * The bridge for the question in front of every protected resource: whose request is this, and

@@ -5,7 +5,7 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.identity.UserId;
 import com.jrobertgardzinski.persistence.OutboxAppender;
 import com.jrobertgardzinski.security.domain.vo.AccountClosure;
-import com.jrobertgardzinski.security.system.account.ClosureAnnouncer;
+import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import io.micronaut.json.JsonMapper;
 import jakarta.inject.Singleton;
 

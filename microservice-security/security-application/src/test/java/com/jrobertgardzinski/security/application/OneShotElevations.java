@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.security.application;
 
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
-import com.jrobertgardzinski.security.system.mfa.SessionElevation;
+import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
 
 import java.util.HashSet;
 import java.util.Set;

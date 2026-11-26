@@ -1,10 +1,10 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.mfa.MfaService;
-import com.jrobertgardzinski.security.system.mfa.RemoveFactor;
-import com.jrobertgardzinski.security.system.mfa.ListFactors;
-import com.jrobertgardzinski.security.system.mfa.EnrolFactor;
-import com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment;
+import com.jrobertgardzinski.security.usecase.mfa.RemoveFactor;
+import com.jrobertgardzinski.security.usecase.mfa.ListFactors;
+import com.jrobertgardzinski.security.usecase.mfa.EnrolFactor;
+import com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import io.micronaut.core.annotation.Nullable;

@@ -3,7 +3,7 @@ package com.jrobertgardzinski.security.application.registration;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
-import com.jrobertgardzinski.security.system.registration.Register;
+import com.jrobertgardzinski.security.usecase.registration.Register;
 
 /**
  * The bridge for opening an account. The framework side hands over plain strings; this turns them

@@ -2,7 +2,7 @@ package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.identity.IdentityService;
 import com.jrobertgardzinski.security.domain.vo.Role;
-import com.jrobertgardzinski.security.system.identity.DescribeCaller;
+import com.jrobertgardzinski.security.usecase.identity.DescribeCaller;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;

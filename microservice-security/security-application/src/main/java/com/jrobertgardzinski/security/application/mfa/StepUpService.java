@@ -4,8 +4,8 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
-import com.jrobertgardzinski.security.system.mfa.ContinueStepUp;
-import com.jrobertgardzinski.security.system.mfa.StepUp;
+import com.jrobertgardzinski.security.usecase.mfa.ContinueStepUp;
+import com.jrobertgardzinski.security.usecase.mfa.StepUp;
 
 /**
  * The bridge for step-up authentication: re-proving yourself for a sensitive action. Starting it

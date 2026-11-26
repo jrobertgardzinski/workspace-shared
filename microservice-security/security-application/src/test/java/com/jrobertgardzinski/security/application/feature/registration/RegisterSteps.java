@@ -10,7 +10,7 @@ import com.jrobertgardzinski.password.policy.CreatePasswordHash;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;
 import com.jrobertgardzinski.password.domain.HashedPassword;
 import com.jrobertgardzinski.security.domain.entity.User;
-import com.jrobertgardzinski.security.system.registration.Register;
+import com.jrobertgardzinski.security.usecase.registration.Register;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class RegisterSteps {
 
-    private static final com.jrobertgardzinski.security.system.throttle.SourceThrottle NO_WINDOW =
-            new com.jrobertgardzinski.security.system.throttle.SourceThrottle(
+    private static final com.jrobertgardzinski.security.usecase.throttle.SourceThrottle NO_WINDOW =
+            new com.jrobertgardzinski.security.usecase.throttle.SourceThrottle(
                     0, java.time.Duration.ofMinutes(15), java.time.Clock.systemUTC());
 
     private final FakeUserRepository users = new FakeUserRepository();
@@ -39,7 +39,7 @@ public class RegisterSteps {
             new CreatePasswordHash(new Argon2HashAlgorithm(), PasswordPolicy::withDefaults),
             // the scenarios judge a registration already past its source's window, and stop before
             // anybody is written to
-            new com.jrobertgardzinski.security.system.verification.RequestEmailVerification(
+            new com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification(
                     users, (email, token) -> { }, NO_WINDOW),
             email -> { },
             NO_WINDOW);

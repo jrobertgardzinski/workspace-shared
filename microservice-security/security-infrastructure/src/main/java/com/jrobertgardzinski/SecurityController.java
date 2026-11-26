@@ -6,7 +6,7 @@ import com.jrobertgardzinski.email.config.EmailPolicy;
 import com.jrobertgardzinski.password.domain.PasswordError;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;
 import com.jrobertgardzinski.security.application.registration.RegistrationService;
-import com.jrobertgardzinski.security.system.registration.Register;
+import com.jrobertgardzinski.security.usecase.registration.Register;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;

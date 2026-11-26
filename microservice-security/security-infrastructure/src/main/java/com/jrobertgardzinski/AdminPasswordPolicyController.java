@@ -1,8 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.admin.AdminService;
-import com.jrobertgardzinski.security.system.settings.SetPasswordMinLength;
-import com.jrobertgardzinski.security.system.settings.ListSettings;
+import com.jrobertgardzinski.security.usecase.settings.SetPasswordMinLength;
+import com.jrobertgardzinski.security.usecase.settings.ListSettings;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;

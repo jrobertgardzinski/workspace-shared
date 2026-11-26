@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.account.AccountService;
-import com.jrobertgardzinski.security.system.account.ConfirmEmailChange;
+import com.jrobertgardzinski.security.usecase.account.ConfirmEmailChange;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Body;

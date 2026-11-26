@@ -3,9 +3,9 @@ package com.jrobertgardzinski.security.application.account;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.PurgeChoices;
-import com.jrobertgardzinski.security.system.account.AccountDeletionSaga;
-import com.jrobertgardzinski.security.system.account.DeleteAccount;
-import com.jrobertgardzinski.security.system.account.StartAccountDeletion;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
+import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
+import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
 
 import java.util.List;
 import java.util.Map;

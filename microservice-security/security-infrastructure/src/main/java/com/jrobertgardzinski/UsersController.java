@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.identity.IdentityService;
-import com.jrobertgardzinski.security.system.identity.DisplayNames;
+import com.jrobertgardzinski.security.usecase.identity.DisplayNames;
 import com.jrobertgardzinski.identity.UserId;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;

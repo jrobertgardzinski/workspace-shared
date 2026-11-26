@@ -1,6 +1,6 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.security.system.mfa.CodeChannel;
+import com.jrobertgardzinski.security.usecase.mfa.CodeChannel;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import io.micronaut.context.annotation.Requires;
 import jakarta.inject.Singleton;

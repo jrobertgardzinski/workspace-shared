@@ -4,7 +4,7 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.ProviderIdentity;
 import com.jrobertgardzinski.security.domain.vo.Source;
-import com.jrobertgardzinski.security.system.federation.FederatedSignIn;
+import com.jrobertgardzinski.security.usecase.federation.FederatedSignIn;
 
 /**
  * The bridge for signing in with an identity a provider vouched for. The framework side has done

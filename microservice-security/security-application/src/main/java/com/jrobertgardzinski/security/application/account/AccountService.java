@@ -5,9 +5,9 @@ import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
-import com.jrobertgardzinski.security.system.account.ChangePassword;
-import com.jrobertgardzinski.security.system.account.ConfirmEmailChange;
-import com.jrobertgardzinski.security.system.account.RequestEmailChange;
+import com.jrobertgardzinski.security.usecase.account.ChangePassword;
+import com.jrobertgardzinski.security.usecase.account.ConfirmEmailChange;
+import com.jrobertgardzinski.security.usecase.account.RequestEmailChange;
 
 /**
  * The bridge for what a signed-in person changes about their own account: the password and the

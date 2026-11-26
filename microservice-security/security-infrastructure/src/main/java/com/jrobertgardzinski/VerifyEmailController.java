@@ -1,8 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.verification.VerificationService;
-import com.jrobertgardzinski.security.system.verification.RequestEmailVerification;
-import com.jrobertgardzinski.security.system.verification.VerifyEmail;
+import com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification;
+import com.jrobertgardzinski.security.usecase.verification.VerifyEmail;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;

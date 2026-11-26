@@ -43,13 +43,13 @@ class StepUpCoverageTest {
      * the use cases those import, and the controller is asked only to render the refusal.
      */
     private static final Path APPLICATION = Path.of("../security-application/src/main/java");
-    private static final Path SYSTEM = Path.of("../security-system/src/main/java");
+    private static final Path USECASE = Path.of("../security-usecase/src/main/java");
 
     private static final java.util.regex.Pattern APPLICATION_SERVICE_IMPORT = java.util.regex.Pattern.compile(
             "import (com\\.jrobertgardzinski\\.security\\.application\\.[\\w.]+Service);");
 
-    private static final java.util.regex.Pattern SYSTEM_IMPORT = java.util.regex.Pattern.compile(
-            "import (com\\.jrobertgardzinski\\.security\\.system\\.[\\w.]+);");
+    private static final java.util.regex.Pattern USECASE_IMPORT = java.util.regex.Pattern.compile(
+            "import (com\\.jrobertgardzinski\\.security\\.usecase\\.[\\w.]+);");
 
     /**
      * Endpoints that must be behind a step-up, each with the durable access it would otherwise
@@ -203,9 +203,9 @@ class StepUpCoverageTest {
         while (service.find()) {
             String serviceSource = read(APPLICATION.resolve(service.group(1).replace('.', '/') + ".java"));
             behind.append(serviceSource);
-            java.util.regex.Matcher useCase = SYSTEM_IMPORT.matcher(serviceSource);
+            java.util.regex.Matcher useCase = USECASE_IMPORT.matcher(serviceSource);
             while (useCase.find()) {
-                Path source = SYSTEM.resolve(useCase.group(1).replace('.', '/') + ".java");
+                Path source = USECASE.resolve(useCase.group(1).replace('.', '/') + ".java");
                 if (Files.exists(source)) {
                     behind.append(read(source));
                 }

@@ -3,7 +3,7 @@ package com.jrobertgardzinski.persistence;
 import com.jrobertgardzinski.CapturingPasswordResetNotifier;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
-import com.jrobertgardzinski.security.system.passwordreset.PasswordResetNotifier;
+import com.jrobertgardzinski.security.usecase.passwordreset.PasswordResetNotifier;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Replaces;
 import io.micronaut.context.annotation.Requires;

@@ -20,9 +20,9 @@ import com.jrobertgardzinski.security.domain.vo.AttemptedAccount;
 import com.jrobertgardzinski.security.domain.vo.LockoutSubject;
 import com.jrobertgardzinski.security.domain.vo.RejectedAuthenticationDetails;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
-import com.jrobertgardzinski.security.system.authentication.Authentication;
-import com.jrobertgardzinski.security.system.authentication.AuthenticationFactory;
-import com.jrobertgardzinski.security.system.authentication.BlockDurationPolicy;
+import com.jrobertgardzinski.security.usecase.authentication.Authentication;
+import com.jrobertgardzinski.security.usecase.authentication.AuthenticationFactory;
+import com.jrobertgardzinski.security.usecase.authentication.BlockDurationPolicy;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -181,23 +181,23 @@ public class AuthenticationSteps {
     private Authentication authentication() {
         if (authentication == null) {
             // these scenarios enrol no factors, so the chain is empty and sign-in is single-factor
-            var mfaChain = new com.jrobertgardzinski.security.system.mfa.MfaChain(
-                    new com.jrobertgardzinski.security.system.mfa.FactorRegistry(java.util.List.of()),
+            var mfaChain = new com.jrobertgardzinski.security.usecase.mfa.MfaChain(
+                    new com.jrobertgardzinski.security.usecase.mfa.FactorRegistry(java.util.List.of()),
                     com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig.withDefaults(),
                     new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository(),
                     raw -> "hash:" + raw, clock, 10);
-            var pendingStore = new com.jrobertgardzinski.security.system.mfa.FakePendingAuthenticationStore();
+            var pendingStore = new com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationStore();
             authentication = AuthenticationFactory.assemble(
                     users, rejections, blocks, sessions,
-                    new com.jrobertgardzinski.security.system.password.VerifyPassword(users, hashAlgorithm),
+                    new com.jrobertgardzinski.security.usecase.password.VerifyPassword(users, hashAlgorithm),
                     config, SESSION_TOKENS_CONFIG, clock, blockDuration,
                     com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM,
                     new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository(),
                     mfaChain,
                     pendingStore,
-                    new com.jrobertgardzinski.security.system.mfa.OpenMfaChain(mfaChain, pendingStore),
+                    new com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain(mfaChain, pendingStore),
                     // the scenarios drive the use case with requests already built, past the window
-                    new com.jrobertgardzinski.security.system.throttle.SourceThrottle(0, java.time.Duration.ofMinutes(15), clock)
+                    new com.jrobertgardzinski.security.usecase.throttle.SourceThrottle(0, java.time.Duration.ofMinutes(15), clock)
                     ).authentication();
         }
         return authentication;

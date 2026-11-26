@@ -3,11 +3,11 @@ package com.jrobertgardzinski.security.application.admin;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.Role;
-import com.jrobertgardzinski.security.system.mfa.ResetFactors;
-import com.jrobertgardzinski.security.system.roles.SetUserRoles;
-import com.jrobertgardzinski.security.system.settings.ListSettings;
-import com.jrobertgardzinski.security.system.settings.SetPasswordMinLength;
-import com.jrobertgardzinski.security.system.settings.SetSetting;
+import com.jrobertgardzinski.security.usecase.mfa.ResetFactors;
+import com.jrobertgardzinski.security.usecase.roles.SetUserRoles;
+import com.jrobertgardzinski.security.usecase.settings.ListSettings;
+import com.jrobertgardzinski.security.usecase.settings.SetPasswordMinLength;
+import com.jrobertgardzinski.security.usecase.settings.SetSetting;
 
 import java.util.List;
 import java.util.Locale;

@@ -1,8 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.domain.vo.AccountClosure;
-import com.jrobertgardzinski.security.system.account.AccountDeletionSaga;
-import com.jrobertgardzinski.security.system.account.ContentPurge;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
+import com.jrobertgardzinski.security.usecase.account.ContentPurge;
 import jakarta.inject.Singleton;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -26,7 +26,7 @@
     <modules>
         <module>security-domain</module>
         <module>security-config</module>
-        <module>security-system</module>
+        <module>security-usecase</module>
         <module>security-application</module>
         <module>security-infrastructure</module>
     </modules>
@@ -145,7 +145,7 @@
             </dependency>
             <dependency>
                 <groupId>com.jrobertgardzinski</groupId>
-                <artifactId>security-system</artifactId>
+                <artifactId>security-usecase</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

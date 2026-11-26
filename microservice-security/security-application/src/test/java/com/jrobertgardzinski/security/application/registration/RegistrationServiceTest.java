@@ -11,9 +11,9 @@ import com.jrobertgardzinski.password.policy.PasswordPolicy;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
-import com.jrobertgardzinski.security.system.registration.Register;
-import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
-import com.jrobertgardzinski.security.system.verification.RequestEmailVerification;
+import com.jrobertgardzinski.security.usecase.registration.Register;
+import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
+import com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

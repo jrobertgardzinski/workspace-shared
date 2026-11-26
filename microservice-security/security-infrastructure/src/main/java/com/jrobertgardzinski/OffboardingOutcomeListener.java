@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
-import com.jrobertgardzinski.security.system.account.AccountDeletionSaga;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
 
 import com.jrobertgardzinski.closure.ClosureMessages;
 import io.micronaut.configuration.kafka.annotation.ErrorStrategy;

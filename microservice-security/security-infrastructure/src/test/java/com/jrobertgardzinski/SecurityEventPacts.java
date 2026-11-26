@@ -13,9 +13,9 @@ import com.jrobertgardzinski.security.domain.vo.PurgeChoices;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
 import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
-import com.jrobertgardzinski.security.system.account.AccountDeletionSaga;
-import com.jrobertgardzinski.security.system.account.AccountDeletionSagaStore;
-import com.jrobertgardzinski.security.system.account.DeleteAccount;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSaga;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import io.micronaut.json.JsonMapper;
 
 import java.time.Clock;

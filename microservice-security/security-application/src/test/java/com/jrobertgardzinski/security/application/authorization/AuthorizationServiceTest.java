@@ -18,8 +18,8 @@ import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.domain.vo.SessionFamily;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
-import com.jrobertgardzinski.security.system.authorization.Authorize;
-import com.jrobertgardzinski.security.system.mfa.MfaCompliance;
+import com.jrobertgardzinski.security.usecase.authorization.Authorize;
+import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

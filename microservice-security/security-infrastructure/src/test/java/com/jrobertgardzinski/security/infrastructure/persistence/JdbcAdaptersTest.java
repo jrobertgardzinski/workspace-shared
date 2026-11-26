@@ -39,7 +39,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import com.jrobertgardzinski.persistence.SecuritySettingsTable;
 import com.jrobertgardzinski.password.config.MinLength;
-import com.jrobertgardzinski.security.system.settings.SettingsRepository;
+import com.jrobertgardzinski.security.usecase.settings.SettingsRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;

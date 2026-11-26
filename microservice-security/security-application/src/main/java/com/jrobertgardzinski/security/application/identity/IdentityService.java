@@ -4,8 +4,8 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.identity.UserId;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
-import com.jrobertgardzinski.security.system.identity.DescribeCaller;
-import com.jrobertgardzinski.security.system.identity.DisplayNames;
+import com.jrobertgardzinski.security.usecase.identity.DescribeCaller;
+import com.jrobertgardzinski.security.usecase.identity.DisplayNames;
 
 import java.util.Arrays;
 

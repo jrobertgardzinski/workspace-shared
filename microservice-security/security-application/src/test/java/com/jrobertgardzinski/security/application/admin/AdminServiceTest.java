@@ -1,9 +1,9 @@
 package com.jrobertgardzinski.security.application.admin;
 
 import com.jrobertgardzinski.config.LiveKey;
-import com.jrobertgardzinski.security.system.settings.SetPasswordMinLength;
-import com.jrobertgardzinski.security.system.settings.ListSettings;
-import com.jrobertgardzinski.security.system.mfa.ResetFactors;
+import com.jrobertgardzinski.security.usecase.settings.SetPasswordMinLength;
+import com.jrobertgardzinski.security.usecase.settings.ListSettings;
+import com.jrobertgardzinski.security.usecase.mfa.ResetFactors;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.config.Configuration;
 import com.jrobertgardzinski.email.domain.Email;
@@ -20,10 +20,10 @@ import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
-import com.jrobertgardzinski.security.system.roles.BootstrapAdmins;
-import com.jrobertgardzinski.security.system.roles.RequireRole;
-import com.jrobertgardzinski.security.system.roles.SetUserRoles;
-import com.jrobertgardzinski.security.system.settings.SetSetting;
+import com.jrobertgardzinski.security.usecase.roles.BootstrapAdmins;
+import com.jrobertgardzinski.security.usecase.roles.RequireRole;
+import com.jrobertgardzinski.security.usecase.roles.SetUserRoles;
+import com.jrobertgardzinski.security.usecase.settings.SetSetting;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

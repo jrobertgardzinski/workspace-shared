@@ -10,9 +10,9 @@ import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeMailedLinkRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
-import com.jrobertgardzinski.security.system.passwordreset.RequestPasswordReset;
-import com.jrobertgardzinski.security.system.passwordreset.ResetPassword;
-import com.jrobertgardzinski.security.system.throttle.SourceThrottle;
+import com.jrobertgardzinski.security.usecase.passwordreset.RequestPasswordReset;
+import com.jrobertgardzinski.security.usecase.passwordreset.ResetPassword;
+import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

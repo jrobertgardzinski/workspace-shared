@@ -3,12 +3,12 @@ package com.jrobertgardzinski.security.application.mfa;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
-import com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment;
-import com.jrobertgardzinski.security.system.mfa.CountUnusedRecoveryCodes;
-import com.jrobertgardzinski.security.system.mfa.EnrolFactor;
-import com.jrobertgardzinski.security.system.mfa.GenerateRecoveryCodes;
-import com.jrobertgardzinski.security.system.mfa.ListFactors;
-import com.jrobertgardzinski.security.system.mfa.RemoveFactor;
+import com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment;
+import com.jrobertgardzinski.security.usecase.mfa.CountUnusedRecoveryCodes;
+import com.jrobertgardzinski.security.usecase.mfa.EnrolFactor;
+import com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes;
+import com.jrobertgardzinski.security.usecase.mfa.ListFactors;
+import com.jrobertgardzinski.security.usecase.mfa.RemoveFactor;
 
 /**
  * The bridge for what a signed-in person does with their own second factors: seeing them,

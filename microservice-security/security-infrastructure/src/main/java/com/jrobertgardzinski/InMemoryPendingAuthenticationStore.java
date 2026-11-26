@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.security.system.mfa.PendingAuthentication;
-import com.jrobertgardzinski.security.system.mfa.PendingAuthenticationStore;
+import com.jrobertgardzinski.security.usecase.mfa.PendingAuthentication;
+import com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationStore;
 import io.micronaut.scheduling.annotation.Scheduled;
 import jakarta.inject.Singleton;
 

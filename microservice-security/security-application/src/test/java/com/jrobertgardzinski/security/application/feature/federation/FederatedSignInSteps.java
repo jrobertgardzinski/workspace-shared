@@ -15,7 +15,7 @@ import com.jrobertgardzinski.security.domain.vo.ProviderIdentity;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionFamily;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
-import com.jrobertgardzinski.security.system.federation.FederatedSignIn;
+import com.jrobertgardzinski.security.usecase.federation.FederatedSignIn;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -43,30 +43,30 @@ public class FederatedSignInSteps {
     // federated sign-in then owes it
     private final com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository enrolledFactors =
             new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository();
-    private final com.jrobertgardzinski.security.system.mfa.CapturingCodeChannel emailChannel =
-            new com.jrobertgardzinski.security.system.mfa.CapturingCodeChannel(
+    private final com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel emailChannel =
+            new com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel(
                     com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE);
-    private final com.jrobertgardzinski.security.system.mfa.FactorRegistry registry =
-            new com.jrobertgardzinski.security.system.mfa.FactorRegistry(java.util.List.of(
-                    new com.jrobertgardzinski.security.system.mfa.CodeFactor(emailChannel, raw -> "h:" + raw,
+    private final com.jrobertgardzinski.security.usecase.mfa.FactorRegistry registry =
+            new com.jrobertgardzinski.security.usecase.mfa.FactorRegistry(java.util.List.of(
+                    new com.jrobertgardzinski.security.usecase.mfa.CodeFactor(emailChannel, raw -> "h:" + raw,
                             com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig.withDefaults(), Clock.systemUTC())));
-    private final com.jrobertgardzinski.security.system.mfa.FakeEnrolmentChallengeStore enrolmentStore =
-            new com.jrobertgardzinski.security.system.mfa.FakeEnrolmentChallengeStore();
-    private final com.jrobertgardzinski.security.system.mfa.EnrolFactor enrolFactor =
-            new com.jrobertgardzinski.security.system.mfa.EnrolFactor(
+    private final com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore enrolmentStore =
+            new com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore();
+    private final com.jrobertgardzinski.security.usecase.mfa.EnrolFactor enrolFactor =
+            new com.jrobertgardzinski.security.usecase.mfa.EnrolFactor(
                     registry, enrolmentStore, new com.jrobertgardzinski.security.application.OneShotElevations());
-    private final com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment confirmEnrolment =
-            new com.jrobertgardzinski.security.system.mfa.ConfirmEnrolment(registry, enrolledFactors, enrolmentStore);
+    private final com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment confirmEnrolment =
+            new com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment(registry, enrolledFactors, enrolmentStore);
     private final FederatedSignIn federatedSignIn = new FederatedSignIn(
             users, sessions, hashAlgorithm,
             new SessionTokensConfig(new RefreshTokenValidityInHours(24), new AccessTokenValidityInHours(1)),
             Clock.systemUTC(), AccessTokenMintPort.RANDOM, enrolledFactors,
-            new com.jrobertgardzinski.security.system.mfa.OpenMfaChain(
-                    new com.jrobertgardzinski.security.system.mfa.MfaChain(registry,
+            new com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain(
+                    new com.jrobertgardzinski.security.usecase.mfa.MfaChain(registry,
                             com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig.withDefaults(),
                             new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository(),
                             raw -> "hash:" + raw, Clock.systemUTC(), 10),
-                    new com.jrobertgardzinski.security.system.mfa.FakePendingAuthenticationStore()));
+                    new com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationStore()));
 
     private FederatedSignIn.Result result;
 

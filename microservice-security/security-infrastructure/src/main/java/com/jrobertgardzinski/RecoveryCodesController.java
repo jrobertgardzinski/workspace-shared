@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.mfa.MfaService;
-import com.jrobertgardzinski.security.system.mfa.GenerateRecoveryCodes;
+import com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;

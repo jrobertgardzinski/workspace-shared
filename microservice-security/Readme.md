@@ -63,7 +63,7 @@ knows only standard Java classes and primitives; an application service takes th
 domain's candidates from them, fires ONE use case and hands back what it decided
 (`RegistrationService`, `AuthenticationService`, `MfaService`, `AdminService` and the rest: one
 service per group of use cases, one call per method). Everything that is DECIDED is decided in the
-use case, in `security-system`, and named in its result: the source's window, the role and the
+use case, in `security-usecase`, and named in its result: the source's window, the role and the
 fresh step-up in front of a sensitive action, and what a request names that the domain cannot
 build. Infrastructure is left with two jobs: binding production adapters to ports, and mapping the
 application onto the framework (beans, controllers). A controller reads the request into strings,

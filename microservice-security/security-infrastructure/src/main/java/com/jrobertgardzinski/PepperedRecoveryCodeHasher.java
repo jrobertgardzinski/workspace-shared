@@ -1,6 +1,6 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.security.system.mfa.RecoveryCodeHasher;
+import com.jrobertgardzinski.security.usecase.mfa.RecoveryCodeHasher;
 import io.micronaut.context.annotation.Context;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.context.env.Environment;

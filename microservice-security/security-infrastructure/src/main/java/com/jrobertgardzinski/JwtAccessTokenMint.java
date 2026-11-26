@@ -63,8 +63,8 @@ class JwtAccessTokenMint implements AccessTokenMintPort {
     private final KeyPair keyPair;
     private final String keyId;
     private final List<PublicKey> previousPublicKeys;
-    private final com.jrobertgardzinski.security.system.roles.RequireRole roles;
-    private final com.jrobertgardzinski.security.system.mfa.MfaCompliance compliance;
+    private final com.jrobertgardzinski.security.usecase.roles.RequireRole roles;
+    private final com.jrobertgardzinski.security.usecase.mfa.MfaCompliance compliance;
     private final UserRepository users;
     private final Clock clock;
     private final JsonMapper json;
@@ -72,8 +72,8 @@ class JwtAccessTokenMint implements AccessTokenMintPort {
     JwtAccessTokenMint(@Value("${security.jwt.private-key:}") String privateKeyBase64,
                        @Value("${security.jwt.public-key:}") String publicKeyBase64,
                        @Value("${security.jwt.previous-public-keys:}") String previousPublicKeysBase64,
-                       com.jrobertgardzinski.security.system.roles.RequireRole roles,
-                       com.jrobertgardzinski.security.system.mfa.MfaCompliance compliance,
+                       com.jrobertgardzinski.security.usecase.roles.RequireRole roles,
+                       com.jrobertgardzinski.security.usecase.mfa.MfaCompliance compliance,
                        UserRepository users, Clock clock, JsonMapper json) {
         this.keyPair = load(privateKeyBase64, publicKeyBase64);
         this.keyId = keyIdOf(keyPair.getPublic());

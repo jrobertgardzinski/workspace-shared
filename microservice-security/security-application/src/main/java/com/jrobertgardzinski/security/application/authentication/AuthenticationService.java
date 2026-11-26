@@ -4,8 +4,8 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.Source;
-import com.jrobertgardzinski.security.system.authentication.Authentication;
-import com.jrobertgardzinski.security.system.authentication.ContinueAuthentication;
+import com.jrobertgardzinski.security.usecase.authentication.Authentication;
+import com.jrobertgardzinski.security.usecase.authentication.ContinueAuthentication;
 
 /**
  * The bridge for signing in: the password step, and the factor steps a sign-in with enrolled

@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.authentication.AuthenticationService;
-import com.jrobertgardzinski.security.system.authentication.Authentication;
+import com.jrobertgardzinski.security.usecase.authentication.Authentication;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
