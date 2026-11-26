@@ -368,6 +368,84 @@ Wspólne, w module testowym (4.3). Każda orkiestracja danego rodzaju musi je pr
 - [ ] Zaktualizować artykuł „5 warstw”: 6 warstw („3 + 3”), nowe nazwy `usecase` i `orchestration`.
 - [ ] [propozycja] Sekcja 2 jako materiał na osobny artykuł o warstwie `orchestration` i wzorcach, które pilnują jej obietnic.
 
+## 9. Security: co zrobione, co dalej (2026-11-26)
+
+Zrobione (commity `d2a6ca2d`…`0772a284`, bez pusha): libka `orchestration` z modułem testowym i
+dwoma adapterami; `security-system` → `security-usecase`; `TransactionBoundary` zastąpiony portem
+`Transactions` (`MicronautTransactions`, `NoTransactions`); moduł `security-orchestration` z pilotem
+`RequestPasswordReset` (`AllOrNothing` + `Input`, runner w `PasswordResetService`, bez
+`@InTransaction` na `/reset-password/request`; dowód: `ResetRequestAtomicityTest` na Postgresie,
+czerwony z pilotem jako `StepByStep`); `OrchestrationMetrics` (timer `orchestration.runs`);
+Enforcer i `ScenarioRulesTest` (sekcja 7). 696 testów w security, zero pominiętych.
+
+Dalej, pozostałe 34 klasy. **[propozycja]** Pokazuję kształt, zanim pójdzie na rodzeństwo.
+
+- **A. Jedno wejście, pisze → `AllOrNothing` + `Input`** (jak pilot): `ChangePassword`,
+  `ConfirmEmailChange`, `RequestEmailChange`, `FederatedSignIn`, `ContinueStepUp`, `RemoveFactor`,
+  `ResetFactors`, `StepUp`, `ResetPassword`, `Logout`, `RefreshSession`, `RevokeAllSessions`,
+  `VerifyEmail`.
+- **B. Tylko czyta → `ReadOnly`**: `Authorize`, `DescribeCaller`, `CountUnusedRecoveryCodes`,
+  `ListFactors`, `ListActiveSessions`, `DisplayNames`, `ListSettings`. `ListSettings` ma dwa wejścia
+  (`execute`, `passwordPolicy`), więc rozpada się na dwa scenariusze.
+- **C. Dwa wejścia: zewnętrzne (Suppliery, throttle, bramki) i wewnętrzne (gotowe obiekty)**:
+  `Authentication`, `ContinueAuthentication`, `ConfirmEnrolment`, `EnrolFactor`,
+  `GenerateRecoveryCodes`, `Register`, `SetUserRoles`, `StartAccountDeletion`. Wewnętrzne woła tylko
+  zewnętrzne, ale testy wołają wewnętrzne bezpośrednio (od 1 do 11 wywołań na klasę). Publiczne
+  wewnętrzne wejście w orkiestracji to furtka obok runnera.
+- **D. Wewnętrzne wejście woła INNY duży use case** (po przeniesieniu złamałoby 1.9, `ScenarioRulesTest`
+  to zatrzyma): `SetPasswordMinLength` → `SetSetting.execute(key, text)`, `Register` →
+  `RequestEmailVerification.execute(Email)`, `AccountDeletionSaga` i reaper → `DeleteAccount`.
+- Rekomendacja dla C i D jedna: wewnętrzne wejście schodzi do `security-usecase` jako mały use case
+  (Twój sposób na współdzielenie logiki), a orkiestracja to bramki i kandydaci plus wywołanie tego
+  małego. Testy wewnętrznego wejścia zostają przy małym use casie bez zmian. Nazwy niżej to
+  zaślepki:
+
+```java
+// security-usecase: sam krok, dla każdego, kto go potrzebuje
+public final class StartEmailVerification {              // dziś RequestEmailVerification.execute(Email)
+    public Result execute(Email email) { … }
+}
+
+// security-orchestration: kandydaci i throttle, potem krok
+public final class RequestEmailVerification
+        extends AllOrNothing<RequestEmailVerification.Input, RequestEmailVerification.Result> {
+
+    public record Input(
+            Supplier<Email> emailCandidate,
+            Supplier<IpAddress> sourceCandidate) {
+    }
+
+    @Override
+    protected Result execute(Input input) {
+        // nieczytelny kandydat, throttle → nazwany wariant Result
+        // potem startEmailVerification.execute(email)
+    }
+}
+// Register (orkiestracja) woła StartEmailVerification (use case), nigdy RequestEmailVerification.
+```
+
+- **E. To nie scenariusz:** `MfaCompliance` (polityka czytana przez `DescribeCaller`, `RemoveFactor`,
+  `AuthorizationService`, `JwtAccessTokenMint`) zostaje w `security-usecase`.
+- **F. Saga usuwania konta:** `AccountDeletionSaga` rozpada się na kroki. `begin` to mały use case za
+  portem `ContentPurge`. `completePurge` i `compensate` to `AllOrNothing` odpalane przez
+  `OffboardingOutcomeListener` przez `runOnce`: jego dzisiejsza tabela „już obsłużone” (claim po
+  `outcomeId`) to dokładnie `Inbox` z 5.8, więc przechodzi na port. `compensateOverdue` to
+  `AllOrNothing` z zegara (`AccountDeletionTimeouts`). Sama saga dostaje kontrakt `StepByStep`.
+- **G. „I WANT SUPPLIER PARAMS EVERYWHERE!”** (komentarz nad `AccountDeletionService.start`): przy
+  przenosinach każdy parametr wchodzi do `Input` jako Supplier, także `Caller`
+  (`Supplier<Caller>`, odmowa konstrukcji to nazwany wariant) i token. Pytanie: token jako
+  `Supplier<AccessToken>`, czy zostaje `String`, bo `null` znaczy „brak elewacji”, nie „błąd”?
+  Rekomendacja: `Supplier<AccessToken>`, a brak tokena to ten sam wariant co brak elewacji.
+- **H. Testy kontraktowe (6.1) dla security** wymagają fake'ów repozytoriów, które cofają zmiany
+  (`InMemoryStore` z `orchestration-test`). Dzisiejsze `Fake*Repository` i `InMemory*` to gołe mapy.
+- **I. Porty (5.1):** podział na bazodanowe i zewnętrzne oraz Reader/Writer razem z B; potem lista
+  dozwolonych w `ScenarioRulesTest`.
+- **J.** `@InTransaction` i `InTransactionInterceptor` znikają z ostatnim endpointem.
+- **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
+  `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).
+- Przy okazji: `portal/account-closure-2` nie kompilował się od 25.11 (po przenosinach portów);
+  naprawione w `ed9754b` w portalu.
+
 ---
 
 # Dawny backlog przekrojowy (sprzed 2026-11-26)
