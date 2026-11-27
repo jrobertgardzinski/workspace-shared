@@ -9,8 +9,9 @@ import java.util.function.UnaryOperator;
 
 /**
  * Step-ups in flight, keyed by a one-shot ticket: who is stepping up, which session (access token)
- * to elevate on success, and the factor chain being walked. Short-lived, in memory — like the
- * sign-in pending store, a lost entry only means starting the step-up over.
+ * to elevate on success, and the factor chain being walked. Short-lived — like the sign-in pending
+ * store, a lost entry only means starting the step-up over. What a scenario writes here must still
+ * go back when its transaction does, which is why the production adapter is a table and not a map.
  */
 public interface StepUpRepository {
 

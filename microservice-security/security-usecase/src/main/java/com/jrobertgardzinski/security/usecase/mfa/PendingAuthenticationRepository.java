@@ -5,8 +5,9 @@ import java.util.function.UnaryOperator;
 
 /**
  * Holds sign-ins in flight, keyed by a one-shot ticket handed to the client after link #1. Short-
- * lived and in memory — a lost entry only means the user starts over from the password. The same
- * shape as the OAuth flow store.
+ * lived — a lost entry only means the user starts over from the password. The same shape as the
+ * OAuth flow store, with one difference that put the production adapter in a table: the scenarios
+ * that spend and advance a chain run in one transaction, and a rollback must take this back too.
  */
 public interface PendingAuthenticationRepository extends ChainTickets {
 
@@ -28,7 +29,8 @@ public interface PendingAuthenticationRepository extends ChainTickets {
      * factor is the whole protection that a factor adds to a password already known.
      *
      * <p>The default implementation is the old sequence and is NOT atomic; an adapter that can do
-     * better overrides it, and the in-memory one — which is the production wiring — does.
+     * better overrides it, and both of this service's do (a row lock in the table, the map's own
+     * lock in its in-memory twin).
      */
     default Optional<PendingAuthentication> update(String ticket, UnaryOperator<PendingAuthentication> change) {
         Optional<PendingAuthentication> current = find(ticket);

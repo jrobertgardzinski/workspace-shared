@@ -1,9 +1,11 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.usecase.mfa.StepUpRepository;
+import io.micronaut.context.annotation.Requires;
 import io.micronaut.scheduling.annotation.Scheduled;
 import jakarta.inject.Singleton;
 
+import javax.sql.DataSource;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.Base64;
@@ -11,8 +13,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** In-memory {@link StepUpRepository}, keyed by a random one-shot ticket — the sign-in store's twin. */
+/**
+ * In-memory {@link StepUpRepository}, keyed by a random one-shot ticket — the sign-in store's twin,
+ * and {@code JdbcStepUpRepository}'s where no database is configured. Unlike the table it keeps the
+ * access token as it is: "at rest" is a claim about a disk, and this has none.
+ */
 @Singleton
+@Requires(missingBeans = DataSource.class)
 final class InMemoryStepUpRepository implements StepUpRepository {
 
     private static final SecureRandom RANDOM = new SecureRandom();

@@ -2,9 +2,11 @@ package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.usecase.mfa.PendingAuthentication;
 import com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationRepository;
+import io.micronaut.context.annotation.Requires;
 import io.micronaut.scheduling.annotation.Scheduled;
 import jakarta.inject.Singleton;
 
+import javax.sql.DataSource;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.Base64;
@@ -13,12 +15,16 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Holds sign-ins in flight in memory, keyed by a random one-shot ticket. Not durable on purpose: a
- * lost ticket (a restart, an eviction) only sends the user back to the password step. A shared
- * store takes over if this service scales out — the same trade-off the OAuth flow store and the
- * mail-dedup set make.
+ * Holds sign-ins in flight in memory, keyed by a random one-shot ticket — the twin of
+ * {@code JdbcPendingAuthenticationRepository} where no database is configured. A lost ticket (a
+ * restart, an eviction) only sends the user back to the password step.
+ *
+ * <p>It was the production store until V3, on the reasoning that losing a ticket is cheap. What it
+ * could not do was roll back: the scenarios that spend and advance a chain run in one database
+ * transaction, and a failure left this map changed and the database not.
  */
 @Singleton
+@Requires(missingBeans = DataSource.class)
 final class InMemoryPendingAuthenticationRepository implements PendingAuthenticationRepository {
 
     private static final SecureRandom RANDOM = new SecureRandom();

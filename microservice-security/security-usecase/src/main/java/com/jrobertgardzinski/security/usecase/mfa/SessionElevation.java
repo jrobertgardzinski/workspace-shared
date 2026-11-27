@@ -12,7 +12,9 @@ import java.util.function.Supplier;
  * delete an account: the thief would have to pass the step-up too. The action is part of the key on
  * purpose: an elevation earned for a cheap action (say {@code admin-reset} on a factor-less admin)
  * must NOT unlock {@code delete-account} — each sensitive endpoint consumes only the elevation
- * minted for its own action. In memory, TTL bounded (a lost mark just means proving again).
+ * minted for its own action. TTL bounded (a lost mark just means proving again). It is consumed in
+ * the transaction of the change it guards, so it must come back when that transaction rolls back:
+ * the production adapter is a table, never a map.
  */
 public interface SessionElevation {
 

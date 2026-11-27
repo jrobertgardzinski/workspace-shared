@@ -12,8 +12,10 @@ import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
  * the code (over a shoulder, in a phishing relay, in a screenshot) has the rest of the window to
  * use it, beside the owner rather than instead of them.
  *
- * <p>Not durable on purpose, like the other short-lived MFA state: losing it means a code could be
- * replayed across a restart, which is a much smaller window than the one it closes.
+ * <p>It was in memory at first, like the other short-lived MFA state, on the reasoning that a
+ * restart re-opens a window much smaller than the one this closes. A second instance re-opens it
+ * for good, though, and a sign-in rolled back after its code was accepted kept the step spent, so
+ * the production adapter is a table.
  */
 public interface SpentTotpSteps {
 

@@ -2,6 +2,7 @@ package com.jrobertgardzinski;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.scheduling.annotation.Scheduled;
 import com.jrobertgardzinski.email.domain.Email;
@@ -9,13 +10,16 @@ import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeRepository;
 import jakarta.inject.Singleton;
 
+import javax.sql.DataSource;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Half-finished enrolments (a factor was started, the proof has not returned) held in memory, keyed
- * by user + factor type. Short-lived; a lost entry only means the user restarts the enrolment.
+ * by user + factor type — the twin of {@code JdbcEnrolmentChallengeRepository} where no database is
+ * configured, and the production store until V3. Short-lived; a lost entry only means the user
+ * restarts the enrolment.
  *
  * <p>Every entry carries its OWN deadline, because not every pending enrolment has a challenge to
  * borrow one from. A TOTP enrolment stores the generated secret and no challenge at all (the code
@@ -25,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * stayed confirmable, and so did every entry the sweep never reached.
  */
 @Singleton
+@Requires(missingBeans = DataSource.class)
 final class InMemoryEnrolmentChallengeRepository implements EnrolmentChallengeRepository {
 
     /** What the store holds: the enrolment, and when it stops being worth holding. */

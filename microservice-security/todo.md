@@ -599,6 +599,31 @@ przeglądarkowej, nie jest bramką. Wiążący dowód = warstwa HTTP/JVM.
 
 ## Otwarte — use case'y / security
 
+- [ ] **Pięć magazynów MFA w bazie (V3, 2026-11-27) — co zostało otwarte.** `SessionElevation`,
+  `StepUpRepository`, `PendingAuthenticationRepository`, `EnrolmentChallengeRepository` i
+  `SpentTotpSteps` mają adaptery JDBC (produkcja) i bliźniaki in-memory
+  (`@Requires(missingBeans = DataSource.class)`), kontrakty puszczane na obu
+  (`InMemoryMfaRepositoriesTest`, `JdbcMfaRepositoriesTest`). Rollback scenariusza cofa teraz
+  zużytą elewację i wydany krok TOTP. Zostało:
+  1. **Token sesji w `step_up_tickets` to szyfrogram, nie skrót.** `StepUpPending.accessToken` niesie
+     surowy token, a `ContinueStepUp` elewuje dokładnie ten string, więc tabela musi go oddać:
+     AES-GCM kluczem `security.mfa.secret-key` (`TotpSecretCipher`, ten sam co dla ziaren TOTP —
+     jeden klucz do dwóch celów). Żeby trzymać tylko skrót, port musiałby nieść skrót tokenu
+     (rekord z `accessTokenHash` i elewacja po skrócie) — zmiana portu, czeka na słowo właściciela.
+  2. **Retencja bez zegara.** Wygasłe wiersze kasuje następny zapis do tej samej tabeli (paczka
+     100, `FOR UPDATE SKIP LOCKED`). Bez ruchu wiersz z adresem (a w `session_elevations` ze
+     skrótem tokenu żywej sesji) leży do następnego zapisu. Jeśli to za mało: dopisać te tabele do
+     istniejącego reapera albo zgoda na nowy (zadanie zabraniało nowego zegara).
+  3. **Nowe tabele kluczowane adresem nie są w `AddressKeyedStoresTest`.** `DeleteAccount` i
+     `ConfirmEmailChange` ich nie czyszczą ani nie przenoszą — tak samo jak wcześniej map. Żyją
+     minuty (`spent_totp_steps` do godziny), a łańcuch, którego czynnik zniknął albo przeszedł na
+     nowy adres, i tak czyta się jako nieobecny. Do decyzji: dopisać do prawa (purge/move w use
+     case'ach) albo wpisać do testu, czemu nie.
+  4. Znalezione przy okazji i naprawione w tym samym commicie: `InMemorySpentTotpSteps` (do V3
+     produkcja) przyjmował TEN SAM krok drugi raz — `accepted == step` jest prawdą także wtedy, gdy
+     krok już był zapisany — więc kod TOTP działał wielokrotnie w swoich 30 s. Pokazał to kontrakt
+     puszczony na obu adapterach.
+
 - ~~OAuth/social login~~ — ZROBIONE (2026-07-05): taniec Authorization Code + PKCE (S256) na
   brzegu — `/oauth/{provider}/start` + `/oauth/callback` (state jednorazowy, TTL 10 min, nonce,
   return-URL tylko z allowlisty, access token wraca FRAGMENTEM, refresh jak zwykle w HttpOnly

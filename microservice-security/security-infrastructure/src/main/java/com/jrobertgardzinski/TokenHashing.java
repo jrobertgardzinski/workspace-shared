@@ -19,9 +19,18 @@ public final class TokenHashing {
     }
 
     public static String hash(AbstractToken token) {
+        return hash(token.value());
+    }
+
+    /**
+     * The same digest, for a secret the ports hand over as a bare string: the access token a step-up
+     * elevation is keyed by, the ticket a sign-in in flight is addressed by. Both are random and
+     * presented by the client, so they are stored and looked up the way a session token is.
+     */
+    public static String hash(String raw) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(token.value().getBytes(StandardCharsets.UTF_8));
+                    .digest(raw.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is required but unavailable", e);

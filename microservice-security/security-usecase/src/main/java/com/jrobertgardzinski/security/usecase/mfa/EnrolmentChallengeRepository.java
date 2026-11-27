@@ -7,8 +7,9 @@ import java.util.Optional;
 
 /**
  * The half-finished enrolments — a user has asked to add a factor and a challenge went out, but the
- * proof has not come back yet. Keyed by (user, factor type), short-lived, in memory: losing one
- * only means the user restarts the enrolment.
+ * proof has not come back yet. Keyed by (user, factor type), short-lived: losing one only means the
+ * user restarts the enrolment. Written in the same transaction as the elevation that guards it, so
+ * the production adapter is a table that rolls back with it.
  */
 public interface EnrolmentChallengeRepository {
 

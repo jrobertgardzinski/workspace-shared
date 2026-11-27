@@ -34,10 +34,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       moment. An unbounded one is a defect, not untidiness: whoever can reach the endpoint decides
  *       how fast it grows.</li>
  *   <li>{@link #MIRRORS_A_REAPED_TABLE} — wired {@code @Requires(missingBeans = DataSource.class)}:
- *       the database's stand-in where none is configured. The table it mirrors has a reaper, so the
- *       twin sweeps too. Not because a dev instance will run out of memory, but because a twin that
- *       quietly behaves differently from the real thing is how a test proves something that is not
- *       true of production.</li>
+ *       the database's stand-in where none is configured. The table it mirrors is reaped — by a
+ *       reaper of its own, or by its adapter on the back of each write — so the twin sweeps too.
+ *       Not because a dev instance will run out of memory, but because a twin that quietly behaves
+ *       differently from the real thing is how a test proves something that is not true of
+ *       production.</li>
  *   <li>{@link #LIVES_WITH_THE_ACCOUNT} — entries die with the account and not a moment sooner. A
  *       timer here would delete people's factors.</li>
  *   <li>{@link #CAPTURE_BUFFERS} — not stores at all: they exist so a test can assert on what would
@@ -48,26 +49,38 @@ class StoresWithADeadlineEvictThemTest {
 
     private static final List<Path> SOURCES = List.of(Path.of("src/main/java/com/jrobertgardzinski"));
 
-    /** Wired unconditionally; holds something with a deadline. Must sweep. */
+    /**
+     * Wired unconditionally; holds something with a deadline. Must sweep.
+     *
+     * <p>The five MFA stores stood here until V3 — the elevations, the step-ups and sign-ins in
+     * flight, the half-finished enrolments, the spent TOTP steps. They are tables now (a rollback
+     * could not take back a write to a map), and their twins moved to the list below.
+     */
     private static final Map<String, String> PRODUCTION_WITH_A_DEADLINE = Map.of(
-            "InMemorySessionElevation", "an elevation is FRESH proof — freshness is the entire point of it",
-            "InMemoryStepUpRepository", "a step-up challenge outlives its usefulness in minutes",
-            "InMemoryPendingAuthenticationRepository", "a half-finished sign-in either finishes or it does not",
-            "OauthFlowStore", "anyone may start a federated sign-in and walk away — P18 poz. 17",
-            "InMemoryEnrolmentChallengeRepository", "the same shape as the flow store: starting an enrolment"
-                    + " nobody finishes costs one request and is remembered for ever",
-            "InMemorySpentTotpSteps", "a spent TOTP step stops mattering the moment it leaves the"
-                    + " factor's ±1-step window — what is kept after that is a number nobody will"
-                    + " ever ask about again");
+            "OauthFlowStore", "anyone may start a federated sign-in and walk away — P18 poz. 17");
 
-    /** The database's stand-in; the table it mirrors is reaped, so this sweeps the same way. */
-    private static final Map<String, String> MIRRORS_A_REAPED_TABLE = Map.of(
-            "InMemoryAuthenticationBlockRepository", "ExpiredBlockReaper",
-            "InMemoryRejectedAuthenticationRepository", "RejectedAuthenticationReaper",
-            "InMemoryMailedLinkRepository", "AbandonedEmailChangeReaper",
-            "InMemorySessionRepository", "ExpiredSessionReaper",
-            "InMemoryAccountDeletionSagaRepository", "SettledDeletionSagaReaper",
-            "InMemoryProcessedOutcomes", "JdbcProcessedOutcomes");
+    /**
+     * The database's stand-in; the table it mirrors is reaped, so this sweeps the same way. The
+     * value names what reaps the table: a reaper, or the adapter that deletes expired rows on the
+     * back of its own writes (no timer of its own — see V3).
+     */
+    private static final Map<String, String> MIRRORS_A_REAPED_TABLE = Map.ofEntries(
+            Map.entry("InMemoryAuthenticationBlockRepository", "ExpiredBlockReaper"),
+            Map.entry("InMemoryRejectedAuthenticationRepository", "RejectedAuthenticationReaper"),
+            Map.entry("InMemoryMailedLinkRepository", "AbandonedEmailChangeReaper"),
+            Map.entry("InMemorySessionRepository", "ExpiredSessionReaper"),
+            Map.entry("InMemoryAccountDeletionSagaRepository", "SettledDeletionSagaReaper"),
+            Map.entry("InMemoryProcessedOutcomes", "JdbcProcessedOutcomes"),
+            // an elevation is FRESH proof — freshness is the entire point of it
+            Map.entry("InMemorySessionElevation", "JdbcSessionElevation"),
+            // a step-up challenge outlives its usefulness in minutes
+            Map.entry("InMemoryStepUpRepository", "JdbcStepUpRepository"),
+            // a half-finished sign-in either finishes or it does not
+            Map.entry("InMemoryPendingAuthenticationRepository", "JdbcPendingAuthenticationRepository"),
+            // the same shape as the flow store: starting an enrolment nobody finishes costs one request
+            Map.entry("InMemoryEnrolmentChallengeRepository", "JdbcEnrolmentChallengeRepository"),
+            // a spent step stops mattering the moment it leaves the factor's ±1-step window
+            Map.entry("InMemorySpentTotpSteps", "JdbcSpentTotpSteps"));
 
     /** Entries die with the account. Sweeping these deletes what nobody asked to delete. */
     private static final Map<String, String> LIVES_WITH_THE_ACCOUNT = Map.ofEntries(

@@ -133,6 +133,12 @@ class MfaHttpTest {
                 Map.of("code", totp(secret))).header("Authorization", "Bearer " + token));
         assertEquals(HttpStatus.OK, confirmed.getStatus());
 
+        // The code that sealed the enrolment is spent; the app shows the next one 30 seconds on.
+        // Under the frozen test clock the "fresh" code below used to be the SAME six digits, and
+        // the sign-in passed only because the spent-step store said yes to a step twice.
+        assertEquals(HttpStatus.OK, exchange(HttpRequest.POST("/test/clock/advance",
+                Map.of("duration", "PT30S"))).getStatus(), "the steerable clock did not move");
+
         // sign in: password → ticket → a fresh TOTP code → session
         Map<?, ?> first = exchange(HttpRequest.POST("/authenticate",
                 Map.of("email", email, "password", PASSWORD))).getBody(Map.class).orElseThrow();
@@ -143,6 +149,13 @@ class MfaHttpTest {
         assertEquals(email, exchange(HttpRequest.GET("/me")
                 .header("Authorization", "Bearer " + done.getBody(Map.class).orElseThrow().get("accessToken")))
                 .getBody(Map.class).orElseThrow().get("email"));
+
+        // and the same code once more is a replay — somebody who saw it over a shoulder
+        Map<?, ?> again = exchange(HttpRequest.POST("/authenticate",
+                Map.of("email", email, "password", PASSWORD))).getBody(Map.class).orElseThrow();
+        HttpResponse<Map> replayed = exchange(HttpRequest.POST("/authenticate/factor",
+                Map.of("mfaTicket", again.get("mfaTicket"), "proof", totp(secret))));
+        assertEquals(HttpStatus.UNAUTHORIZED, replayed.getStatus(), "a TOTP code works once");
     }
 
     @Test

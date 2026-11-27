@@ -38,8 +38,12 @@ final class JdbcEnrolledFactorRepository implements EnrolledFactorRepository {
         this.cipher = cipher;
     }
 
-    /** Only the seed that mints codes is a secret; an address and a public key are not. */
-    private static boolean isASecret(String type) {
+    /**
+     * Only the seed that mints codes is a secret; an address and a public key are not. Shared with
+     * {@link JdbcEnrolmentChallengeRepository}, whose rows hold the same material before it is
+     * enrolled — one rule for what is a secret, wherever it lies.
+     */
+    static boolean isASecret(String type) {
         return FactorType.TOTP.value().equals(type);
     }
 

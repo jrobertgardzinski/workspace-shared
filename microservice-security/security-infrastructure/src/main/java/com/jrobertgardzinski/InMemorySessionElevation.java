@@ -2,10 +2,12 @@ package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
+import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.scheduling.annotation.Scheduled;
 import jakarta.inject.Singleton;
 
+import javax.sql.DataSource;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,11 +15,16 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory {@link SessionElevation}: an access token is "recently re-proven" until a short TTL,
- * and the mark is cleared the first time it is consumed (one-shot). Not durable on purpose — a
- * restart just means stepping up again.
+ * In-memory {@link SessionElevation}, the twin of {@code JdbcSessionElevation} where no database is
+ * configured: an access token is "recently re-proven" until a short TTL, and the mark is cleared
+ * the first time it is consumed (one-shot).
+ *
+ * <p>It was the production store until V3. A sensitive action spends its elevation in the same
+ * transaction as the change it guards, and a rollback could not give back what this map had
+ * removed — the change never happened and the elevation was gone anyway.
  */
 @Singleton
+@Requires(missingBeans = DataSource.class)
 final class InMemorySessionElevation implements SessionElevation {
 
     private final Map<String, Instant> elevatedUntil = new ConcurrentHashMap<>();
