@@ -609,6 +609,49 @@ public final class RequestEmailVerification
   // ResumableSteps → ResumableSaga
   ```
   Czeka na słowo właściciela, potem offboarding.
+  **Wycofane 27.11.** Właściciel: „Jak się przed tym zabezpieczyć? Może jakiś rename dla all or
+  nothing na kurwa local transaction. Bez sensu.” Nazwa niczego nie pilnuje; zabezpieczeniem jest
+  reguła z 9.R.
+- [ ] **R. [propozycja] Czego dotyka `AllOrNothing` i czego rollback nie cofnie** (pytanie właściciela
+  27.11: „Czy teraz mamy możliwość objąć transakcję rozproszoną klasą abstrakcyjną all or nothing?
+  … Jak się przed tym zabezpieczyć?”). Napisać się da, kompilator i testy przepuszczą; objąć nie:
+  rollback cofa tylko bazę serwisu. Spis: każdy port osiągalny z 29 scenariuszy `AllOrNothing`
+  (pola i parametry konstruktora, przez interfejs do każdej jego implementacji), 22 porty, według
+  adaptera produkcyjnego:
+  1. **Baza serwisu, rollback cofa:** `UserRepository`, `SessionRepository`,
+     `EnrolledFactorRepository`, `MailedLinkRepository`, `AuthenticationBlockRepository`,
+     `RejectedAuthenticationRepository`, `AccountDeletionSagaStore`, `SettingsRepository` (tabela).
+  2. **Outbox, rollback cofa** (wiersz w tej samej bazie, wysyłka po commicie; to jedyna droga do
+     innego serwisu z wnętrza transakcji): `EmailVerificationNotifier`, `PasswordResetNotifier`,
+     `RegistrationNoticeNotifier`, `ClosureAnnouncer`, `ContentPurge` (przez `BeginAccountDeletion`),
+     `CodeChannel` dla kodu mailem (`OutboxEmailCodeChannel`).
+  3. **Czyste obliczenie, nie ma czego cofać:** `HashAlgorithmPort`, `RecoveryCodeHasher`,
+     `SettingCatalog`.
+  4. **Pamięć procesu, rollback NIE cofa:** `SessionElevation`, `StepUpStore`,
+     `PendingAuthenticationStore`, `EnrolmentChallengeStore`, `SpentTotpSteps` (w produkcji
+     `ConcurrentHashMap`, adaptera JDBC nie ma) oraz odświeżenie migawki w `SettingsRepository`
+     (`snapshot.refresh()` przed commitem). Przykład: `SetUserRoles` zużywa elewację, transakcja
+     pada, zmiany nie ma, a elewacji też już nie.
+  5. **Sieć, rollback NIE cofa, a ponowienie powtarza:** `CodeChannel` dla SMS
+     (`HttpSmsCodeChannel`, POST do `microservice-sms` przed zapisem challenge'a). Osiągalny z 7
+     scenariuszy: `Authentication`, `ContinueAuthentication`, `FederatedSignIn`, `StepUp`,
+     `ContinueStepUp`, `EnrolFactor`, `ConfirmEnrolment`. Konflikt wersji to do 3 SMS-ów, ważny
+     ostatni; commit, który padnie, to kod do challenge'a, którego nie ma. Javadoc adaptera („the
+     challenge is already stored, so nothing is half-committed”) mija się z kodem.
+
+  Dzisiejszy `ScenarioRulesTest` tego nie widzi: `StepUp` → `MfaChain` → `FactorRegistry` →
+  interfejs `AuthFactor`; `CodeChannel` trzyma dopiero implementacja `CodeFactor`.
+  Rekomendacja, kolejno:
+  - **Reguła w `ScenarioRulesTest`** (spis z dzisiaj jako test): każdy port osiągalny z
+    `AllOrNothing` jest oznaczony w libce `orchestration` jako cofany z transakcją (baza albo
+    outbox) albo bez efektu (czyste obliczenie). Nowy port bez oznaczenia czerwieni test, czyli
+    lista dozwolonych, nie zakazanych. Sześć dzisiejszych przecieków (4 i 5) to wyjątki wypisane w
+    teście z powodem; lista może tylko maleć.
+  - **SMS przez outbox**, jak kod mailem (`OutboxEmailCodeChannel` już jest).
+  - **Pięć magazynów MFA do bazy** (adaptery JDBC). Przy okazji przestają być przywiązane do
+    jednej instancji serwisu.
+  Transakcja rozproszona (offboarding) to nadal saga z ADR 0007: każdy uczestnik ma swoje
+  `AllOrNothing` pod tą samą regułą, a między uczestnikami idą wiadomości z outboxa.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
   `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).
 - Przy okazji: `portal/account-closure-2` nie kompilował się od 25.11 (po przenosinach portów);
