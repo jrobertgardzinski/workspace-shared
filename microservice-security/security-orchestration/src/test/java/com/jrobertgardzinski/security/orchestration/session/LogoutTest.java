@@ -42,7 +42,7 @@ class LogoutTest {
                         new RefreshTokenExpiration(LocalDateTime.now().plusHours(1)), FAMILY, SessionStatus.ACTIVE,
                         LocalDateTime.now())));
 
-        logout.execute(new Logout.Input(TOKEN));
+        logout.execute(new Logout.Input(() -> TOKEN));
 
         Mockito.verify(sessionRepository).revokeFamily(FAMILY);
     }
@@ -52,7 +52,7 @@ class LogoutTest {
     void unknown_session_is_a_no_op() {
         Mockito.when(sessionRepository.findByRefreshToken(TOKEN)).thenReturn(Optional.empty());
 
-        logout.execute(new Logout.Input(TOKEN));
+        logout.execute(new Logout.Input(() -> TOKEN));
 
         Mockito.verify(sessionRepository, Mockito.never()).revokeFamily(Mockito.any());
     }

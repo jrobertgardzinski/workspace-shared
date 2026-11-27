@@ -79,6 +79,11 @@ class ChangePasswordController {
                     HttpResponse.status(HttpStatus.TOO_MANY_REQUESTS)
                             .header("Retry-After", String.valueOf(throttled.retryAfterSeconds()))
                             .body(Map.of("status", "TOO_MANY_ATTEMPTS"));
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case ChangePassword.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
         };
     }
 }

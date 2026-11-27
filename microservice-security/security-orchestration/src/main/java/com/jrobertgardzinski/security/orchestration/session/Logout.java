@@ -6,6 +6,7 @@ import com.jrobertgardzinski.security.domain.vo.StoredSession;
 import com.jrobertgardzinski.security.domain.vo.token.RefreshToken;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Ends a session: the refresh token names the session, and removing it invalidates the whole
@@ -23,7 +24,7 @@ public final class Logout
     }
 
     public record Input(
-            RefreshToken refreshToken) {
+            Supplier<RefreshToken> refreshTokenCandidate) {
     }
 
     public sealed interface Result {
@@ -32,12 +33,22 @@ public final class Logout
 
         /** Unknown, or ended before: nothing to do, and the caller is told the same. */
         record NoSuchSession() implements Result {}
+
+        /** Nothing was presented that could name a session. */
+        record UnreadableToken() implements Result {}
     }
 
     @Override
     protected Result execute(Input input) {
 
-        Optional<StoredSession> session = sessionRepository.findByRefreshToken(input.refreshToken());
+        RefreshToken refreshToken;
+        try {
+            refreshToken = input.refreshTokenCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableToken();
+        }
+
+        Optional<StoredSession> session = sessionRepository.findByRefreshToken(refreshToken);
 
         if (
                 session.isEmpty()

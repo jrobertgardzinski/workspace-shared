@@ -2,16 +2,13 @@ package com.jrobertgardzinski.security.application.session;
 
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
-import com.jrobertgardzinski.security.domain.vo.ActiveSession;
 import com.jrobertgardzinski.security.domain.vo.Caller;
-import com.jrobertgardzinski.security.domain.vo.SessionRefreshRequest;
 import com.jrobertgardzinski.security.domain.vo.token.RefreshToken;
 import com.jrobertgardzinski.security.orchestration.session.ListActiveSessions;
 import com.jrobertgardzinski.security.orchestration.session.Logout;
 import com.jrobertgardzinski.security.orchestration.session.RefreshSession;
 import com.jrobertgardzinski.security.orchestration.session.RevokeAllSessions;
 
-import java.util.List;
 
 /**
  * The bridge for what happens to a session after sign-in: refreshing it, ending it, listing the
@@ -44,8 +41,7 @@ public final class SessionService {
         return runner.run(
                 refreshSession,
                 new RefreshSession.Input(
-                        new SessionRefreshRequest(
-                                new RefreshToken(refreshToken))));
+                        () -> new RefreshToken(refreshToken)));
     }
 
     public Logout.Result logout(String refreshToken) {
@@ -53,15 +49,15 @@ public final class SessionService {
         return runner.run(
                 logout,
                 new Logout.Input(
-                        new RefreshToken(refreshToken)));
+                        () -> new RefreshToken(refreshToken)));
     }
 
-    public List<ActiveSession> list(String callerEmail) {
+    public ListActiveSessions.Result list(String callerEmail) {
 
         return runner.run(
                 listActiveSessions,
                 new ListActiveSessions.Input(
-                        callerOf(callerEmail)));
+                        () -> new Caller(Email.of(callerEmail))));
     }
 
     public RevokeAllSessions.Result revokeAll(String callerEmail) {
@@ -69,11 +65,7 @@ public final class SessionService {
         return runner.run(
                 revokeAllSessions,
                 new RevokeAllSessions.Input(
-                        callerOf(callerEmail)));
+                        () -> new Caller(Email.of(callerEmail))));
     }
 
-    private static Caller callerOf(String callerEmail) {
-        return new Caller(
-                Email.of(callerEmail));
-    }
 }

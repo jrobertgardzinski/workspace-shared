@@ -5,6 +5,7 @@ import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.orchestration.identity.DescribeCaller;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
+import io.micronaut.http.HttpStatus;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.scheduling.TaskExecutors;
@@ -33,13 +34,20 @@ final class MeController {
 
     @Get(produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> me(HttpRequest<?> request) {
-        DescribeCaller.Profile me = identityService.me(RequestCaller.email(request));
-        return HttpResponse.ok(Map.of(
-                "id", me.id().toString(),
-                "email", me.email().value(),
-                "roles", me.roles().stream().map(Role::name).sorted().toList(),
-                "mfaCompliant", me.mfaCompliant(),
-                "requiredFactors", me.requiredFactors(),
-                "haveFactors", me.haveFactors()));
+        return switch (identityService.me(RequestCaller.email(request))) {
+            case DescribeCaller.Result.Profile me ->
+                    HttpResponse.ok(Map.of(
+                            "id", me.id().toString(),
+                            "email", me.email().value(),
+                            "roles", me.roles().stream().map(Role::name).sorted().toList(),
+                            "mfaCompliant", me.mfaCompliant(),
+                            "requiredFactors", me.requiredFactors(),
+                            "haveFactors", me.haveFactors()));
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case DescribeCaller.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
+        };
     }
 }

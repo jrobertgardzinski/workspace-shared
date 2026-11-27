@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.account;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.account.ContentPurge;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
@@ -51,8 +52,8 @@ public final class StartAccountDeletion
     }
 
     public record Input(
-            Caller caller,
-            String accessToken,
+            Supplier<Caller> callerCandidate,
+            Supplier<AccessToken> accessTokenCandidate,
             Supplier<Email> userCandidate,
             Supplier<PurgeChoices> choicesCandidate) {
     }
@@ -82,6 +83,9 @@ public final class StartAccountDeletion
 
         /** The caller has not just re-proved themselves for this action. */
         record StepUpRequired(StepUpAction action) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /**
@@ -109,6 +113,13 @@ public final class StartAccountDeletion
     @Override
     protected Result execute(Input input) {
 
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
         Email user;
         try {
             user = input.userCandidate().get();
@@ -119,7 +130,7 @@ public final class StartAccountDeletion
         // the same account, by the same rule registration uses to decide two addresses are one
         // person: a caller whose token spells their address differently from the request is still
         // closing their OWN account, and must not be sent down the administrator's road
-        boolean ownAccount = NormalizedEmail.of(user).equals(NormalizedEmail.of(input.caller().email()));
+        boolean ownAccount = NormalizedEmail.of(user).equals(NormalizedEmail.of(caller.email()));
 
         if (
                 ownAccount
@@ -130,8 +141,7 @@ public final class StartAccountDeletion
             // omission: a request to be forgotten states no conditions, so there are none to
             // parse, validate or reject.
             if (
-                    input.accessToken() == null ||
-                    !sessionElevation.consume(input.accessToken(), StepUpAction.DELETE_ACCOUNT)
+                    !sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.DELETE_ACCOUNT)
             ) {
                 return new Result.StepUpRequired(
                         StepUpAction.DELETE_ACCOUNT);
@@ -141,13 +151,13 @@ public final class StartAccountDeletion
             // different spelling of the same account, and everything downstream (the lock, the
             // saga row, the fact's key) addresses the user by the exact string the account is
             // stored under, which is the one the token carries
-            execute(AccountClosure.requestedByOwner(input.caller().email()));
+            execute(AccountClosure.requestedByOwner(caller.email()));
 
             return new Result.OwnAccountClosing();
         }
 
         try {
-            requireRole.check(input.caller(), Role.ADMIN);
+            requireRole.check(caller, Role.ADMIN);
         } catch (RequireRole.NotAUser | RequireRole.NotAModerator | RequireRole.NotAnAdmin notAnAdmin) {
             return new Result.NotAnAdmin();
         }
@@ -165,8 +175,7 @@ public final class StartAccountDeletion
         // admin session must prove itself again before destroying a stranger's account, exactly as
         // it must before granting a role.
         if (
-                input.accessToken() == null ||
-                !sessionElevation.consume(input.accessToken(), StepUpAction.ADMIN_DELETE_ACCOUNT)
+                !sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.ADMIN_DELETE_ACCOUNT)
         ) {
             return new Result.StepUpRequired(
                     StepUpAction.ADMIN_DELETE_ACCOUNT);
@@ -186,7 +195,7 @@ public final class StartAccountDeletion
 
         return new Result.SomebodyElsesClosing(
                 user,
-                input.caller().email());
+                caller.email());
     }
 
     void execute(AccountClosure closure) {

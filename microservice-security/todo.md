@@ -1300,7 +1300,8 @@ jak w `273f693`.
         metoda `signIn`, żeby nie trzymać transakcji podczas rozmowy z dostawcą tożsamości.
       Zielone: pełne `verify` z Dockerem, 20 + 42 + 146 + 139 + 346, zero pominiętych.
       ZOSTAŁO:
-      - glue Cucumbera w `security-application` nadal woła use case'y wprost, nie serwisy.
+      - ~~glue Cucumbera w `security-application` nadal woła use case'y wprost, nie serwisy.~~
+        Od 2026-11-27 woła scenariusze przez runner (workspace `todo.md`, 9.P), dalej nie serwisy.
       - `../portal/PODRECZNIK.md` (wiersze 283 i 1158) wskazuje `AccountDeletionOrchestrator` jako
         miejsce maszyny stanów sagi i jako lekturę („191 linii"); od kroku 6 to
         `security-system/…/account/AccountDeletionSaga`. Inne repozytorium, nieruszone.

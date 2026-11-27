@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.application.account;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
@@ -41,7 +42,7 @@ public final class AccountService {
         return runner.run(
                 changePassword,
                 new ChangePassword.Input(
-                        callerOf(callerEmail),
+                        () -> new Caller(Email.of(callerEmail)),
                         () -> PlaintextPassword.of(currentPassword),
                         () -> PlaintextPassword.of(newPassword),
                         () -> IpAddress.of(ipAddress)));
@@ -53,8 +54,8 @@ public final class AccountService {
         return runner.run(
                 requestEmailChange,
                 new RequestEmailChange.Input(
-                        callerOf(callerEmail),
-                        accessToken,
+                        () -> new Caller(Email.of(callerEmail)),
+                        () -> new AccessToken(accessToken),
                         () -> Email.of(newEmail)));
     }
 
@@ -66,8 +67,4 @@ public final class AccountService {
                         () -> new VerificationToken(token)));
     }
 
-    private static Caller callerOf(String callerEmail) {
-        return new Caller(
-                Email.of(callerEmail));
-    }
 }

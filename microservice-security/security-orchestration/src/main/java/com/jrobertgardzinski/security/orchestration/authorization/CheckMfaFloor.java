@@ -1,8 +1,10 @@
 package com.jrobertgardzinski.security.orchestration.authorization;
 
-import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.orchestration.ReadOnly;
+import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
+
+import java.util.function.Supplier;
 
 /**
  * Whether an account carries as many factors as its roles demand. An account under its floor has
@@ -19,7 +21,7 @@ public final class CheckMfaFloor
     }
 
     public record Input(
-            Email email) {
+            Supplier<Caller> callerCandidate) {
     }
 
     public sealed interface Result {
@@ -27,13 +29,23 @@ public final class CheckMfaFloor
         record MeetsFloor() implements Result {}
 
         record BelowFloor() implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     @Override
     protected Result execute(Input input) {
 
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
         if (
-                !mfaCompliance.isCompliant(input.email())
+                !mfaCompliance.isCompliant(caller.email())
         ) {
             return new Result.BelowFloor();
         }

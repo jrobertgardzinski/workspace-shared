@@ -5,7 +5,6 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.entity.SessionTokens;
 import com.jrobertgardzinski.security.domain.vo.AccessTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
-import com.jrobertgardzinski.security.domain.vo.SessionRefreshRequest;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.security.domain.vo.token.RefreshToken;
@@ -62,7 +61,7 @@ public class SessionSteps {
 
     @When("the USER REFRESHES the session")
     public void theUserRefreshesTheSession() {
-        result = runner.run(refreshSession, new RefreshSession.Input(new SessionRefreshRequest(TOKEN)));
+        result = runner.run(refreshSession, new RefreshSession.Input(() -> TOKEN));
     }
 
     @Then("a fresh session is returned")

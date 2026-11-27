@@ -7,12 +7,13 @@ import com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 
+import java.util.function.Supplier;
 import java.util.List;
 import java.util.Set;
 
 /** The second factors a caller has, and the ones this deployment offers to enrol. */
 public final class ListFactors
-        extends ReadOnly<ListFactors.Input, ListFactors.Factors> {
+        extends ReadOnly<ListFactors.Input, ListFactors.Result> {
 
     private final EnrolledFactorRepository enrolledFactorRepository;
     private final FactorRegistry factorRegistry;
@@ -24,17 +25,30 @@ public final class ListFactors
         this.factorRegistry = factorRegistry;
     }
 
-    public record Factors(List<EnrolledFactor> enrolled, Set<FactorType> offered) {}
-
     public record Input(
-            Caller caller) {
+            Supplier<Caller> callerCandidate) {
+    }
+
+    public sealed interface Result {
+
+        record Factors(List<EnrolledFactor> enrolled, Set<FactorType> offered) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     @Override
-    protected Factors execute(Input input) {
+    protected Result execute(Input input) {
 
-        return new Factors(
-                enrolledFactorRepository.findByUser(input.caller().email()),
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        return new Result.Factors(
+                enrolledFactorRepository.findByUser(caller.email()),
                 factorRegistry.offered());
     }
 }

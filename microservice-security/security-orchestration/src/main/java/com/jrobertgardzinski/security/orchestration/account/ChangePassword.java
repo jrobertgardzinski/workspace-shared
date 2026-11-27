@@ -54,7 +54,7 @@ public final class ChangePassword
     }
 
     public record Input(
-            Caller caller,
+            Supplier<Caller> callerCandidate,
             Supplier<PlaintextPassword> currentPasswordCandidate,
             Supplier<PlaintextPassword> newPasswordCandidate,
             Supplier<IpAddress> sourceCandidate) {
@@ -90,10 +90,20 @@ public final class ChangePassword
                 passwordErrors = List.copyOf(passwordErrors);
             }
         }
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     @Override
     protected Result execute(Input input) {
+
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
 
         IpAddress source;
         try {
@@ -114,7 +124,7 @@ public final class ChangePassword
                     decision.retryAfterSeconds());
         }
 
-        Email email = input.caller().email();
+        Email email = caller.email();
 
         try {
             verifyPassword.verify(email, input.currentPasswordCandidate());

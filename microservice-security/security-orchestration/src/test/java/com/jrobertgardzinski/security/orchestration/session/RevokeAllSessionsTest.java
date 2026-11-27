@@ -28,7 +28,7 @@ class RevokeAllSessionsTest {
     @Example
     @Label("Revoking all sessions revokes every session of the user")
     void revokes_every_session_of_the_user() {
-        revokeAllSessions.execute(new RevokeAllSessions.Input(new Caller(EMAIL)));
+        revokeAllSessions.execute(new RevokeAllSessions.Input(() -> new Caller(EMAIL)));
 
         Mockito.verify(sessionRepository).revokeAllSessions(EMAIL);
     }

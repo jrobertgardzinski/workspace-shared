@@ -242,6 +242,7 @@ final class InMemoryBroker {
 - [x] Stary `system` (małe, jednokrokowe use case'y) przemianować na `usecase`. To **nie** jest nowy `orchestration`.
       Security: `security-system` → `security-usecase` (2026-11-26). Memes: czeka.
 - [ ] Orkiestracje z `application` przenieść do nowej warstwy `orchestration`.
+      Security: zrobione 2026-11-27 (9.P). Memes: czeka.
 - [ ] Porty repozytoriów przenieść zgodnie z decyzją 5.1.
 
 ## 4. Libka dla warstwy orchestration
@@ -436,19 +437,20 @@ Enforcer i `ScenarioRulesTest` (sekcja 7). 696 testów w security, zero pominię
 
 Dalej, pozostałe 34 klasy. **[propozycja]** Pokazuję kształt, zanim pójdzie na rodzeństwo.
 
-- **A. Jedno wejście, pisze → `AllOrNothing` + `Input`** (jak pilot): `ChangePassword`,
+- [x] **A. Jedno wejście, pisze → `AllOrNothing` + `Input`** (jak pilot; zrobione 27.11, 9.P): `ChangePassword`,
   `ConfirmEmailChange`, `RequestEmailChange`, `FederatedSignIn`, `ContinueStepUp`, `RemoveFactor`,
   `ResetFactors`, `StepUp`, `ResetPassword`, `Logout`, `RefreshSession`, `RevokeAllSessions`,
   `VerifyEmail`.
-- **B. Tylko czyta → `ReadOnly`**: `Authorize`, `DescribeCaller`, `CountUnusedRecoveryCodes`,
+- [x] **B. Tylko czyta → `ReadOnly`** (zrobione 27.11, 9.P): `Authorize`, `DescribeCaller`, `CountUnusedRecoveryCodes`,
   `ListFactors`, `ListActiveSessions`, `DisplayNames`, `ListSettings`. `ListSettings` ma dwa wejścia
   (`execute`, `passwordPolicy`), więc rozpada się na dwa scenariusze.
-- **C. Dwa wejścia: zewnętrzne (Suppliery, throttle, bramki) i wewnętrzne (gotowe obiekty)**:
+- [x] **C. Dwa wejścia: zewnętrzne (Suppliery, throttle, bramki) i wewnętrzne (gotowe obiekty)**
+  (zrobione 27.11 inaczej niż rekomendacja niżej, zob. 9.P):
   `Authentication`, `ContinueAuthentication`, `ConfirmEnrolment`, `EnrolFactor`,
   `GenerateRecoveryCodes`, `Register`, `SetUserRoles`, `StartAccountDeletion`. Wewnętrzne woła tylko
   zewnętrzne, ale testy wołają wewnętrzne bezpośrednio (od 1 do 11 wywołań na klasę). Publiczne
   wewnętrzne wejście w orkiestracji to furtka obok runnera.
-- **D. Wewnętrzne wejście woła INNY duży use case** (po przeniesieniu złamałoby 1.9, `ScenarioRulesTest`
+- [x] **D. Wewnętrzne wejście woła INNY duży use case** (zrobione 27.11, 9.P) (po przeniesieniu złamałoby 1.9, `ScenarioRulesTest`
   to zatrzyma): `SetPasswordMinLength` → `SetSetting.execute(key, text)`, `Register` →
   `RequestEmailVerification.execute(Email)`, `AccountDeletionSaga` i reaper → `DeleteAccount`.
 - Rekomendacja dla C i D jedna: wewnętrzne wejście schodzi do `security-usecase` jako mały use case
@@ -480,7 +482,7 @@ public final class RequestEmailVerification
 // Register (orkiestracja) woła StartEmailVerification (use case), nigdy RequestEmailVerification.
 ```
 
-- **E. To nie scenariusz:** `MfaCompliance` (polityka czytana przez `DescribeCaller`, `RemoveFactor`,
+- [x] **E. To nie scenariusz:** `MfaCompliance` (polityka czytana przez `DescribeCaller`, `RemoveFactor`,
   `AuthorizationService`, `JwtAccessTokenMint`) zostaje w `security-usecase`.
 - [x] **F. Saga usuwania konta:** `AccountDeletionSaga` rozpada się na kroki. `begin` to mały use case za
   portem `ContentPurge`. `completePurge` i `compensate` to `AllOrNothing` odpalane przez
@@ -497,7 +499,7 @@ public final class RequestEmailVerification
   `AccountDeletionSagaContractTest` (krok żądania, potem wynik portalu przez `runOnce`; naprawa to
   ponowna dostawa wyniku i sweep zegara). Wbrew H nie potrzebował fałszywek z rollbackiem: kontrakt
   zabija proces PO commicie albo powtarza transakcję, a na to wystarczą gołe mapy.
-- **G. „I WANT SUPPLIER PARAMS EVERYWHERE!”** (komentarz nad `AccountDeletionService.start`): przy
+- [x] **G. „I WANT SUPPLIER PARAMS EVERYWHERE!”** (zrobione 27.11 według rekomendacji, 9.P) (komentarz nad `AccountDeletionService.start`): przy
   przenosinach każdy parametr wchodzi do `Input` jako Supplier, także `Caller`
   (`Supplier<Caller>`, odmowa konstrukcji to nazwany wariant) i token. Pytanie: token jako
   `Supplier<AccessToken>`, czy zostaje `String`, bo `null` znaczy „brak elewacji”, nie „błąd”?
@@ -506,7 +508,7 @@ public final class RequestEmailVerification
   (`InMemoryStore` z `orchestration-test`). Dzisiejsze `Fake*Repository` i `InMemory*` to gołe mapy.
 - **I. Porty (5.1):** podział na bazodanowe i zewnętrzne oraz Reader/Writer razem z B; potem lista
   dozwolonych w `ScenarioRulesTest`.
-- **J.** `@InTransaction` i `InTransactionInterceptor` znikają z ostatnim endpointem.
+- [x] **J.** `@InTransaction` i `InTransactionInterceptor` znikają z ostatnim endpointem. Zniknęły 27.11.
 - [x] **K. W orchestration tylko scenariusze.** Pilot zabrał `PasswordResetNotifier` ze sobą do
   `orchestration.passwordreset` według litery 5.1 („najniższa warstwa, która go używa”). Wrócił do
   `usecase.passwordreset`, obok bliźniaków `EmailVerificationNotifier` i
@@ -549,6 +551,62 @@ public final class RequestEmailVerification
   po pierwszej porażce, i odpowiada jednym `Result.Unreadable(List<InputError>)`; `execute(V)`
   dostaje gotowe obiekty. Cena do werdyktu: throttle idzie wtedy po czytaniu inputu, co odwraca
   test `an_unreadable_address_counts_against_the_window`. Czeka na słowo właściciela.
+- [x] **P. Security sfinalizowane: orchestration i application (2026-11-27).** Właściciel:
+  „kontynuujemy prace nad wdrazaniem 6 warstw. Najpierw sfinalizuj security: ochestrate, potem
+  application. Potem zajmiemy się offboardingiem”. Zrobione bez werdyktu w 9.O: scenariusze mają
+  dzisiejszy kształt `execute`, a `read` wejdzie na wierzch, jeśli padnie „Koduj”.
+  - A i B: wszystkie duże use case'y, które woła `security-application`, są w
+    `security-orchestration`. Razem z pilotem i krokami sagi to 29 `AllOrNothing` i 9 `ReadOnly`,
+    każdy z rekordem `Input`. Trzy nowe scenariusze powstały tam, gdzie serwis sięgał niżej wprost:
+    `DeleteNeverVerifiedAccount` (reaper nie otwiera już transakcji), `CheckMfaFloor` (filtr
+    autoryzacji), `ListPasswordPolicy` (drugie wejście `ListSettings`).
+  - C, inaczej niż rekomendacja: wewnętrzne wejście, którego używa tylko klasa i jej testy, straciło
+    `public` i zostało w scenariuszu (`Authentication`, `ContinueAuthentication`, `EnrolFactor`,
+    `ConfirmEnrolment`, `SetUserRoles`, `StartAccountDeletion`, `Register`). Furtkę obok runnera
+    zamyka widoczność. Mały use case pod spodem musiałby mieć własny `Result`, a scenariusz
+    przepisywałby go 1:1 na swój, czyli `Outcome`. Testy tych wejść pojechały do pakietu scenariusza.
+  - D, w kształcie sędziego z 10.11 (wartość albo nic, wyjątek checked na odmowę):
+    `StartEmailVerification` (dla `Register`), `StoreSetting` (dla `SetSetting` i
+    `SetPasswordMinLength`; zniknął `switch` przepisujący `SetSetting.Result` 1:1) i
+    `MintRecoveryCodes` (z `normalise`, który czyta `MfaChain`). `StepUp.windowOf` zeszło do
+    `StepUpStore.windowOf`, bo strażnik 1.9 złapał `ContinueStepUp` na wołaniu innego scenariusza.
+  - Kroki logowania bez `_`: `Authentication` pojechało wyżej, a jego kroki zostały w
+    `security-usecase`, więc są publiczne, a ADR 0002 daje typowi publicznemu zwykłą nazwę:
+    `BruteForceGuard`, `CleanBruteForceRecords`, `GenerateSession`, `UpdateBruteForceRecords`,
+    `RequireVerifiedEmail`, `AccountStillSignsIn`. To były jedyne klasy z `_` w posiadłości, więc
+    ADR 0002 nie ma dziś żadnego przypadku. `AuthenticationFactory` zniknęło: składa
+    `BeanFactory`, a w testach application pomocnik `SignIns`.
+  - J: żaden kontroler nie ma `@InTransaction`, adnotacja i `InTransactionInterceptor` skasowane.
+  - Application nie widzi `security-usecase`: zależność jest w zakresie `test`, więc serwis, który
+    zawołałby use case z pominięciem runnera, się nie skompiluje. Glue Cucumbera idzie przez runner
+    (zewnętrzne wejścia, throttle wyłączony zerem jak dotąd).
+  - G (osobny commit): `Supplier<Caller>`, `Supplier<AccessToken>` i `Supplier<RefreshToken>` w
+    każdym `Input`. Nieczytelny wywołujący to wariant `UnreadableCaller` (brzeg:
+    `401 NOT_AUTHENTICATED`, jak filtr). Nieczytelny token przy bramce step-up to `StepUpRequired`,
+    jak brak elewacji (nowe domyślne `SessionElevation.consume(Supplier<AccessToken>, …)`); w
+    `StepUp`, `RefreshSession` i `Logout` to wariant `UnreadableToken`. Cztery `ReadOnly`, które
+    oddawały gołą wartość, mają nazwany wynik (`Profile`, `Factors`, `Unused`, `Sessions`).
+    `SessionRefreshRequest` (jednopolowe opakowanie tokena) skasowany. Gołe `String` zostały tam,
+    gdzie domena nie ma typu: `ticket`, `proof`, `target`, `key`, `text`.
+  - Otwarte zostaje 9.O (czytanie inputu na początku), 9.H (fałszywki z rollbackiem dla 6.1) i 9.I
+    (porty bazodanowe i zewnętrzne, Reader/Writer, potem lista dozwolonych w `ScenarioRulesTest`).
+- [ ] **Q. [propozycja] Nazwa `AllOrNothing` obiecuje za dużo** (uwaga właściciela 27.11: „orchestrate,
+  i te jego step by step, all or nothing oraz readonly to w przypadku offboarding, gdzie uzywa sie
+  repozytoriow z memow, z security, z komentarzy itd. to myslenie zyczeniowe … Bardziej
+  "transaction for monolith, saga / 2pc for microservices"”). Diagnoza: mechanizm tego nie obiecuje,
+  `Transactions` to jedno źródło danych jednego serwisu, a offboarding już jest sagą (ADR 0007:
+  lokalna transakcja w każdym uczestniku, w security `CompletePurge` i `CompensatePurge` jako
+  `AllOrNothing`, `microservice-offboarding` jako koordynator, Kafka, kompensacja i timeout).
+  Obiecuje nazwa. 2PC odradzam: Kafka nie ma XA, a koordynator, który
+  padnie, trzyma blokady we wszystkich bazach. Rekomendacja: zasięg w nazwie, jedna zmiana nazw w
+  libce i w security, bez zmiany zachowania:
+  ```java
+  public abstract sealed class Orchestration<I, O> permits LocalTransaction, Saga, ReadOnly { … }
+  // AllOrNothing → LocalTransaction: jedna baza jednego serwisu, wszystko albo nic
+  // StepByStep   → Saga: każdy krok osobno, spójność przez ponowienia i kompensacje (też między serwisami)
+  // ResumableSteps → ResumableSaga
+  ```
+  Czeka na słowo właściciela, potem offboarding.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
   `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).
 - Przy okazji: `portal/account-closure-2` nie kompilował się od 25.11 (po przenosinach portów);

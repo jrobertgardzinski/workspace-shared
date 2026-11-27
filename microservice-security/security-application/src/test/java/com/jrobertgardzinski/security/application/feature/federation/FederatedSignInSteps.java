@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.application.feature.federation;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.email.domain.Email;
@@ -80,10 +81,10 @@ public class FederatedSignInSteps {
     public void hasEnrolledFactor(String email) {
         elevations.elevate("seed", com.jrobertgardzinski.security.domain.vo.StepUpAction.ENROL_FACTOR);
         runner.run(enrolFactor, new com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor.Input(
-                new Caller(Email.of(email)), "seed",
+                () -> new Caller(Email.of(email)), () -> new AccessToken("seed"),
                 () -> com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE, email));
         runner.run(confirmEnrolment, new com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Input(
-                new Caller(Email.of(email)), () -> com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE,
+                () -> new Caller(Email.of(email)), () -> com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE,
                 emailChannel.lastCodeFor(email)));
     }
 

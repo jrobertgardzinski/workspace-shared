@@ -30,13 +30,12 @@ public final class IdentityService {
         this.displayNames = displayNames;
     }
 
-    public DescribeCaller.Profile me(String callerEmail) {
+    public DescribeCaller.Result me(String callerEmail) {
 
         return runner.run(
                 describeCaller,
                 new DescribeCaller.Input(
-                        new Caller(
-                                Email.of(callerEmail))));
+                        () -> new Caller(Email.of(callerEmail))));
     }
 
     /** {@code commaSeparatedIds} as the query carried it: blanks are dropped. */

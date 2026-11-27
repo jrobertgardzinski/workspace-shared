@@ -14,6 +14,7 @@ import com.jrobertgardzinski.security.usecase.roles.RequireRole;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * The password policy in force, as an administrator reads it: every rule of it under its key, the
@@ -41,7 +42,7 @@ public final class ListPasswordPolicy
     }
 
     public record Input(
-            Caller caller) {
+            Supplier<Caller> callerCandidate) {
     }
 
     public sealed interface Result {
@@ -50,13 +51,23 @@ public final class ListPasswordPolicy
         record Settings(List<LiveKey> liveKeys) implements Result {}
 
         record NotAnAdmin() implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     @Override
     protected Result execute(Input input) {
 
+        Caller caller;
         try {
-            requireRole.check(input.caller(), Role.ADMIN);
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        try {
+            requireRole.check(caller, Role.ADMIN);
         } catch (RequireRole.NotAUser | RequireRole.NotAModerator | RequireRole.NotAnAdmin notAnAdmin) {
             return new Result.NotAnAdmin();
         }

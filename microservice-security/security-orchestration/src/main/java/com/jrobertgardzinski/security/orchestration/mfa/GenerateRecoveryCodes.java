@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.mfa;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.mfa.MintRecoveryCodes;
 import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
@@ -7,6 +8,7 @@ import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * A fresh batch of recovery codes, as a signed-in person asks for it: behind a fresh step-up,
@@ -27,8 +29,8 @@ public final class GenerateRecoveryCodes
     }
 
     public record Input(
-            Caller caller,
-            String accessToken) {
+            Supplier<Caller> callerCandidate,
+            Supplier<AccessToken> accessTokenCandidate) {
     }
 
     public sealed interface Result {
@@ -38,23 +40,32 @@ public final class GenerateRecoveryCodes
 
         /** The caller has not just re-proved themselves for this action. */
         record StepUpRequired(StepUpAction action) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /** {@code accessToken} is the bearer token as sent, or null when there was none. */
     @Override
     protected Result execute(Input input) {
 
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
         // recovery codes are spare keys: shown once, and each one signs in when a factor is out of
         // reach. A merely-live session must not be able to mint itself a set and keep them.
         if (
-                input.accessToken() == null ||
-                !sessionElevation.consume(input.accessToken(), StepUpAction.GENERATE_RECOVERY_CODES)
+                !sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.GENERATE_RECOVERY_CODES)
         ) {
             return new Result.StepUpRequired(
                     StepUpAction.GENERATE_RECOVERY_CODES);
         }
 
         return new Result.Generated(
-                mintRecoveryCodes.execute(input.caller().email()));
+                mintRecoveryCodes.execute(caller.email()));
     }
 }

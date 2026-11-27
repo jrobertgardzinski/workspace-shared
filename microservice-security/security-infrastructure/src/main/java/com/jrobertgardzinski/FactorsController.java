@@ -41,15 +41,22 @@ class FactorsController {
 
     @Get(produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> list(HttpRequest<?> request) {
-        ListFactors.Factors factors = mfaService.factors(RequestCaller.email(request));
-        return HttpResponse.ok(Map.of(
-                "have", factors.enrolled().stream()
-                        .map(factor -> Map.of("type", factor.type().value(), "label", factor.label()))
-                        .toList(),
-                "offered", factors.offered().stream()
-                        .map(FactorType::value)
-                        .sorted()
-                        .toList()));
+        return switch (mfaService.factors(RequestCaller.email(request))) {
+            case ListFactors.Result.Factors factors ->
+                    HttpResponse.ok(Map.of(
+                            "have", factors.enrolled().stream()
+                                    .map(factor -> Map.of("type", factor.type().value(), "label", factor.label()))
+                                    .toList(),
+                            "offered", factors.offered().stream()
+                                    .map(FactorType::value)
+                                    .sorted()
+                                    .toList()));
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case ListFactors.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
+        };
     }
 
     @Post(value = "/{type}/enroll/start", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
@@ -72,6 +79,11 @@ class FactorsController {
                     HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
             case EnrolFactor.Result.StepUpRequired stepUp ->
                     stepUpRequired(stepUp.action());
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case EnrolFactor.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
         };
     }
 
@@ -92,6 +104,11 @@ class FactorsController {
                     HttpResponse.badRequest(Map.of("status", "NO_PENDING_ENROLMENT"));
             case ConfirmEnrolment.Result.UnreadableFactorType unreadable ->
                     HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case ConfirmEnrolment.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
         };
     }
 
@@ -111,6 +128,11 @@ class FactorsController {
                     HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
             case RemoveFactor.Result.StepUpRequired stepUp ->
                     stepUpRequired(stepUp.action());
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case RemoveFactor.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
         };
     }
 

@@ -5,7 +5,6 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.entity.SessionTokens;
 import com.jrobertgardzinski.security.domain.AccessTokenMintPort;
 import com.jrobertgardzinski.security.domain.repository.SessionRepository;
-import com.jrobertgardzinski.security.domain.vo.SessionRefreshRequest;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
 import com.jrobertgardzinski.security.domain.vo.StoredSession;
 import com.jrobertgardzinski.security.domain.vo.token.RefreshToken;
@@ -14,6 +13,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 public final class RefreshSession
         extends AllOrNothing<RefreshSession.Input, RefreshSession.Result> {
@@ -38,7 +38,7 @@ public final class RefreshSession
     }
 
     public record Input(
-            SessionRefreshRequest request) {
+            Supplier<RefreshToken> refreshTokenCandidate) {
     }
 
     public sealed interface Result {
@@ -54,12 +54,20 @@ public final class RefreshSession
 
         /** An already-rotated refresh token was replayed — theft. The whole family has been revoked. */
         record ReuseDetected() implements Result {}
+
+        /** Nothing was presented that could name a session. */
+        record UnreadableToken() implements Result {}
     }
 
     @Override
     protected Result execute(Input input) {
 
-        RefreshToken refreshToken = input.request().refreshToken();
+        RefreshToken refreshToken;
+        try {
+            refreshToken = input.refreshTokenCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableToken();
+        }
 
         Optional<StoredSession> storedSession = sessionRepository.findByRefreshToken(refreshToken);
 

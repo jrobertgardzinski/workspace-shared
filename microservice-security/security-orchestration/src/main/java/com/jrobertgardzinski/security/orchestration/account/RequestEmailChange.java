@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.account;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
@@ -58,8 +59,8 @@ public final class RequestEmailChange
     }
 
     public record Input(
-            Caller caller,
-            String accessToken,
+            Supplier<Caller> callerCandidate,
+            Supplier<AccessToken> accessTokenCandidate,
             Supplier<Email> newEmailCandidate) {
     }
 
@@ -89,13 +90,23 @@ public final class RequestEmailChange
          * boot value the edge already holds.
          */
         record Rejected(List<EmailError> emailErrors) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /** {@code accessToken} is the bearer token as sent, or null when there was none. */
     @Override
     protected Result execute(Input input) {
 
-        Email currentEmail = input.caller().email();
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        Email currentEmail = caller.email();
 
         // the address is read BEFORE the elevation is spent: the elevation is one-shot, and a typo
         // in the new address used to cost the whole step-up chain and then answer "invalid"
@@ -111,8 +122,7 @@ public final class RequestEmailChange
         // learn about it from a notice. Guarded where the change STARTS; the confirmation itself
         // still needs the token mailed to that new address.
         if (
-                input.accessToken() == null ||
-                !sessionElevation.consume(input.accessToken(), StepUpAction.CHANGE_EMAIL)
+                !sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.CHANGE_EMAIL)
         ) {
             return new Result.StepUpRequired(
                     StepUpAction.CHANGE_EMAIL);

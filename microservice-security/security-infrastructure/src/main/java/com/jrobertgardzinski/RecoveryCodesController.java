@@ -4,6 +4,7 @@ import com.jrobertgardzinski.security.application.mfa.MfaService;
 import com.jrobertgardzinski.security.orchestration.mfa.GenerateRecoveryCodes;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
+import com.jrobertgardzinski.security.orchestration.mfa.CountUnusedRecoveryCodes;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Controller;
@@ -41,12 +42,24 @@ class RecoveryCodesController {
             case GenerateRecoveryCodes.Result.StepUpRequired stepUp ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
                             .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action().wire()));
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case GenerateRecoveryCodes.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
         };
     }
 
     @Get(produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> remaining(HttpRequest<?> request) {
-        return HttpResponse.ok(Map.of(
-                "unused", mfaService.unusedRecoveryCodes(RequestCaller.email(request))));
+        return switch (mfaService.unusedRecoveryCodes(RequestCaller.email(request))) {
+            case CountUnusedRecoveryCodes.Result.Unused unused ->
+                    HttpResponse.ok(Map.of("unused", unused.count()));
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case CountUnusedRecoveryCodes.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
+        };
     }
 }

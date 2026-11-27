@@ -65,6 +65,15 @@ final class StepUpController {
                     HttpResponse.badRequest(Map.of("status", "UNKNOWN_ACTION"));
             case StepUp.Result.Throttled throttled ->
                     tooManyAttempts(throttled.retryAfterSeconds());
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case StepUp.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
+            // the same, for the token itself: there is no session to mark as re-proven
+            case StepUp.Result.UnreadableToken unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
         };
     }
 
@@ -93,6 +102,11 @@ final class StepUpController {
                     HttpResponse.badRequest(Map.of("status", "BAD_REQUEST"));
             case ContinueStepUp.Result.Throttled throttled ->
                     tooManyAttempts(throttled.retryAfterSeconds());
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case ContinueStepUp.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
         };
     }
 

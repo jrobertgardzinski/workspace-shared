@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.settings;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.settings.StoreSetting;
 import com.jrobertgardzinski.security.usecase.roles.RequireRole;
@@ -7,6 +8,8 @@ import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.domain.vo.Caller;
+
+import java.util.function.Supplier;
 
 /**
  * An ADMIN's decision on any live rule, made while the system runs: the key names the rule, the
@@ -33,8 +36,8 @@ public final class SetSetting
     }
 
     public record Input(
-            Caller caller,
-            String accessToken,
+            Supplier<Caller> callerCandidate,
+            Supplier<AccessToken> accessTokenCandidate,
             String key,
             String text) {
     }
@@ -56,6 +59,9 @@ public final class SetSetting
 
         /** The caller has not just re-proved themselves for this action. */
         record StepUpRequired(StepUpAction action) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /**
@@ -67,8 +73,15 @@ public final class SetSetting
     @Override
     protected Result execute(Input input) {
 
+        Caller caller;
         try {
-            requireRole.check(input.caller(), Role.ADMIN);
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        try {
+            requireRole.check(caller, Role.ADMIN);
         } catch (RequireRole.NotAUser | RequireRole.NotAModerator | RequireRole.NotAnAdmin notAnAdmin) {
             return new Result.NotAnAdmin();
         }
@@ -82,8 +95,7 @@ public final class SetSetting
 
         // a rule binds every future decision under it, so every write takes a fresh step-up
         if (
-                input.accessToken() == null ||
-                !sessionElevation.consume(input.accessToken(), StepUpAction.ADMIN_SETTINGS)
+                !sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.ADMIN_SETTINGS)
         ) {
             return new Result.StepUpRequired(
                     StepUpAction.ADMIN_SETTINGS);

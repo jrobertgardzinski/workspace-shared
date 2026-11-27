@@ -82,7 +82,7 @@ class ChangePasswordTest {
     @Example
     @Label("Correct current password and a strong new one change the password")
     void changes_the_password() {
-        assertInstanceOf(ChangePassword.Result.Changed.class, changePassword.execute(new ChangePassword.Input(CALLER, CURRENT, NEW_STRONG, SOURCE)));
+        assertInstanceOf(ChangePassword.Result.Changed.class, changePassword.execute(new ChangePassword.Input(() -> CALLER, CURRENT, NEW_STRONG, SOURCE)));
 
         Mockito.verify(userRepository).updatePassword(EMAIL, new HashedPassword("hash:NewPassword1!"));
     }
@@ -94,7 +94,7 @@ class ChangePasswordTest {
         // account. Sessions are rows unrelated to the password hash, so replacing the hash alone
         // left the thief's stolen token authorizing — and rotating itself on /refresh — for the
         // whole refresh window.
-        assertInstanceOf(ChangePassword.Result.Changed.class, changePassword.execute(new ChangePassword.Input(CALLER, CURRENT, NEW_STRONG, SOURCE)));
+        assertInstanceOf(ChangePassword.Result.Changed.class, changePassword.execute(new ChangePassword.Input(() -> CALLER, CURRENT, NEW_STRONG, SOURCE)));
 
         Mockito.verify(sessions).revokeAllSessions(EMAIL);
     }
@@ -105,7 +105,7 @@ class ChangePasswordTest {
         Mockito.when(userRepository.findBy(EMAIL)).thenReturn(Optional.empty());
 
         assertInstanceOf(ChangePassword.Result.AccountGone.class,
-                changePassword.execute(new ChangePassword.Input(CALLER, CURRENT, NEW_STRONG, SOURCE)));
+                changePassword.execute(new ChangePassword.Input(() -> CALLER, CURRENT, NEW_STRONG, SOURCE)));
 
         Mockito.verify(userRepository, Mockito.never()).updatePassword(Mockito.any(), Mockito.any());
         Mockito.verify(sessions, Mockito.never()).revokeAllSessions(Mockito.any());
@@ -117,7 +117,7 @@ class ChangePasswordTest {
         Supplier<PlaintextPassword> wrong = () -> PlaintextPassword.of("WrongPassword1!");
 
         assertInstanceOf(ChangePassword.Result.WrongPassword.class,
-                changePassword.execute(new ChangePassword.Input(CALLER, wrong, NEW_STRONG, SOURCE)));
+                changePassword.execute(new ChangePassword.Input(() -> CALLER, wrong, NEW_STRONG, SOURCE)));
 
         Mockito.verify(userRepository, Mockito.never()).updatePassword(Mockito.any(), Mockito.any());
         Mockito.verify(sessions, Mockito.never()).revokeAllSessions(Mockito.any());
@@ -129,13 +129,13 @@ class ChangePasswordTest {
         Supplier<PlaintextPassword> wrong = () -> PlaintextPassword.of("WrongPassword1!");
 
         assertInstanceOf(ChangePassword.Result.WrongPassword.class,
-                changePassword.execute(new ChangePassword.Input(CALLER, wrong, NEW_WEAK, SOURCE)));
+                changePassword.execute(new ChangePassword.Input(() -> CALLER, wrong, NEW_WEAK, SOURCE)));
     }
 
     @Example
     @Label("A new password that breaks the policy is rejected, each rule by its code, naming the policy in force, and nothing changes")
     void weak_new_password_is_rejected() {
-        ChangePassword.Result result = changePassword.execute(new ChangePassword.Input(CALLER, CURRENT, NEW_WEAK, SOURCE));
+        ChangePassword.Result result = changePassword.execute(new ChangePassword.Input(() -> CALLER, CURRENT, NEW_WEAK, SOURCE));
 
         ChangePassword.Result.Rejected rejected = assertInstanceOf(ChangePassword.Result.Rejected.class, result);
         assertAll(
@@ -151,7 +151,7 @@ class ChangePasswordTest {
     @Example
     @Label("A blank new password is a code of its own, not an exception, and nothing changes")
     void blank_new_password_is_a_code() {
-        ChangePassword.Result result = changePassword.execute(new ChangePassword.Input(CALLER, CURRENT, NEW_BLANK, SOURCE));
+        ChangePassword.Result result = changePassword.execute(new ChangePassword.Input(() -> CALLER, CURRENT, NEW_BLANK, SOURCE));
 
         ChangePassword.Result.Rejected rejected = assertInstanceOf(ChangePassword.Result.Rejected.class, result);
         assertAll(
@@ -164,12 +164,12 @@ class ChangePasswordTest {
     @Label("A source that spent its window is throttled before anything is hashed, however right the password")
     void a_spent_window_is_throttled() {
         for (int attempt = 0; attempt < MAX_PER_WINDOW; attempt++) {
-            changePassword.execute(new ChangePassword.Input(CALLER, () -> PlaintextPassword.of("WrongPassword1!"), NEW_STRONG, SOURCE));
+            changePassword.execute(new ChangePassword.Input(() -> CALLER, () -> PlaintextPassword.of("WrongPassword1!"), NEW_STRONG, SOURCE));
         }
 
         ChangePassword.Result.Throttled throttled = assertInstanceOf(
                 ChangePassword.Result.Throttled.class,
-                changePassword.execute(new ChangePassword.Input(CALLER, CURRENT, NEW_STRONG, SOURCE)));
+                changePassword.execute(new ChangePassword.Input(() -> CALLER, CURRENT, NEW_STRONG, SOURCE)));
 
         assertTrue(throttled.retryAfterSeconds() > 0);
         Mockito.verify(userRepository, Mockito.never()).updatePassword(Mockito.any(), Mockito.any());
@@ -180,6 +180,6 @@ class ChangePasswordTest {
     void an_unreadable_source_is_a_refusal() {
         assertInstanceOf(
                 ChangePassword.Result.UnreadableIpAddress.class,
-                changePassword.execute(new ChangePassword.Input(CALLER, CURRENT, NEW_STRONG, () -> IpAddress.of("not-an-address"))));
+                changePassword.execute(new ChangePassword.Input(() -> CALLER, CURRENT, NEW_STRONG, () -> IpAddress.of("not-an-address"))));
     }
 }

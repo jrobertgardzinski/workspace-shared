@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.mfa;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
 import com.jrobertgardzinski.email.domain.Email;
@@ -34,8 +35,8 @@ public final class ResetFactors
     }
 
     public record Input(
-            Caller caller,
-            String accessToken,
+            Supplier<Caller> callerCandidate,
+            Supplier<AccessToken> accessTokenCandidate,
             Supplier<Email> userCandidate) {
     }
 
@@ -51,14 +52,24 @@ public final class ResetFactors
 
         /** The caller has not just re-proved themselves for this action. */
         record StepUpRequired(StepUpAction action) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /** {@code accessToken} is the bearer token as sent, or null when there was none. */
     @Override
     protected Result execute(Input input) {
 
+        Caller caller;
         try {
-            requireRole.check(input.caller(), Role.ADMIN);
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        try {
+            requireRole.check(caller, Role.ADMIN);
         } catch (RequireRole.NotAUser | RequireRole.NotAModerator | RequireRole.NotAnAdmin notAnAdmin) {
             return new Result.NotAnAdmin();
         }
@@ -73,8 +84,7 @@ public final class ResetFactors
 
         // stripping somebody's second factor is exactly what a thief of an admin session would do
         if (
-                input.accessToken() == null ||
-                !sessionElevation.consume(input.accessToken(), StepUpAction.ADMIN_RESET)
+                !sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.ADMIN_RESET)
         ) {
             return new Result.StepUpRequired(
                     StepUpAction.ADMIN_RESET);

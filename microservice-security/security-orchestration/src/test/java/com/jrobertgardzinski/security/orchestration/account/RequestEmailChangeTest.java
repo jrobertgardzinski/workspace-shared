@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.account;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.email.config.BlockedDomains;
 import com.jrobertgardzinski.email.config.EmailPolicy;
 import com.jrobertgardzinski.email.domain.DomainPart;
@@ -50,7 +51,8 @@ class RequestEmailChangeTest {
         userRepository = Mockito.mock(UserRepository.class);
         mailedLinkRepository = Mockito.mock(MailedLinkRepository.class);
         notifier = Mockito.mock(EmailVerificationNotifier.class);
-        sessionElevation = Mockito.mock(SessionElevation.class);
+        // the port's own reading of the token is real; only what it holds is stubbed
+        sessionElevation = Mockito.mock(SessionElevation.class, Mockito.CALLS_REAL_METHODS);
         registrationNoticeNotifier = Mockito.mock(RegistrationNoticeNotifier.class);
         // the caller of these examples has just stepped up for this action, unless one says otherwise
         Mockito.when(sessionElevation.consume(ACCESS_TOKEN, StepUpAction.CHANGE_EMAIL)).thenReturn(true);
@@ -66,7 +68,7 @@ class RequestEmailChangeTest {
 
         assertInstanceOf(
                 RequestEmailChange.Result.Requested.class,
-                requestEmailChange.execute(new RequestEmailChange.Input(CURRENT, ACCESS_TOKEN, () -> NEW)));
+                requestEmailChange.execute(new RequestEmailChange.Input(() -> CURRENT, () -> new AccessToken(ACCESS_TOKEN), () -> NEW)));
         Mockito.verify(mailedLinkRepository).startChange(Mockito.any(), Mockito.any());
         Mockito.verify(notifier).sendVerificationLink(Mockito.eq(NEW), Mockito.any());
     }
@@ -74,7 +76,7 @@ class RequestEmailChangeTest {
     @Example
     @Label("An address the deployment does not admit is refused before anything else is asked")
     void the_email_policy_guards_the_change_too() {
-        RequestEmailChange.Result result = requestEmailChange.execute(new RequestEmailChange.Input(CURRENT, ACCESS_TOKEN, () -> BLOCKED));
+        RequestEmailChange.Result result = requestEmailChange.execute(new RequestEmailChange.Input(() -> CURRENT, () -> new AccessToken(ACCESS_TOKEN), () -> BLOCKED));
 
         RequestEmailChange.Result.Rejected rejected =
                 assertInstanceOf(RequestEmailChange.Result.Rejected.class, result);
@@ -93,7 +95,7 @@ class RequestEmailChangeTest {
 
         assertInstanceOf(
                 RequestEmailChange.Result.EmailTaken.class,
-                requestEmailChange.execute(new RequestEmailChange.Input(CURRENT, ACCESS_TOKEN, () -> NEW)));
+                requestEmailChange.execute(new RequestEmailChange.Input(() -> CURRENT, () -> new AccessToken(ACCESS_TOKEN), () -> NEW)));
         Mockito.verify(mailedLinkRepository, Mockito.never()).startChange(Mockito.any(), Mockito.any());
         Mockito.verify(notifier, Mockito.never()).sendVerificationLink(Mockito.any(), Mockito.any());
         Mockito.verify(registrationNoticeNotifier).sendAlreadyRegistered(NEW);
@@ -104,10 +106,10 @@ class RequestEmailChangeTest {
     void the_change_needs_a_fresh_step_up() {
         RequestEmailChange.Result.StepUpRequired noElevation = assertInstanceOf(
                 RequestEmailChange.Result.StepUpRequired.class,
-                requestEmailChange.execute(new RequestEmailChange.Input(CURRENT, "a-token-that-did-not-step-up", () -> NEW)));
+                requestEmailChange.execute(new RequestEmailChange.Input(() -> CURRENT, () -> new AccessToken("a-token-that-did-not-step-up"), () -> NEW)));
         RequestEmailChange.Result.StepUpRequired noToken = assertInstanceOf(
                 RequestEmailChange.Result.StepUpRequired.class,
-                requestEmailChange.execute(new RequestEmailChange.Input(CURRENT, null, () -> NEW)));
+                requestEmailChange.execute(new RequestEmailChange.Input(() -> CURRENT, () -> new AccessToken(null), () -> NEW)));
 
         assertEquals(StepUpAction.CHANGE_EMAIL, noElevation.action());
         assertEquals(StepUpAction.CHANGE_EMAIL, noToken.action());
@@ -119,7 +121,7 @@ class RequestEmailChangeTest {
     void a_typo_does_not_cost_the_step_up() {
         assertInstanceOf(
                 RequestEmailChange.Result.InvalidEmail.class,
-                requestEmailChange.execute(new RequestEmailChange.Input(CURRENT, ACCESS_TOKEN, () -> Email.of("not-an-address"))));
+                requestEmailChange.execute(new RequestEmailChange.Input(() -> CURRENT, () -> new AccessToken(ACCESS_TOKEN), () -> Email.of("not-an-address"))));
 
         Mockito.verifyNoInteractions(sessionElevation);
     }

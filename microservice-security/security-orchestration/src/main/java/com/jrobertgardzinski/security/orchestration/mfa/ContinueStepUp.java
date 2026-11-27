@@ -9,6 +9,7 @@ import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * The second half of a step-up: a factor proof presented against the ticket {@link StepUp} opened.
@@ -35,7 +36,7 @@ public final class ContinueStepUp
     }
 
     public record Input(
-            Caller caller,
+            Supplier<Caller> callerCandidate,
             String ticket,
             String proof) {
     }
@@ -57,13 +58,23 @@ public final class ContinueStepUp
 
         /** The caller has tried too often in their window, the one the first step counts in too. */
         record Throttled(long retryAfterSeconds) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     @Override
     protected Result execute(Input input) {
 
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
         SourceThrottle.Decision decision = sourceThrottle.check(
-                StepUpStore.windowOf(input.caller()));
+                StepUpStore.windowOf(caller));
 
         if (
                 !decision.allowed()
@@ -110,7 +121,7 @@ public final class ContinueStepUp
                     stepUpPending.get().accessToken(),
                     stepUpPending.get().action());
             sourceThrottle.forgive(
-                    StepUpStore.windowOf(input.caller()));
+                    StepUpStore.windowOf(caller));
             return new Result.Elevated();
         }
 

@@ -98,7 +98,7 @@ class MfaServiceTest {
         theOwnerExists();
         theOwnerHasEnrolledTheEmailFactor();
 
-        ListFactors.Factors factors = service.factors(OWNER);
+        ListFactors.Result.Factors factors = factorsOf(OWNER);
 
         assertEquals(
                 List.of(FactorType.EMAIL_CODE),
@@ -221,7 +221,7 @@ class MfaServiceTest {
                 RemoveFactor.Result.Removed.class,
                 service.removeFactor(OWNER, ACCESS_TOKEN, "EMAIL_CODE"));
 
-        assertEquals(List.of(), service.factors(OWNER).enrolled());
+        assertEquals(List.of(), factorsOf(OWNER).enrolled());
     }
 
     @Test
@@ -237,7 +237,7 @@ class MfaServiceTest {
                 service.removeFactor(OWNER, ACCESS_TOKEN, "EMAIL_CODE"));
 
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.REMOVE_FACTOR));
-        assertEquals(1, service.factors(OWNER).enrolled().size());
+        assertEquals(1, factorsOf(OWNER).enrolled().size());
     }
 
     @Test
@@ -260,7 +260,7 @@ class MfaServiceTest {
                 GenerateRecoveryCodes.Result.StepUpRequired.class,
                 service.generateRecoveryCodes(OWNER, ACCESS_TOKEN));
         assertEquals(StepUpAction.GENERATE_RECOVERY_CODES, refused.action());
-        assertEquals(0, service.unusedRecoveryCodes(OWNER));
+        assertEquals(new CountUnusedRecoveryCodes.Result.Unused(0), service.unusedRecoveryCodes(OWNER));
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.GENERATE_RECOVERY_CODES);
         GenerateRecoveryCodes.Result.Generated generated = assertInstanceOf(
@@ -268,6 +268,10 @@ class MfaServiceTest {
                 service.generateRecoveryCodes(OWNER, ACCESS_TOKEN));
 
         assertEquals(RecoveryCodeConfig.withDefaults().count().value(), generated.codes().size());
-        assertEquals(generated.codes().size(), service.unusedRecoveryCodes(OWNER));
+        assertEquals(new CountUnusedRecoveryCodes.Result.Unused(generated.codes().size()), service.unusedRecoveryCodes(OWNER));
+    }
+
+    private ListFactors.Result.Factors factorsOf(String callerEmail) {
+        return assertInstanceOf(ListFactors.Result.Factors.class, service.factors(callerEmail));
     }
 }

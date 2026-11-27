@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.application.account;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.security.domain.vo.Caller;
@@ -62,9 +63,8 @@ public final class AccountDeletionService {
         return runner.run(
                 startAccountDeletion,
                 new StartAccountDeletion.Input(
-                        new Caller(
-                                Email.of(callerEmail)),
-                        accessToken,
+                        () -> new Caller(Email.of(callerEmail)),
+                        () -> new AccessToken(accessToken),
                         () -> Email.of(userEmail),
                         () -> PurgeChoices.of(purge)));
     }

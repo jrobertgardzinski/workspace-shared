@@ -2,6 +2,7 @@ package com.jrobertgardzinski.security.application.authorization;
 
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.security.orchestration.authorization.Authorize;
 import com.jrobertgardzinski.security.orchestration.authorization.CheckMfaFloor;
@@ -40,6 +41,6 @@ public final class AuthorizationService {
         return runner.run(
                 checkMfaFloor,
                 new CheckMfaFloor.Input(
-                        Email.of(email)));
+                        () -> new Caller(Email.of(email))));
     }
 }

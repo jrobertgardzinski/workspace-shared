@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.mfa;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
 import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
@@ -39,8 +40,8 @@ public final class RemoveFactor
     }
 
     public record Input(
-            Caller caller,
-            String accessToken,
+            Supplier<Caller> callerCandidate,
+            Supplier<AccessToken> accessTokenCandidate,
             Supplier<FactorType> typeCandidate) {
     }
 
@@ -56,13 +57,23 @@ public final class RemoveFactor
 
         /** The caller has not just re-proved themselves for this action. */
         record StepUpRequired(StepUpAction action) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /** {@code accessToken} is the bearer token as sent, or null when there was none. */
     @Override
     protected Result execute(Input input) {
 
-        Email email = input.caller().email();
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        Email email = caller.email();
 
         // read first: the gate below spends a one-shot elevation, and a factor type that cannot
         // exist must not cost it
@@ -88,8 +99,7 @@ public final class RemoveFactor
 
         // dropping a factor weakens the account, so a stolen live session must step up to do it
         if (
-                input.accessToken() == null ||
-                !sessionElevation.consume(input.accessToken(), StepUpAction.REMOVE_FACTOR)
+                !sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.REMOVE_FACTOR)
         ) {
             return new Result.StepUpRequired(
                     StepUpAction.REMOVE_FACTOR);

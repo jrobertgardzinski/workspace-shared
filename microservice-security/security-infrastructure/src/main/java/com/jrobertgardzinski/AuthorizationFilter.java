@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 
+import com.jrobertgardzinski.security.orchestration.authorization.CheckMfaFloor;
 import com.jrobertgardzinski.security.application.authorization.AuthorizationService;
 import com.jrobertgardzinski.security.orchestration.authorization.Authorize;
 import io.micronaut.core.annotation.Nullable;
@@ -40,13 +41,17 @@ final class AuthorizationFilter {
             return HttpResponse.unauthorized().body(Refusal.of("NOT_AUTHENTICATED"));
         }
         request.setAttribute(RequestCaller.ATTRIBUTE, authorized.email().value());
-        if (!enrolmentExempt(request.getPath())
-                && authorizationService.mfaFloor(authorized.email().value())
-                        instanceof com.jrobertgardzinski.security.orchestration.authorization.CheckMfaFloor.Result.BelowFloor) {
-            return HttpResponse.status(io.micronaut.http.HttpStatus.FORBIDDEN)
-                    .body(Refusal.alsoAsError("MFA_ENROLMENT_REQUIRED"));
+        if (enrolmentExempt(request.getPath())) {
+            return null; // proceed to the resource
         }
-        return null; // proceed to the resource
+        return switch (authorizationService.mfaFloor(authorized.email().value())) {
+            case CheckMfaFloor.Result.MeetsFloor meets -> null; // proceed to the resource
+            case CheckMfaFloor.Result.BelowFloor below ->
+                    HttpResponse.status(io.micronaut.http.HttpStatus.FORBIDDEN)
+                            .body(Refusal.alsoAsError("MFA_ENROLMENT_REQUIRED"));
+            case CheckMfaFloor.Result.UnreadableCaller unreadable ->
+                    HttpResponse.unauthorized().body(Refusal.of("NOT_AUTHENTICATED"));
+        };
     }
 
     /**

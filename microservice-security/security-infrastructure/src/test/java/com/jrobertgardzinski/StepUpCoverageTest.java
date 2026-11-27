@@ -127,7 +127,7 @@ class StepUpCoverageTest {
      * configures for nothing), and every such endpoint spends an action named from the catalogue -
      * the only way an action reaches the policy, so a string that is not in the catalogue cannot
      * quietly fall to the strictest requirement, or to none. "Spent" is the call itself,
-     * {@code sessionElevation.consume(input.accessToken(), StepUpAction.X)}: an action that is merely
+     * {@code sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.X)}: an action that is merely
      * mentioned, in a refusal nobody can reach any more, does not count.
      */
     @Test
@@ -157,7 +157,7 @@ class StepUpCoverageTest {
 
     /** The call that spends a one-shot elevation for this action, as the scenarios write it. */
     private static String spending(com.jrobertgardzinski.security.domain.vo.StepUpAction action) {
-        return "sessionElevation.consume(input.accessToken(), StepUpAction." + action.name() + ")";
+        return "sessionElevation.consume(input.accessTokenCandidate(), StepUpAction." + action.name() + ")";
     }
 
     private static String read(Path path) {

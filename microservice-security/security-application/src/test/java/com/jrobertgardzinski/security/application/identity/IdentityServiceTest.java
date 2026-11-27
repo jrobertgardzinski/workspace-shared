@@ -65,7 +65,9 @@ class IdentityServiceTest {
     void the_caller_named_by_a_string_is_the_one_described() {
         User user = aUser("user@example.com");
 
-        DescribeCaller.Profile me = service.me("user@example.com");
+        DescribeCaller.Result.Profile me = assertInstanceOf(
+                DescribeCaller.Result.Profile.class,
+                service.me("user@example.com"));
 
         assertEquals(user.id(), me.id());
         assertEquals("user@example.com", me.email().value());

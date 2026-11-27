@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.mfa;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.mfa.AuthenticationFactor;
 import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeStore;
@@ -38,8 +39,8 @@ public final class EnrolFactor
     }
 
     public record Input(
-            Caller caller,
-            String accessToken,
+            Supplier<Caller> callerCandidate,
+            Supplier<AccessToken> accessTokenCandidate,
             Supplier<FactorType> typeCandidate,
             String target) {
     }
@@ -56,6 +57,9 @@ public final class EnrolFactor
 
         /** The caller has not just re-proved themselves for this action. */
         record StepUpRequired(StepUpAction action) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /**
@@ -66,6 +70,13 @@ public final class EnrolFactor
      */
     @Override
     protected Result execute(Input input) {
+
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
 
         // the type is read BEFORE the elevation is spent: the elevation is one-shot, and a typo in
         // the factor type used to cost the whole step-up chain and then answer "unsupported"
@@ -87,8 +98,7 @@ public final class EnrolFactor
         // Guarding the start alone is enough: the confirmation needs a pending enrolment, and only
         // a guarded start mints one.
         if (
-                input.accessToken() == null ||
-                !sessionElevation.consume(input.accessToken(), StepUpAction.ENROL_FACTOR)
+                !sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.ENROL_FACTOR)
         ) {
             return new Result.StepUpRequired(
                     StepUpAction.ENROL_FACTOR);
@@ -98,10 +108,10 @@ public final class EnrolFactor
         // to a target the request names: a thief would point the codes at their own inbox
         String destination =
                 FactorType.EMAIL_CODE.equals(type) || input.target() == null
-                        ? input.caller().email().value()
+                        ? caller.email().value()
                         : input.target();
 
-        return execute(input.caller(), type, destination);
+        return execute(caller, type, destination);
     }
 
     Result execute(Caller caller, FactorType type, String target) {

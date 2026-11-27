@@ -58,7 +58,7 @@ public class RefreshController {
             // one answer for all three: why a refresh token stopped working is nobody's business
             // but the service's
             case RefreshSession.Result.Expired _, RefreshSession.Result.NotFound _,
-                 RefreshSession.Result.ReuseDetected _ ->
+                 RefreshSession.Result.ReuseDetected _, RefreshSession.Result.UnreadableToken _ ->
                     HttpResponse.status(HttpStatus.UNAUTHORIZED);
         };
     }

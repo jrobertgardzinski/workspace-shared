@@ -48,6 +48,11 @@ class AdminFactorsController {
             case ResetFactors.Result.StepUpRequired stepUp ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
                             .body(Map.of("status", "STEP_UP_REQUIRED", "action", stepUp.action().wire()));
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case ResetFactors.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
         };
     }
 }

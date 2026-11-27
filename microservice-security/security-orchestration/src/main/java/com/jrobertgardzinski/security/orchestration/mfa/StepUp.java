@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.mfa;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.mfa.MfaChain;
 import com.jrobertgardzinski.security.usecase.mfa.PendingAuthentication;
@@ -71,9 +72,9 @@ public final class StepUp
     }
 
     public record Input(
-            Caller caller,
+            Supplier<Caller> callerCandidate,
             Supplier<StepUpAction> actionCandidate,
-            String accessToken,
+            Supplier<AccessToken> accessTokenCandidate,
             Supplier<PlaintextPassword> passwordCandidate) {
     }
 
@@ -105,17 +106,37 @@ public final class StepUp
 
         /** The caller has tried too often in their window; nothing was checked. */
         record Throttled(long retryAfterSeconds) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
+
+        /** The session's token could not be read: there is nothing to mark as re-proven. */
+        record UnreadableToken() implements Result {}
     }
 
     @Override
     protected Result execute(Input input) {
 
-        Email email = input.caller().email();
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        AccessToken accessToken;
+        try {
+            accessToken = input.accessTokenCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableToken();
+        }
+
+        Email email = caller.email();
 
         // counted against the CALLER, not the address they come from: keyed on the address, one
         // office shares one budget and one impatient colleague locks the rest out
         SourceThrottle.Decision decision = sourceThrottle.check(
-                StepUpStore.windowOf(input.caller()));
+                StepUpStore.windowOf(caller));
 
         if (
                 !decision.allowed()
@@ -136,9 +157,9 @@ public final class StepUp
         if (
                 requirement == StepUpRequirement.NONE
         ) {
-            elevation.elevate(input.accessToken(), action);
+            elevation.elevate(accessToken.value(), action);
             sourceThrottle.forgive(
-                    StepUpStore.windowOf(input.caller()));
+                    StepUpStore.windowOf(caller));
             return new Result.Elevated();
         }
 
@@ -180,15 +201,15 @@ public final class StepUp
                 enrolled.isEmpty()
         ) {
             // nothing further to prove
-            elevation.elevate(input.accessToken(), action);
+            elevation.elevate(accessToken.value(), action);
             sourceThrottle.forgive(
-                    StepUpStore.windowOf(input.caller()));
+                    StepUpStore.windowOf(caller));
             return new Result.Elevated();
         }
 
         PendingAuthentication pending = chain.begin(email, enrolled);
         String ticket = store.open(
-                new StepUpStore.StepUpPending(email, input.accessToken(), action, pending));
+                new StepUpStore.StepUpPending(email, accessToken.value(), action, pending));
 
         return new Result.FactorRequired(
                 ticket,

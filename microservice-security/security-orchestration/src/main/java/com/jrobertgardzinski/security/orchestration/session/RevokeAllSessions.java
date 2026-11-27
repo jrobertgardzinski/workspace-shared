@@ -4,6 +4,8 @@ import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.repository.SessionRepository;
 
+import java.util.function.Supplier;
+
 /**
  * Logs a user out everywhere: revokes every session the user holds, across all lineages, so no
  * refresh token can be refreshed and no access token authorizes any longer. Idempotent: a user
@@ -19,18 +21,28 @@ public final class RevokeAllSessions
     }
 
     public record Input(
-            Caller caller) {
+            Supplier<Caller> callerCandidate) {
     }
 
     public sealed interface Result {
 
         record Revoked() implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     @Override
     protected Result execute(Input input) {
 
-        sessionRepository.revokeAllSessions(input.caller().email());
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        sessionRepository.revokeAllSessions(caller.email());
 
         return new Result.Revoked();
     }

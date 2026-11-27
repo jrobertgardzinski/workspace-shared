@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.roles;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.roles.BootstrapAdmins;
 import com.jrobertgardzinski.security.usecase.roles.RequireRole;
@@ -47,8 +48,8 @@ public final class SetUserRoles
     }
 
     public record Input(
-            Caller caller,
-            String accessToken,
+            Supplier<Caller> callerCandidate,
+            Supplier<AccessToken> accessTokenCandidate,
             Supplier<Email> targetCandidate,
             Supplier<Set<Role>> rolesCandidate) {
     }
@@ -73,6 +74,9 @@ public final class SetUserRoles
 
         /** The caller has not just re-proved themselves for this action. */
         record StepUpRequired(StepUpAction action) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /**
@@ -82,8 +86,15 @@ public final class SetUserRoles
     @Override
     protected Result execute(Input input) {
 
+        Caller caller;
         try {
-            requireRole.check(input.caller(), Role.ADMIN);
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        try {
+            requireRole.check(caller, Role.ADMIN);
         } catch (RequireRole.NotAUser | RequireRole.NotAModerator | RequireRole.NotAnAdmin notAnAdmin) {
             return new Result.NotAnAdmin();
         }
@@ -106,8 +117,7 @@ public final class SetUserRoles
         // a granted role is a permanent widening of what a session may do, so a stolen admin
         // session must prove itself again before handing one out
         if (
-                input.accessToken() == null ||
-                !sessionElevation.consume(input.accessToken(), StepUpAction.ADMIN_ROLES)
+                !sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.ADMIN_ROLES)
         ) {
             return new Result.StepUpRequired(
                     StepUpAction.ADMIN_ROLES);

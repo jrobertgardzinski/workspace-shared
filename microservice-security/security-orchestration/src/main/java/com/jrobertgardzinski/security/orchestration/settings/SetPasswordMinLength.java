@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.orchestration.settings;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.settings.StoreSetting;
 import com.jrobertgardzinski.password.config.MinLength;
@@ -32,8 +33,8 @@ public final class SetPasswordMinLength
     }
 
     public record Input(
-            Caller caller,
-            String accessToken,
+            Supplier<Caller> callerCandidate,
+            Supplier<AccessToken> accessTokenCandidate,
             Supplier<Integer> lengthCandidate) {
     }
 
@@ -51,14 +52,24 @@ public final class SetPasswordMinLength
 
         /** The caller has not just re-proved themselves for this action. */
         record StepUpRequired(StepUpAction action) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /** {@code accessToken} is the bearer token as sent, or null when there was none. */
     @Override
     protected Result execute(Input input) {
 
+        Caller caller;
         try {
-            requireRole.check(input.caller(), Role.ADMIN);
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        try {
+            requireRole.check(caller, Role.ADMIN);
         } catch (RequireRole.NotAUser | RequireRole.NotAModerator | RequireRole.NotAnAdmin notAnAdmin) {
             return new Result.NotAnAdmin();
         }
@@ -73,8 +84,7 @@ public final class SetPasswordMinLength
 
         // the floor binds every future password in the estate
         if (
-                input.accessToken() == null ||
-                !sessionElevation.consume(input.accessToken(), StepUpAction.ADMIN_SETTINGS)
+                !sessionElevation.consume(input.accessTokenCandidate(), StepUpAction.ADMIN_SETTINGS)
         ) {
             return new Result.StepUpRequired(
                     StepUpAction.ADMIN_SETTINGS);

@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.application.feature.mfa;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.domain.repository.FakeAuthenticationBlockRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
@@ -117,10 +118,10 @@ public class MfaSteps {
     public void enrolledEmailFactor() {
         elevations.elevate("seed", com.jrobertgardzinski.security.domain.vo.StepUpAction.ENROL_FACTOR);
         runner.run(enrolFactor, new EnrolFactor.Input(
-                new Caller(Email.of(email)), "seed", () -> FactorType.EMAIL_CODE, email));
+                () -> new Caller(Email.of(email)), () -> new AccessToken("seed"), () -> FactorType.EMAIL_CODE, email));
         com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Result result =
                 runner.run(confirmEnrolment, new com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Input(
-                        new Caller(Email.of(email)), () -> FactorType.EMAIL_CODE, mailedCode()));
+                        () -> new Caller(Email.of(email)), () -> FactorType.EMAIL_CODE, mailedCode()));
         assertInstanceOf(com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Result.Enrolled.class, result,
                 "failed to seed the e-mail factor");
     }

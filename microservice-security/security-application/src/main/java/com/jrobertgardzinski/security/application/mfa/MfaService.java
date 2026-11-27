@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.application.mfa;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
@@ -47,12 +48,12 @@ public final class MfaService {
         this.countUnusedRecoveryCodes = countUnusedRecoveryCodes;
     }
 
-    public ListFactors.Factors factors(String callerEmail) {
+    public ListFactors.Result factors(String callerEmail) {
 
         return runner.run(
                 listFactors,
                 new ListFactors.Input(
-                        callerOf(callerEmail)));
+                        () -> new Caller(Email.of(callerEmail))));
     }
 
     /** {@code target} is where a code factor should send its codes, or null for the caller's own address. */
@@ -61,8 +62,8 @@ public final class MfaService {
         return runner.run(
                 enrolFactor,
                 new EnrolFactor.Input(
-                        callerOf(callerEmail),
-                        accessToken,
+                        () -> new Caller(Email.of(callerEmail)),
+                        () -> new AccessToken(accessToken),
                         () -> FactorType.of(type),
                         target));
     }
@@ -72,7 +73,7 @@ public final class MfaService {
         return runner.run(
                 confirmEnrolment,
                 new ConfirmEnrolment.Input(
-                        callerOf(callerEmail),
+                        () -> new Caller(Email.of(callerEmail)),
                         () -> FactorType.of(type),
                         proof));
     }
@@ -82,8 +83,8 @@ public final class MfaService {
         return runner.run(
                 removeFactor,
                 new RemoveFactor.Input(
-                        callerOf(callerEmail),
-                        accessToken,
+                        () -> new Caller(Email.of(callerEmail)),
+                        () -> new AccessToken(accessToken),
                         () -> FactorType.of(type)));
     }
 
@@ -92,20 +93,16 @@ public final class MfaService {
         return runner.run(
                 generateRecoveryCodes,
                 new GenerateRecoveryCodes.Input(
-                        callerOf(callerEmail),
-                        accessToken));
+                        () -> new Caller(Email.of(callerEmail)),
+                        () -> new AccessToken(accessToken)));
     }
 
-    public int unusedRecoveryCodes(String callerEmail) {
+    public CountUnusedRecoveryCodes.Result unusedRecoveryCodes(String callerEmail) {
 
         return runner.run(
                 countUnusedRecoveryCodes,
                 new CountUnusedRecoveryCodes.Input(
-                        callerOf(callerEmail)));
+                        () -> new Caller(Email.of(callerEmail))));
     }
 
-    private static Caller callerOf(String callerEmail) {
-        return new Caller(
-                Email.of(callerEmail));
-    }
 }

@@ -6,7 +6,6 @@ import com.jrobertgardzinski.security.domain.repository.SessionRepository;
 import com.jrobertgardzinski.security.domain.vo.AccessTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionFamily;
-import com.jrobertgardzinski.security.domain.vo.SessionRefreshRequest;
 import com.jrobertgardzinski.security.domain.vo.SessionStatus;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
 import com.jrobertgardzinski.security.domain.vo.StoredSession;
@@ -34,12 +33,12 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 @Feature("Refresh session")
 class RefreshSessionTest {
 
-    record Given(Email email, RefreshToken refreshToken, SessionRefreshRequest request) {}
+    record Given(Email email, RefreshToken refreshToken) {}
     private static final Given GIVEN = given();
     private static Given given() {
         Email email = Email.of("user@example.com");
         RefreshToken refreshToken = new RefreshToken("refresh-token");
-        return new Given(email, refreshToken, new SessionRefreshRequest(refreshToken));
+        return new Given(email, refreshToken);
     }
     private static final SessionFamily FAMILY = new SessionFamily(UUID.fromString("00000000-0000-0000-0000-000000000001"));
 
@@ -88,7 +87,7 @@ class RefreshSessionTest {
                 .thenReturn(Optional.of(session));
         Mockito.when(sessionRepository.markRotated(GIVEN.refreshToken)).thenReturn(false);
 
-        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(GIVEN.request));
+        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(() -> GIVEN.refreshToken));
 
         assertInstanceOf(RefreshSession.Result.ReuseDetected.class, result);
         assertAll(
@@ -110,7 +109,7 @@ class RefreshSessionTest {
         // this caller wins the rotation — the conditional write changed a row
         Mockito.when(sessionRepository.markRotated(GIVEN.refreshToken)).thenReturn(true);
 
-        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(GIVEN.request));
+        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(() -> GIVEN.refreshToken));
 
         RefreshSession.Result.Refreshed refreshed = assertInstanceOf(RefreshSession.Result.Refreshed.class, result);
         assertAll(
@@ -128,7 +127,7 @@ class RefreshSessionTest {
         Mockito.when(sessionRepository.findByRefreshToken(GIVEN.refreshToken))
                 .thenReturn(Optional.of(session));
 
-        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(GIVEN.request));
+        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(() -> GIVEN.refreshToken));
 
         RefreshSession.Result.Expired expired = assertInstanceOf(RefreshSession.Result.Expired.class, result);
         assertAll(
@@ -144,7 +143,7 @@ class RefreshSessionTest {
         Mockito.when(sessionRepository.findByRefreshToken(GIVEN.refreshToken))
                 .thenReturn(Optional.empty());
 
-        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(GIVEN.request));
+        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(() -> GIVEN.refreshToken));
 
         assertInstanceOf(RefreshSession.Result.NotFound.class, result);
         Mockito.verify(sessionRepository, Mockito.never()).create(Mockito.any(), Mockito.any());
@@ -157,7 +156,7 @@ class RefreshSessionTest {
         Mockito.when(sessionRepository.findByRefreshToken(GIVEN.refreshToken))
                 .thenReturn(Optional.of(session));
 
-        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(GIVEN.request));
+        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(() -> GIVEN.refreshToken));
 
         assertInstanceOf(RefreshSession.Result.ReuseDetected.class, result);
         assertAll(
@@ -177,7 +176,7 @@ class RefreshSessionTest {
         Mockito.when(sessionRepository.findByRefreshToken(GIVEN.refreshToken))
                 .thenReturn(Optional.of(old));
 
-        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(GIVEN.request));
+        RefreshSession.Result result = refreshSession.execute(new RefreshSession.Input(() -> GIVEN.refreshToken));
 
         assertInstanceOf(RefreshSession.Result.Expired.class, result);
         assertAll(
@@ -198,7 +197,7 @@ class RefreshSessionTest {
         Mockito.when(sessionRepository.create(Mockito.any(), Mockito.any()))
                 .thenAnswer(call -> call.getArgument(0));
 
-        assertInstanceOf(RefreshSession.Result.Refreshed.class, refreshSession.execute(new RefreshSession.Input(GIVEN.request)));
+        assertInstanceOf(RefreshSession.Result.Refreshed.class, refreshSession.execute(new RefreshSession.Input(() -> GIVEN.refreshToken)));
     }
 
     private static StoredSession storedSession(LocalDateTime refreshExpiry, SessionStatus status) {

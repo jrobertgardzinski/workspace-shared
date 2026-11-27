@@ -41,6 +41,8 @@ class ListActiveSessionsTest {
                 new ActiveSession(SessionFamily.start(), new RefreshTokenExpiration(LocalDateTime.now().plusHours(2))));
         Mockito.when(sessionRepository.listActiveSessions(EMAIL)).thenReturn(sessions);
 
-        assertEquals(sessions, listActiveSessions.execute(new ListActiveSessions.Input(new Caller(EMAIL))));
+        assertEquals(
+                new ListActiveSessions.Result.Sessions(sessions),
+                listActiveSessions.execute(new ListActiveSessions.Input(() -> new Caller(EMAIL))));
     }
 }

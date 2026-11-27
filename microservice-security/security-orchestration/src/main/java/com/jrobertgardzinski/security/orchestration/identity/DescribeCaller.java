@@ -9,6 +9,7 @@ import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
 import com.jrobertgardzinski.security.usecase.roles.RequireRole;
 
+import java.util.function.Supplier;
 import java.util.Set;
 
 /**
@@ -17,7 +18,7 @@ import java.util.Set;
  * privileged account.
  */
 public final class DescribeCaller
-        extends ReadOnly<DescribeCaller.Input, DescribeCaller.Profile> {
+        extends ReadOnly<DescribeCaller.Input, DescribeCaller.Result> {
 
     private final UserRepository userRepository;
     private final RequireRole requireRole;
@@ -32,22 +33,35 @@ public final class DescribeCaller
         this.mfaCompliance = mfaCompliance;
     }
 
-    public record Profile(
-            UserId id,
-            Email email,
-            Set<Role> roles,
-            boolean mfaCompliant,
-            int requiredFactors,
-            int haveFactors) {}
-
     public record Input(
-            Caller caller) {
+            Supplier<Caller> callerCandidate) {
+    }
+
+    public sealed interface Result {
+
+        record Profile(
+                UserId id,
+                Email email,
+                Set<Role> roles,
+                boolean mfaCompliant,
+                int requiredFactors,
+                int haveFactors) implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     @Override
-    protected Profile execute(Input input) {
+    protected Result execute(Input input) {
 
-        Email email = input.caller().email();
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        Email email = caller.email();
 
         // rolesInForce, not the persisted grants: a BOOTSTRAP ADMIN holds ADMIN by configuration and
         // has no row saying so. Reading the row alone told such an administrator they were a plain
@@ -55,7 +69,7 @@ public final class DescribeCaller
         // this answer disagreed with the service that issued it.
         Set<Role> roles = requireRole.rolesInForce(email);
 
-        return new Profile(
+        return new Result.Profile(
                 userRepository.findBy(email).orElseThrow().id(),
                 email,
                 roles,

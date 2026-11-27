@@ -59,6 +59,11 @@ class EmailChangeController {
             case RequestEmailChange.Result.Rejected rejected ->
                     HttpResponse.unprocessableEntity().body(Map.of(
                             "emailErrors", SecurityController.emailErrors(rejected.emailErrors(), emailPolicy)));
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case RequestEmailChange.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
         };
     }
 }

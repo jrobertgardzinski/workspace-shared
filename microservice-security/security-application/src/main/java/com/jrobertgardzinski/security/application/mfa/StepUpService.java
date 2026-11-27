@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.application.mfa;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
@@ -43,9 +44,9 @@ public final class StepUpService {
         return runner.run(
                 stepUp,
                 new StepUp.Input(
-                        callerOf(callerEmail),
+                        () -> new Caller(Email.of(callerEmail)),
                         () -> StepUpAction.of(action),
-                        accessToken,
+                        () -> new AccessToken(accessToken),
                         () -> PlaintextPassword.of(password)));
     }
 
@@ -54,13 +55,9 @@ public final class StepUpService {
         return runner.run(
                 continueStepUp,
                 new ContinueStepUp.Input(
-                        callerOf(callerEmail),
+                        () -> new Caller(Email.of(callerEmail)),
                         ticket,
                         proof));
     }
 
-    private static Caller callerOf(String callerEmail) {
-        return new Caller(
-                Email.of(callerEmail));
-    }
 }

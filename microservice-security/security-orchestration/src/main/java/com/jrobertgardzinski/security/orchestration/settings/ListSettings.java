@@ -8,6 +8,7 @@ import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.usecase.roles.RequireRole;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * The live rules as an administrator reads them: what is in force under each key, the level of
@@ -28,7 +29,7 @@ public final class ListSettings
     }
 
     public record Input(
-            Caller caller) {
+            Supplier<Caller> callerCandidate) {
     }
 
     public sealed interface Result {
@@ -37,14 +38,24 @@ public final class ListSettings
         record Settings(List<LiveKey> liveKeys) implements Result {}
 
         record NotAnAdmin() implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /** Every rule declared live. */
     @Override
     protected Result execute(Input input) {
 
+        Caller caller;
         try {
-            requireRole.check(input.caller(), Role.ADMIN);
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
+
+        try {
+            requireRole.check(caller, Role.ADMIN);
         } catch (RequireRole.NotAUser | RequireRole.NotAModerator | RequireRole.NotAnAdmin notAnAdmin) {
             return new Result.NotAnAdmin();
         }

@@ -36,7 +36,7 @@ public final class ConfirmEnrolment
     }
 
     public record Input(
-            Caller caller,
+            Supplier<Caller> callerCandidate,
             Supplier<FactorType> typeCandidate,
             String proof) {
     }
@@ -51,11 +51,21 @@ public final class ConfirmEnrolment
 
         /** Missing or blank: a factor type that cannot even be constructed. */
         record UnreadableFactorType() implements Result {}
+
+        /** The caller could not be read: there is nobody to act for. */
+        record UnreadableCaller() implements Result {}
     }
 
     /** A confirmation as it arrives from outside; what can be read goes on to the proof itself. */
     @Override
     protected Result execute(Input input) {
+
+        Caller caller;
+        try {
+            caller = input.callerCandidate().get();
+        } catch (IllegalArgumentException unreadable) {
+            return new Result.UnreadableCaller();
+        }
 
         FactorType type;
         try {
@@ -64,7 +74,7 @@ public final class ConfirmEnrolment
             return new Result.UnreadableFactorType();
         }
 
-        return execute(input.caller(), type, input.proof());
+        return execute(caller, type, input.proof());
     }
 
     Result execute(Caller caller, FactorType type, String proof) {

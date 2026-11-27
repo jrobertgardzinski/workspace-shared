@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.application.admin;
 
+import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
@@ -56,8 +57,8 @@ public final class AdminService {
         return runner.run(
                 resetFactors,
                 new ResetFactors.Input(
-                        callerOf(callerEmail),
-                        accessToken,
+                        () -> new Caller(Email.of(callerEmail)),
+                        () -> new AccessToken(accessToken),
                         () -> Email.of(userEmail)));
     }
 
@@ -67,8 +68,8 @@ public final class AdminService {
         return runner.run(
                 setUserRoles,
                 new SetUserRoles.Input(
-                        callerOf(callerEmail),
-                        accessToken,
+                        () -> new Caller(Email.of(callerEmail)),
+                        () -> new AccessToken(accessToken),
                         () -> Email.of(userEmail),
                         () -> rolesOf(roles)));
     }
@@ -78,7 +79,7 @@ public final class AdminService {
         return runner.run(
                 listSettings,
                 new ListSettings.Input(
-                        callerOf(callerEmail)));
+                        () -> new Caller(Email.of(callerEmail))));
     }
 
     public ListPasswordPolicy.Result passwordPolicy(String callerEmail) {
@@ -86,7 +87,7 @@ public final class AdminService {
         return runner.run(
                 listPasswordPolicy,
                 new ListPasswordPolicy.Input(
-                        callerOf(callerEmail)));
+                        () -> new Caller(Email.of(callerEmail))));
     }
 
     /** {@code value} is the text of what the request carried, or null when it carried none. */
@@ -95,8 +96,8 @@ public final class AdminService {
         return runner.run(
                 setSetting,
                 new SetSetting.Input(
-                        callerOf(callerEmail),
-                        accessToken,
+                        () -> new Caller(Email.of(callerEmail)),
+                        () -> new AccessToken(accessToken),
                         key,
                         value));
     }
@@ -107,8 +108,8 @@ public final class AdminService {
         return runner.run(
                 setPasswordMinLength,
                 new SetPasswordMinLength.Input(
-                        callerOf(callerEmail),
-                        accessToken,
+                        () -> new Caller(Email.of(callerEmail)),
+                        () -> new AccessToken(accessToken),
                         () -> Integer.parseInt(String.valueOf(value).trim())));
     }
 
@@ -125,8 +126,4 @@ public final class AdminService {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    private static Caller callerOf(String callerEmail) {
-        return new Caller(
-                Email.of(callerEmail));
-    }
 }

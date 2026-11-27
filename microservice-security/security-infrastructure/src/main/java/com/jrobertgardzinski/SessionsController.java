@@ -4,6 +4,9 @@ import com.jrobertgardzinski.security.application.session.SessionService;
 import com.jrobertgardzinski.security.domain.vo.ActiveSession;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
+import io.micronaut.http.HttpStatus;
+import com.jrobertgardzinski.security.orchestration.session.RevokeAllSessions;
+import com.jrobertgardzinski.security.orchestration.session.ListActiveSessions;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.scheduling.TaskExecutors;
@@ -11,7 +14,6 @@ import io.micronaut.scheduling.annotation.ExecuteOn;
 import io.micronaut.http.annotation.Get;
 import io.micronaut.http.annotation.Post;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -33,16 +35,30 @@ class SessionsController {
 
     @Get(produces = MediaType.APPLICATION_JSON)
     public HttpResponse<Map<String, Object>> list(HttpRequest<?> request) {
-        List<Map<String, Object>> sessions = sessionService.list(RequestCaller.email(request)).stream()
-                .map(SessionsController::toJson)
-                .toList();
-        return HttpResponse.ok(Map.of("sessions", sessions));
+        return switch (sessionService.list(RequestCaller.email(request))) {
+            case ListActiveSessions.Result.Sessions sessions ->
+                    HttpResponse.ok(Map.of("sessions", sessions.sessions().stream()
+                            .map(SessionsController::toJson)
+                            .toList()));
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case ListActiveSessions.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
+        };
     }
 
     @Post(value = "/revoke-all", consumes = MediaType.ALL, produces = MediaType.APPLICATION_JSON)
     public HttpResponse<Map<String, Object>> revokeAll(HttpRequest<?> request) {
-        sessionService.revokeAll(RequestCaller.email(request));
-        return HttpResponse.ok(Map.of("status", "ALL_SESSIONS_REVOKED"));
+        return switch (sessionService.revokeAll(RequestCaller.email(request))) {
+            case RevokeAllSessions.Result.Revoked revoked ->
+                    HttpResponse.ok(Map.of("status", "ALL_SESSIONS_REVOKED"));
+            // the address comes from the token the filter has just let through, so this is a token
+            // that names nobody: answered as the filter answers a request with no caller
+            case RevokeAllSessions.Result.UnreadableCaller unreadable ->
+                    HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
+                            .body(Refusal.of("NOT_AUTHENTICATED"));
+        };
     }
 
     private static Map<String, Object> toJson(ActiveSession session) {
