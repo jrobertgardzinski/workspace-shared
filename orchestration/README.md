@@ -88,5 +88,10 @@ memory: it still takes itself back, but a crash is left to a clean-up.
   `InMemoryTable` (rolls back), `InMemoryOutbox`, `InMemoryBroker`, `InMemoryInbox`,
   `InMemoryProgress`, and the contract
   tests `AllOrNothingContract`, `StepByStepContract`. Test scope only.
+  `Estate` says which part keeps its rows in which database: `Estate.monolith()` gives every part
+  one, `Estate.microservices()` one each. It refuses what one transaction cannot take back (a write
+  or a transaction in one database while another's transaction is open, a call out of the process
+  while any is open) with `Estate.DistributedTransaction`, so the same scenarios run under both
+  tell an `AllOrNothing` that only a monolith can keep from a saga that holds under both.
 - `infrastructure-spring-transactions`: `SpringTransactions` on `TransactionTemplate`.
 - `infrastructure-micronaut-transactions`: `MicronautTransactions` on `TransactionOperations`.
