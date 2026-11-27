@@ -706,6 +706,13 @@ public final class RequestEmailVerification
     security tak samo (9.H). Tego, że produkcyjny adapter zachowuje się inaczej niż jego fałszywka
     (SMS: fałszywka przechwytuje, adapter woła HTTP), estate nie zobaczy; to robota testu
     kontraktowego z 6.1.
+  - **Stan 27.11 wieczorem („Koduj”):** nazwy `*Store` → `*Repository` i `InMemoryStore` →
+    `InMemoryTable` (`94649206`); `Estate` z `DistributedTransaction` i dowodem `EstateTest`
+    (`161d2870`); fałszywki security na tabelach (`2d5f2e7b`) i portalu (`7181110` w portalu); SMS
+    przez outbox, `HttpSmsCodeChannel` skasowany (`ad54f45d`). Pięć magazynów MFA do bazy: commit
+    `e466fc99` na gałęzi `worktree-agent-a6d621bdc2dcb63bc`, NIEPRZEJRZANY i niescalony z `main`.
+    „Każdy scenariusz dwa razy” czeka na offboarding: świat `account-closure-2` nie otwiera dziś
+    żadnej transakcji, więc dwa przebiegi niczego by nie odróżniły.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
   `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).
 - Przy okazji: `portal/account-closure-2` nie kompilował się od 25.11 (po przenosinach portów);
