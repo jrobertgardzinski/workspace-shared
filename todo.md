@@ -711,6 +711,14 @@ public final class RequestEmailVerification
     (`161d2870`); fałszywki security na tabelach (`2d5f2e7b`) i portalu (`7181110` w portalu); SMS
     przez outbox, `HttpSmsCodeChannel` skasowany (`ad54f45d`). Pięć magazynów MFA do bazy: commit
     `e466fc99` na gałęzi `worktree-agent-a6d621bdc2dcb63bc`, NIEPRZEJRZANY i niescalony z `main`.
+    Raport agenta: pełny `verify` na ostatnim kodzie nie skończył się przed commitem (puścić z
+    głównego checkoutu, bo z worktree 3 testy paktów są pomijane). Znalazł i naprawił **błąd
+    replay TOTP w produkcji**: `InMemorySpentTotpSteps` przyjmował ten sam krok dwa razy, więc
+    jeden kod działał wielokrotnie przez swoje 30 s (`MfaHttpTest` na tym polegał, poprawiony).
+    Skutki do decyzji: `infra-smoke.sh` padnie na kroku TOTP (loguje się kodem z tego samego
+    kroku co potwierdzenie, musi poczekać na następny); token w `step_up_tickets` jest szyfrowany
+    (`TotpSecretCipher`, ten sam klucz co seedy), nie hashowany, bo `ContinueStepUp` potrzebuje
+    surowego; ticket, którego faktor usunięto w trakcie, przestaje istnieć.
     „Każdy scenariusz dwa razy” czeka na offboarding: świat `account-closure-2` nie otwiera dziś
     żadnej transakcji, więc dwa przebiegi niczego by nie odróżniły.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
