@@ -652,6 +652,32 @@ public final class RequestEmailVerification
     jednej instancji serwisu.
   Transakcja rozproszona (offboarding) to nadal saga z ADR 0007: każdy uczestnik ma swoje
   `AllOrNothing` pod tą samą regułą, a między uczestnikami idą wiadomości z outboxa.
+
+  **Poprawka tego samego dnia** (właściciel: „I tutaj może byśmy użyli jakiegoś frameworka do
+  dependency injection … Coś jakby mały Spring. Ale jeszcze przed podjęciem decyzji o
+  mikroserwisach albo o monolicie. … jak zapobiec temu, że oznaczamy all or nothing, a się okazuje,
+  że to jest transakcja rozproszona? Pewnie archunit, co?”). Oznaczenie portu jest złe: ten sam
+  port bywa lokalny albo zdalny zależnie od wdrożenia. W monolicie `MemeRepository` offboardingu to
+  JDBC na wspólnej bazie i jedna transakcja jest uczciwa, a w mikroserwisach to klient HTTP. Kod
+  scenariusza się nie zmienia, zmienia się okablowanie. ArchUnit widzi klasy, a nie okablowanie.
+  Dowód z dzisiaj: żaden test nie uruchamia `HttpSmsCodeChannel`, bo wszystkie 33 klasy testów
+  startują w środowisku `test`, gdzie stoi `CapturingSmsCodeChannel`.
+  Kontener DI już jest: Micronaut w security, Spring w portalu, a `BeanFactory` to miejsce, gdzie
+  zapada decyzja monolit czy mikroserwisy. Drugiego frameworka nie trzeba. Strażnik w dwóch
+  częściach:
+  - **ArchUnit, statycznie, w module infrastruktury:** każdy adapter portu nosi jedno z trzech
+    oznaczeń z libki `orchestration`: cofany z transakcją (JDBC albo outbox), bez efektu (czyste
+    obliczenie) albo poza transakcją (sieć, pamięć procesu). Adapter bez oznaczenia czerwieni
+    build.
+  - **Test okablowania, dla każdego wdrożenia:** test składa prawdziwe okablowanie produkcyjne
+    (nie środowisko `test`), bierze każdy bean `AllOrNothing` i przechodzi refleksją po jego grafie
+    obiektów, aż do adapterów. Każdy adapter, na który trafi, musi być cofany z transakcją albo bez
+    efektu, a wszystkie cofane mają wisieć na jednym `DataSource`. Polimorfizm nie przeszkadza, bo
+    test widzi instancje: `CodeFactor` z prawdziwym `HttpSmsCodeChannel`. Lista sześciu dzisiejszych
+    wyjątków żyje w tym teście i może tylko maleć.
+  Wniosek na zapas: co może kiedyś przeciąć granicę serwisu, piszemy od razu jako sagę, bo saga
+  działa w obu wdrożeniach, a `AllOrNothing` tylko w monolicie. Gdy powstanie okablowanie
+  mikroserwisowe, test sam to wymusi.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
   `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).
 - Przy okazji: `portal/account-closure-2` nie kompilował się od 25.11 (po przenosinach portów);
