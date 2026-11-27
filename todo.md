@@ -678,6 +678,34 @@ public final class RequestEmailVerification
   Wniosek na zapas: co może kiedyś przeciąć granicę serwisu, piszemy od razu jako sagę, bo saga
   działa w obu wdrożeniach, a `AllOrNothing` tylko w monolicie. Gdy powstanie okablowanie
   mikroserwisowe, test sam to wymusi.
+- [ ] **S. [propozycja] Lekki kontener pod application: te same scenariusze jako monolit i jako
+  mikroserwisy** (właściciel 27.11: „Mi chodziło o kontener gdzieś na poziomie pod aplikacją. I nie
+  konkretnie jakiś Micronaut czy Spring, ale coś dużo lżejszego. … Jak mamy orchestration w
+  offboardingu, to wtedy sprawa nie jest jasna, bo to jest kilka serwisów. … Chciałbym właśnie
+  jeszcze pod aplikacją mieć to wszystko przetestowane. Albo dwojako podejść do tematu. Testować jak
+  dla mikroserwisów i jak dla monolitu.”). Zastępuje test okablowania Micronauta z 9.R.
+  Klocki są w `orchestration-test`: `FakeTransactions` to w praktyce jedna baza (każdy
+  `InMemoryStore` i `InMemoryOutbox` się w niej zapisuje i cofa z nią), `InMemoryBroker` dostarcza
+  dopiero po commicie. Brakuje tylko tego, co mówi, która część trzyma wiersze w której bazie.
+  - **`Estate` w `orchestration-test`** (mechanizm, bez słownika portalu): `Estate.monolith()` daje
+    jedną bazę wszystkim częściom, `Estate.microservices()` osobną bazę każdej i broker między
+    nimi. `estate.database("memes")`, `estate.runner("memes")`. Bez refleksji i bez wiązania po
+    typach: świat testu (jak `Portal` w `account-closure-2`) składa części ręcznie i pyta estate
+    tylko o bazy.
+  - **Strażnik w samych fałszywkach:** zapis do bazy A, kiedy A nie ma otwartej transakcji, a inna
+    baza tego samego estate'u ma, to wyjątek `DistributedTransaction` z nazwami obu baz. W monolicie
+    to ta sama baza, więc przechodzi; w mikroserwisach ten sam kod pada. Tak samo
+    `estate.remote("sms")` dla wywołań sieciowych: wywołanie przy otwartej transakcji pada, i to
+    już w zwykłym teście security, nie dopiero w produkcyjnym okablowaniu.
+  - **Każdy scenariusz dwa razy:** testy offboardingu i `account-closure-2` parametryzowane po
+    estate. `AllOrNothing` przez kilka części jest zielone w monolicie i czerwone w mikroserwisach;
+    saga zielona w obu. Wybór kształtu scenariusza przestaje być deklaracją, wynika z testu.
+  - **Koszt:** fałszywki części muszą cofać zmiany (`InMemoryStore` zamiast gołej mapy). W portalu
+    są dziś uczestnikami tylko `FakeSagaStore` i `FakeFavourites`, reszta (`FakeMemeErasure`,
+    `FakeCommentErasure`, `FakeCollectionRepository`, `FakeMemeRepository`, …) to gołe mapy; w
+    security tak samo (9.H). Tego, że produkcyjny adapter zachowuje się inaczej niż jego fałszywka
+    (SMS: fałszywka przechwytuje, adapter woła HTTP), estate nie zobaczy; to robota testu
+    kontraktowego z 6.1.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
   `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).
 - Przy okazji: `portal/account-closure-2` nie kompilował się od 25.11 (po przenosinach portów);
