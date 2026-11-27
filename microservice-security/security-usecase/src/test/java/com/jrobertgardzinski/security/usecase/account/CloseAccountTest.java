@@ -1,6 +1,5 @@
-package com.jrobertgardzinski.security.orchestration.account;
+package com.jrobertgardzinski.security.usecase.account;
 
-import com.jrobertgardzinski.security.usecase.account.ContentPurge;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.repository.SessionRepository;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
@@ -31,33 +30,28 @@ import static org.assertj.core.api.Assertions.assertThat;
  * that is being deleted underneath them.
  */
 @Epic("Use case")
-@Feature("Start account deletion")
-class StartAccountDeletionTest {
+@Feature("Close account")
+class CloseAccountTest {
 
     private static final Email LEAVER = Email.of("leaver@example.com");
 
     private UserRepository users;
     private SessionRepository sessions;
     private ContentPurge purge;
-    private StartAccountDeletion startAccountDeletion;
+    private CloseAccount closeAccount;
 
     @BeforeEach
     void init() {
         users = Mockito.mock(UserRepository.class);
         sessions = Mockito.mock(SessionRepository.class);
         purge = Mockito.mock(ContentPurge.class);
-        // these examples state a closure already decided; who may ask for one is another question
-        startAccountDeletion = new StartAccountDeletion(
-                users, sessions, purge,
-                new com.jrobertgardzinski.security.usecase.roles.RequireRole(
-                        com.jrobertgardzinski.security.usecase.roles.BootstrapAdmins.none(), email -> java.util.Set.of()),
-                Mockito.mock(com.jrobertgardzinski.security.usecase.mfa.SessionElevation.class));
+        closeAccount = new CloseAccount(users, sessions, purge);
     }
 
     @Test
     @DisplayName("the account is locked before the purge is asked for, not after")
     void the_lock_comes_first() {
-        startAccountDeletion.execute(AccountClosure.requestedByOwner(LEAVER));
+        closeAccount.execute(AccountClosure.requestedByOwner(LEAVER));
 
         InOrder inOrder = Mockito.inOrder(sessions, users, purge);
         inOrder.verify(sessions).revokeAllSessions(LEAVER);
@@ -69,7 +63,7 @@ class StartAccountDeletionTest {
     @Test
     @DisplayName("EVERY session goes, not just the one that asked")
     void it_is_not_a_logout() {
-        startAccountDeletion.execute(AccountClosure.requestedByOwner(LEAVER));
+        closeAccount.execute(AccountClosure.requestedByOwner(LEAVER));
 
         // revokeAllSessions is the whole claim here: the scenario that watches the caller's own
         // token would pass just as happily if this revoked that one session and left the phone
@@ -83,7 +77,7 @@ class StartAccountDeletionTest {
     void the_purge_is_told_whose_request_this_is() {
         PurgeChoices adminChoices = new PurgeChoices(Map.of("memes", "keep-popular"));
 
-        startAccountDeletion.execute(AccountClosure.requestedByAdministrator(LEAVER, adminChoices));
+        closeAccount.execute(AccountClosure.requestedByAdministrator(LEAVER, adminChoices));
 
         ArgumentCaptor<AccountClosure> asked = ArgumentCaptor.forClass(AccountClosure.class);
         Mockito.verify(purge).begin(asked.capture());
@@ -98,7 +92,7 @@ class StartAccountDeletionTest {
     @Test
     @DisplayName("an owner's own request carries no conditions, whatever the caller sent")
     void an_owners_request_carries_no_conditions() {
-        startAccountDeletion.execute(
+        closeAccount.execute(
                 new AccountClosure(LEAVER, DeletionInitiator.SELF, new PurgeChoices(Map.of("memes", "keep-popular"))));
 
         ArgumentCaptor<AccountClosure> asked = ArgumentCaptor.forClass(AccountClosure.class);

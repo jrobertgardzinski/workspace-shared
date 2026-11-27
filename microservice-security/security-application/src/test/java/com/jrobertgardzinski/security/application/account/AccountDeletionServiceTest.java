@@ -101,7 +101,9 @@ class AccountDeletionServiceTest {
 
     private final AccountDeletionService service = new AccountDeletionService(
             new StartAccountDeletion(
-                    users, new FakeSessionRepository(clock), begun::add,
+                    users,
+                    new com.jrobertgardzinski.security.usecase.account.CloseAccount(
+                            users, new FakeSessionRepository(clock), begun::add),
                     new RequireRole(
                             BootstrapAdmins.of(List.of(ADMIN)),
                             email -> users.findBy(email).map(User::roles).orElse(Set.of())),

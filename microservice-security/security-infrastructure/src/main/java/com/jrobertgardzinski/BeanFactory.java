@@ -1082,12 +1082,18 @@ public class BeanFactory {
     }
 
     @Singleton
+    com.jrobertgardzinski.security.usecase.account.CloseAccount closeAccount(UserRepository userRepository,
+                                                                             SessionRepository sessionRepository,
+                                                                             ContentPurge saga) {
+        return new com.jrobertgardzinski.security.usecase.account.CloseAccount(userRepository, sessionRepository, saga);
+    }
+
+    @Singleton
     StartAccountDeletion startAccountDeletion(UserRepository userRepository,
-                                              SessionRepository sessionRepository,
-                                              ContentPurge saga,
+                                              com.jrobertgardzinski.security.usecase.account.CloseAccount closeAccount,
                                               RequireRole requireRole,
                                               com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation) {
-        return new StartAccountDeletion(userRepository, sessionRepository, saga, requireRole, sessionElevation);
+        return new StartAccountDeletion(userRepository, closeAccount, requireRole, sessionElevation);
     }
 
     @Singleton

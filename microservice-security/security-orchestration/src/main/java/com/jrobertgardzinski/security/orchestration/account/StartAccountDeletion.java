@@ -2,12 +2,12 @@ package com.jrobertgardzinski.security.orchestration.account;
 
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
+import com.jrobertgardzinski.security.usecase.account.CloseAccount;
 import com.jrobertgardzinski.security.usecase.account.ContentPurge;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.email.domain.NormalizedEmail;
-import com.jrobertgardzinski.security.domain.repository.SessionRepository;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.vo.AccountClosure;
 import com.jrobertgardzinski.security.domain.vo.Caller;
@@ -21,7 +21,7 @@ import java.util.function.Supplier;
 
 /**
  * Closes an account (GDPR right to be forgotten): the account locks at once — every session
- * revoked, sign-in refused — and the user's content is asked to go. The final deletion happens
+ * revoked, sign-in refused — and the user's content is asked to go ({@link CloseAccount}). The final deletion happens
  * only once that purge is done ({@link DeleteAccount}); a purge that never finishes rolls the lock
  * back.
  *
@@ -33,20 +33,17 @@ public final class StartAccountDeletion
         extends AllOrNothing<StartAccountDeletion.Input, StartAccountDeletion.Result> {
 
     private final UserRepository userRepository;
-    private final SessionRepository sessionRepository;
-    private final ContentPurge contentPurge;
+    private final CloseAccount closeAccount;
     private final RequireRole requireRole;
     private final SessionElevation sessionElevation;
 
     public StartAccountDeletion(
                     UserRepository userRepository,
-                    SessionRepository sessionRepository,
-                    ContentPurge contentPurge,
+                    CloseAccount closeAccount,
                     RequireRole requireRole,
                     SessionElevation sessionElevation) {
         this.userRepository = userRepository;
-        this.sessionRepository = sessionRepository;
-        this.contentPurge = contentPurge;
+        this.closeAccount = closeAccount;
         this.requireRole = requireRole;
         this.sessionElevation = sessionElevation;
     }
@@ -151,7 +148,7 @@ public final class StartAccountDeletion
             // different spelling of the same account, and everything downstream (the lock, the
             // saga row, the fact's key) addresses the user by the exact string the account is
             // stored under, which is the one the token carries
-            execute(AccountClosure.requestedByOwner(caller.email()));
+            closeAccount.execute(AccountClosure.requestedByOwner(caller.email()));
 
             return new Result.OwnAccountClosing();
         }
@@ -191,19 +188,10 @@ public final class StartAccountDeletion
             return new Result.NoSuchUser();
         }
 
-        execute(AccountClosure.requestedByAdministrator(user, choices));
+        closeAccount.execute(AccountClosure.requestedByAdministrator(user, choices));
 
         return new Result.SomebodyElsesClosing(
                 user,
                 caller.email());
-    }
-
-    void execute(AccountClosure closure) {
-
-        Email email = closure.target();
-
-        sessionRepository.revokeAllSessions(email);
-        userRepository.markPendingDeletion(email);
-        contentPurge.begin(closure);
     }
 }

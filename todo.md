@@ -562,13 +562,15 @@ public final class RequestEmailVerification
     autoryzacji), `ListPasswordPolicy` (drugie wejście `ListSettings`).
   - C, inaczej niż rekomendacja: wewnętrzne wejście, którego używa tylko klasa i jej testy, straciło
     `public` i zostało w scenariuszu (`Authentication`, `ContinueAuthentication`, `EnrolFactor`,
-    `ConfirmEnrolment`, `SetUserRoles`, `StartAccountDeletion`, `Register`). Furtkę obok runnera
+    `ConfirmEnrolment`, `SetUserRoles`, `Register`). Furtkę obok runnera
     zamyka widoczność. Mały use case pod spodem musiałby mieć własny `Result`, a scenariusz
     przepisywałby go 1:1 na swój, czyli `Outcome`. Testy tych wejść pojechały do pakietu scenariusza.
   - D, w kształcie sędziego z 10.11 (wartość albo nic, wyjątek checked na odmowę):
     `StartEmailVerification` (dla `Register`), `StoreSetting` (dla `SetSetting` i
     `SetPasswordMinLength`; zniknął `switch` przepisujący `SetSetting.Result` 1:1) i
-    `MintRecoveryCodes` (z `normalise`, który czyta `MfaChain`). `StepUp.windowOf` zeszło do
+    `MintRecoveryCodes` (z `normalise`, który czyta `MfaChain`) oraz `CloseAccount` (blokada konta
+    i prośba o purge; wołał ją wprost pakiet `portal/account-closure-2`, poprawiony w `7b9deff`).
+    `StepUp.windowOf` zeszło do
     `StepUpStore.windowOf`, bo strażnik 1.9 złapał `ContinueStepUp` na wołaniu innego scenariusza.
   - Kroki logowania bez `_`: `Authentication` pojechało wyżej, a jego kroki zostały w
     `security-usecase`, więc są publiczne, a ADR 0002 daje typowi publicznemu zwykłą nazwę:
