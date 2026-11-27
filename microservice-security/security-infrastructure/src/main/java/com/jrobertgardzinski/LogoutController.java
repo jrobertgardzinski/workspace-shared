@@ -30,7 +30,6 @@ class LogoutController {
     }
 
     @Post(consumes = MediaType.ALL, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     public HttpResponse<Map<String, Object>> logout(HttpRequest<?> request) {
         refreshCookies.read(request).ifPresent(sessionService::logout);
         return HttpResponse.ok(Map.<String, Object>of("status", "LOGGED_OUT")).cookie(refreshCookies.clear());

@@ -6,7 +6,7 @@ import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
 import com.jrobertgardzinski.security.orchestration.passwordreset.RequestPasswordReset;
-import com.jrobertgardzinski.security.usecase.passwordreset.ResetPassword;
+import com.jrobertgardzinski.security.orchestration.passwordreset.ResetPassword;
 
 /**
  * The bridge for a forgotten password: asking for the link, and setting a new password with the
@@ -44,8 +44,10 @@ public final class PasswordResetService {
 
     public ResetPassword.Result reset(String token, String newPassword) {
 
-        return resetPassword.execute(
-                () -> new PasswordResetToken(token),
-                () -> PlaintextPassword.of(newPassword));
+        return runner.run(
+                resetPassword,
+                new ResetPassword.Input(
+                        () -> new PasswordResetToken(token),
+                        () -> PlaintextPassword.of(newPassword)));
     }
 }

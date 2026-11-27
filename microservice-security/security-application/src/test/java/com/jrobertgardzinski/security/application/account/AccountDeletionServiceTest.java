@@ -23,11 +23,12 @@ import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
 import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
 import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
+import com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedAccount;
 import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import com.jrobertgardzinski.security.usecase.account.FakeAccountDeletionSagaStore;
-import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
+import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion;
 import com.jrobertgardzinski.security.usecase.roles.BootstrapAdmins;
 import com.jrobertgardzinski.security.usecase.roles.RequireRole;
 import org.junit.jupiter.api.Test;
@@ -105,7 +106,7 @@ class AccountDeletionServiceTest {
                             BootstrapAdmins.of(List.of(ADMIN)),
                             email -> users.findBy(email).map(User::roles).orElse(Set.of())),
                     elevations),
-            deleteAccount,
+            new DeleteNeverVerifiedAccount(deleteAccount),
             new OrchestrationRunner(transactions, OrchestrationListener.NONE, new InMemoryInbox(transactions)),
             new CompletePurge(sagaStore, deleteAccount, announcer, clock),
             new CompensatePurge(sagaStore, users, announcer, clock),

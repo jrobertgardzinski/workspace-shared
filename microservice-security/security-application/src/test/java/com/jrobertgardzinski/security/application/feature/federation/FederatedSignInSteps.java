@@ -15,7 +15,7 @@ import com.jrobertgardzinski.security.domain.vo.ProviderIdentity;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionFamily;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
-import com.jrobertgardzinski.security.usecase.federation.FederatedSignIn;
+import com.jrobertgardzinski.security.orchestration.federation.FederatedSignIn;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -52,11 +52,17 @@ public class FederatedSignInSteps {
                             com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig.withDefaults(), Clock.systemUTC())));
     private final com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore enrolmentStore =
             new com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore();
-    private final com.jrobertgardzinski.security.usecase.mfa.EnrolFactor enrolFactor =
-            new com.jrobertgardzinski.security.usecase.mfa.EnrolFactor(
-                    registry, enrolmentStore, new com.jrobertgardzinski.security.application.OneShotElevations());
-    private final com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment confirmEnrolment =
-            new com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment(registry, enrolledFactors, enrolmentStore);
+    private final com.jrobertgardzinski.orchestration.OrchestrationRunner runner =
+            new com.jrobertgardzinski.orchestration.OrchestrationRunner(
+                    new com.jrobertgardzinski.orchestration.test.FakeTransactions());
+    /** The seeding step enrols past the gate: it grants itself the step-up the gate asks for. */
+    private final com.jrobertgardzinski.security.application.OneShotElevations elevations =
+            new com.jrobertgardzinski.security.application.OneShotElevations();
+    private final com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor enrolFactor =
+            new com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor(
+                    registry, enrolmentStore, elevations);
+    private final com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment confirmEnrolment =
+            new com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment(registry, enrolledFactors, enrolmentStore);
     private final FederatedSignIn federatedSignIn = new FederatedSignIn(
             users, sessions, hashAlgorithm,
             new SessionTokensConfig(new RefreshTokenValidityInHours(24), new AccessTokenValidityInHours(1)),
@@ -72,9 +78,13 @@ public class FederatedSignInSteps {
 
     @io.cucumber.java.en.Given("the ACCOUNT {string} has enrolled an e-mail FACTOR")
     public void hasEnrolledFactor(String email) {
-        enrolFactor.execute(new Caller(Email.of(email)), com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE, email);
-        confirmEnrolment.execute(new Caller(Email.of(email)), com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE,
-                emailChannel.lastCodeFor(email));
+        elevations.elevate("seed", com.jrobertgardzinski.security.domain.vo.StepUpAction.ENROL_FACTOR);
+        runner.run(enrolFactor, new com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor.Input(
+                new Caller(Email.of(email)), "seed",
+                () -> com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE, email));
+        runner.run(confirmEnrolment, new com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Input(
+                new Caller(Email.of(email)), () -> com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE,
+                emailChannel.lastCodeFor(email)));
     }
 
     @io.cucumber.java.en.Then("the SIGN IN needs a further FACTOR")
@@ -206,9 +216,9 @@ public class FederatedSignInSteps {
     }
 
     private void signIn(String email, boolean vouched) {
-        result = federatedSignIn.execute(
+        result = runner.run(federatedSignIn, new FederatedSignIn.Input(
                 () -> new ProviderIdentity("stub", "sub-" + email, Email.of(email), vouched),
                 () -> com.jrobertgardzinski.security.domain.vo.Source.of(
-                        com.jrobertgardzinski.security.domain.vo.IpAddress.of("203.0.113.9")));
+                        com.jrobertgardzinski.security.domain.vo.IpAddress.of("203.0.113.9"))));
     }
 }

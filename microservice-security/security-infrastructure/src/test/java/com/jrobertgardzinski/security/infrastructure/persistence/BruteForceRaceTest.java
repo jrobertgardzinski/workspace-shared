@@ -1,12 +1,11 @@
 package com.jrobertgardzinski.security.infrastructure.persistence;
 
-import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
-import com.jrobertgardzinski.security.domain.vo.AuthenticationRequest;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.Source;
-import com.jrobertgardzinski.security.usecase.authentication.Authentication;
+import com.jrobertgardzinski.security.orchestration.authentication.Authentication;
 import io.micronaut.context.ApplicationContext;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -58,6 +57,8 @@ class BruteForceRaceTest {
                 "datasources.default.driver-class-name", "org.postgresql.Driver",
                 "datasources.default.dialect", "POSTGRES",
                 "flyway.datasources.default.enabled", true,
+                // the per-account count is under test, not the per-source window in front of it
+                "security.authentication.max-per-window", 0,
                 // the tight limit, so the overshoot is unmistakable
                 "security.brute.force.max.failures", MAX_FAILURES));
     }
@@ -73,7 +74,7 @@ class BruteForceRaceTest {
     @DisplayName("twenty parallel guesses from one source do not all get in under a limit of three")
     void parallel_attempts_cannot_walk_past_the_limit() throws Exception {
         Authentication authentication = context.getBean(Authentication.class);
-        Transactions transactions = context.getBean(Transactions.class);
+        OrchestrationRunner runner = context.getBean(OrchestrationRunner.class);
         Source source = new Source(IpAddress.of("198.51.100.7"), "race/1.0");
 
         CountDownLatch go = new CountDownLatch(1);
@@ -85,8 +86,8 @@ class BruteForceRaceTest {
             new Thread(() -> {
                 try {
                     go.await(10, TimeUnit.SECONDS);
-                    Authentication.Result result = transactions.inTransaction(() -> authentication.execute(
-                            new AuthenticationRequest(source, VICTIM, PlaintextPassword.of(WRONG_PASSWORD))));
+                    Authentication.Result result = runner.run(authentication, new Authentication.Input(
+                            () -> source, () -> VICTIM, () -> PlaintextPassword.of(WRONG_PASSWORD)));
                     if (result instanceof Authentication.Result.Blocked) {
                         blocked.incrementAndGet();
                     } else {

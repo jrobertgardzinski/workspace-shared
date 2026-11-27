@@ -144,9 +144,11 @@ domain (model + rules)         <- pure business rules, zero technology
 holds the small, one-step use cases; the **orchestration** layer holds the scenarios built from
 them, each one `AllOrNothing`, `StepByStep` or `ReadOnly`, run only through the
 `OrchestrationRunner` of the kernel's `orchestration` library, which decides what commits
-together (since 2026-11-26; the move is under way, see the workspace `todo.md`). It holds
-scenarios and nothing else: a port a scenario calls, even one no step calls, lives in
-`security-usecase` (an ArchUnit rule, `ScenarioRulesTest`, says so). The **config** layer is a project
+together (every scenario the application layer runs is there since 2026-11-27, and no controller
+marks a transaction any more). It holds scenarios and nothing else: a port a scenario calls, even
+one no step calls, lives in `security-usecase` (an ArchUnit rule, `ScenarioRulesTest`, says so).
+`security-application` sees `security-usecase` only in its tests, so a service cannot call a use
+case past the runner: its code would not compile. The **config** layer is a project
 peculiarity: all the "knobs" (limits, TTLs, policies) are **framework-free records** in
 `security-config`; the infrastructure only binds properties onto them. That makes the
 configuration unit-testable.

@@ -6,7 +6,7 @@ import com.jrobertgardzinski.email.config.EmailPolicy;
 import com.jrobertgardzinski.password.domain.PasswordError;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;
 import com.jrobertgardzinski.security.application.registration.RegistrationService;
-import com.jrobertgardzinski.security.usecase.registration.Register;
+import com.jrobertgardzinski.security.orchestration.registration.Register;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -63,7 +63,6 @@ public class SecurityController {
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     public HttpResponse<Map<String, Object>> register(HttpRequest<?> request, @Body Map<String, String> body) {
         Register.Result result = registrationService.register(
                 body.get("email"),

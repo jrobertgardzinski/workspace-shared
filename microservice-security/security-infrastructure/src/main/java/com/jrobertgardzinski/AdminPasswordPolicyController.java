@@ -1,8 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.admin.AdminService;
-import com.jrobertgardzinski.security.usecase.settings.SetPasswordMinLength;
-import com.jrobertgardzinski.security.usecase.settings.ListSettings;
+import com.jrobertgardzinski.security.orchestration.settings.SetPasswordMinLength;
+import com.jrobertgardzinski.security.orchestration.settings.ListPasswordPolicy;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -39,9 +39,9 @@ final class AdminPasswordPolicyController {
     @Get(produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> report(HttpRequest<?> request) {
         return switch (adminService.passwordPolicy(RequestCaller.email(request))) {
-            case ListSettings.Result.Settings settings ->
+            case ListPasswordPolicy.Result.Settings settings ->
                     HttpResponse.ok(AdminSettingsController.report(settings.liveKeys()));
-            case ListSettings.Result.NotAnAdmin notAnAdmin ->
+            case ListPasswordPolicy.Result.NotAnAdmin notAnAdmin ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.FORBIDDEN)
                             .body(Map.of("status", "NOT_AN_ADMIN"));
         };

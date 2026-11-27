@@ -20,8 +20,10 @@ import com.jrobertgardzinski.security.domain.vo.AttemptedAccount;
 import com.jrobertgardzinski.security.domain.vo.LockoutSubject;
 import com.jrobertgardzinski.security.domain.vo.RejectedAuthenticationDetails;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
-import com.jrobertgardzinski.security.usecase.authentication.Authentication;
-import com.jrobertgardzinski.security.usecase.authentication.AuthenticationFactory;
+import com.jrobertgardzinski.security.orchestration.authentication.Authentication;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.security.application.feature.support.SignIns;
 import com.jrobertgardzinski.security.usecase.authentication.BlockDurationPolicy;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.en.Given;
@@ -119,7 +121,7 @@ public class AuthenticationSteps {
 
     @When("the USER AUTHENTICATES with the correct CREDENTIALS")
     public void authenticatesCorrectly() {
-        result = authentication().execute(new AuthenticationRequest(SOURCE, registeredEmail, registeredPassword));
+        result = runner.run(authentication(), new Authentication.Input(() -> SOURCE, () -> registeredEmail, () -> registeredPassword));
     }
 
     @When("{int} minutes passes")
@@ -146,7 +148,7 @@ public class AuthenticationSteps {
             }
             default -> throw new IllegalArgumentException("Unknown credentials case: " + wrongCredentials);
         }
-        result = authentication().execute(new AuthenticationRequest(SOURCE, email, password));
+        result = runner.run(authentication(), new Authentication.Input(() -> SOURCE, () -> email, () -> password));
     }
 
     @When("the block expires")
@@ -178,6 +180,8 @@ public class AuthenticationSteps {
 
     // --- Helpers --------------------------------------------------------------
 
+    private final OrchestrationRunner runner = new OrchestrationRunner(new FakeTransactions());
+
     private Authentication authentication() {
         if (authentication == null) {
             // these scenarios enrol no factors, so the chain is empty and sign-in is single-factor
@@ -187,7 +191,7 @@ public class AuthenticationSteps {
                     new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository(),
                     raw -> "hash:" + raw, clock, 10);
             var pendingStore = new com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationStore();
-            authentication = AuthenticationFactory.assemble(
+            authentication = SignIns.assemble(
                     users, rejections, blocks, sessions,
                     new com.jrobertgardzinski.security.usecase.password.VerifyPassword(users, hashAlgorithm),
                     config, SESSION_TOKENS_CONFIG, clock, blockDuration,

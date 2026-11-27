@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.account.AccountService;
-import com.jrobertgardzinski.security.usecase.account.ChangePassword;
+import com.jrobertgardzinski.security.orchestration.account.ChangePassword;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -49,7 +49,6 @@ class ChangePasswordController {
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<?> change(HttpRequest<?> request, @Body Map<String, Object> body) {
         // the request's shape, before anything is asked of the account: nothing to check, nothing
         // to set

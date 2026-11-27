@@ -1,0 +1,66 @@
+package com.jrobertgardzinski.security.orchestration.identity;
+
+import com.jrobertgardzinski.orchestration.ReadOnly;
+import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.identity.UserId;
+import com.jrobertgardzinski.security.domain.repository.UserRepository;
+import com.jrobertgardzinski.security.domain.vo.Caller;
+import com.jrobertgardzinski.security.domain.vo.Role;
+import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
+import com.jrobertgardzinski.security.usecase.roles.RequireRole;
+
+import java.util.Set;
+
+/**
+ * The caller as other services and the UI see them: who they are, what they may do, and how they
+ * stand against the factor floor of their roles, so a consumer can nudge an under-protected
+ * privileged account.
+ */
+public final class DescribeCaller
+        extends ReadOnly<DescribeCaller.Input, DescribeCaller.Profile> {
+
+    private final UserRepository userRepository;
+    private final RequireRole requireRole;
+    private final MfaCompliance mfaCompliance;
+
+    public DescribeCaller(
+                    UserRepository userRepository,
+                    RequireRole requireRole,
+                    MfaCompliance mfaCompliance) {
+        this.userRepository = userRepository;
+        this.requireRole = requireRole;
+        this.mfaCompliance = mfaCompliance;
+    }
+
+    public record Profile(
+            UserId id,
+            Email email,
+            Set<Role> roles,
+            boolean mfaCompliant,
+            int requiredFactors,
+            int haveFactors) {}
+
+    public record Input(
+            Caller caller) {
+    }
+
+    @Override
+    protected Profile execute(Input input) {
+
+        Email email = input.caller().email();
+
+        // rolesInForce, not the persisted grants: a BOOTSTRAP ADMIN holds ADMIN by configuration and
+        // has no row saying so. Reading the row alone told such an administrator they were a plain
+        // USER — here and in the JWT — while /admin/** let them in, so every consumer that gates on
+        // this answer disagreed with the service that issued it.
+        Set<Role> roles = requireRole.rolesInForce(email);
+
+        return new Profile(
+                userRepository.findBy(email).orElseThrow().id(),
+                email,
+                roles,
+                mfaCompliance.isCompliant(email, roles),
+                mfaCompliance.requiredFactors(roles),
+                mfaCompliance.effectiveFactorCount(email));
+    }
+}

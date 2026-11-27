@@ -1,5 +1,7 @@
 package com.jrobertgardzinski.security.application.registration;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.password.domain.PasswordError;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.config.EmailPolicy;
@@ -11,9 +13,9 @@ import com.jrobertgardzinski.password.policy.PasswordPolicy;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
-import com.jrobertgardzinski.security.usecase.registration.Register;
+import com.jrobertgardzinski.security.orchestration.registration.Register;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
-import com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification;
+import com.jrobertgardzinski.security.usecase.verification.StartEmailVerification;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -45,15 +47,14 @@ class RegistrationServiceTest {
 
     private RegistrationService service(int maxPerWindow) {
         return new RegistrationService(
+                new OrchestrationRunner(new FakeTransactions()),
                 new Register(
                         users,
                         new AdmitEmail(new EmailPolicy()),
                         new CreatePasswordHash(new FakeHashAlgorithm(), PasswordPolicy::withDefaults),
-                        new RequestEmailVerification(
+                        new StartEmailVerification(
                                 users,
-                                (email, token) -> verificationLinks.add(email.value()),
-                                // registration asks for the link directly; this window is the stranger's
-                                new SourceThrottle(0, Duration.ofMinutes(15), clock)),
+                                (email, token) -> verificationLinks.add(email.value())),
                         email -> alreadyRegisteredNotices.add(email.value()),
                         new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock)));
     }

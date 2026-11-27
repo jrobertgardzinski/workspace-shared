@@ -2,7 +2,7 @@ package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.email.config.EmailPolicy;
 import com.jrobertgardzinski.security.application.account.AccountService;
-import com.jrobertgardzinski.security.usecase.account.RequestEmailChange;
+import com.jrobertgardzinski.security.orchestration.account.RequestEmailChange;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
@@ -38,7 +38,6 @@ class EmailChangeController {
     }
 
     @Post(value = "/request", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<?> request(HttpRequest<?> request, @Body Map<String, Object> body) {
         RequestEmailChange.Result result = accountService.requestEmailChange(
                 RequestCaller.email(request),

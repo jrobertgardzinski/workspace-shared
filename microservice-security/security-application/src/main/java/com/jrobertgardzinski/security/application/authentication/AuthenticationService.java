@@ -1,11 +1,12 @@
 package com.jrobertgardzinski.security.application.authentication;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.Source;
-import com.jrobertgardzinski.security.usecase.authentication.Authentication;
-import com.jrobertgardzinski.security.usecase.authentication.ContinueAuthentication;
+import com.jrobertgardzinski.security.orchestration.authentication.Authentication;
+import com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication;
 
 /**
  * The bridge for signing in: the password step, and the factor steps a sign-in with enrolled
@@ -20,31 +21,38 @@ import com.jrobertgardzinski.security.usecase.authentication.ContinueAuthenticat
  */
 public final class AuthenticationService {
 
+    private final OrchestrationRunner runner;
     private final Authentication authentication;
     private final ContinueAuthentication continueAuthentication;
 
     public AuthenticationService(
+                    OrchestrationRunner runner,
                     Authentication authentication,
                     ContinueAuthentication continueAuthentication) {
+        this.runner = runner;
         this.authentication = authentication;
         this.continueAuthentication = continueAuthentication;
     }
 
     public Authentication.Result authenticate(String email, String password, String ipAddress, String userAgent) {
 
-        return authentication.execute(
-                () -> new Source(
-                        IpAddress.of(ipAddress),
-                        userAgent),
-                () -> Email.of(email),
-                () -> PlaintextPassword.of(password));
+        return runner.run(
+                authentication,
+                new Authentication.Input(
+                        () -> new Source(
+                                IpAddress.of(ipAddress),
+                                userAgent),
+                        () -> Email.of(email),
+                        () -> PlaintextPassword.of(password)));
     }
 
     public ContinueAuthentication.Result presentFactor(String ticket, String proof, String ipAddress) {
 
-        return continueAuthentication.execute(
-                ticket,
-                proof,
-                () -> IpAddress.of(ipAddress));
+        return runner.run(
+                continueAuthentication,
+                new ContinueAuthentication.Input(
+                        ticket,
+                        proof,
+                        () -> IpAddress.of(ipAddress)));
     }
 }

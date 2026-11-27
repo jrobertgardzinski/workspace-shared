@@ -1,14 +1,15 @@
 package com.jrobertgardzinski.security.application.session;
 
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.security.domain.vo.ActiveSession;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.SessionRefreshRequest;
 import com.jrobertgardzinski.security.domain.vo.token.RefreshToken;
-import com.jrobertgardzinski.security.usecase.session.ListActiveSessions;
-import com.jrobertgardzinski.security.usecase.session.Logout;
-import com.jrobertgardzinski.security.usecase.session.RefreshSession;
-import com.jrobertgardzinski.security.usecase.session.RevokeAllSessions;
+import com.jrobertgardzinski.security.orchestration.session.ListActiveSessions;
+import com.jrobertgardzinski.security.orchestration.session.Logout;
+import com.jrobertgardzinski.security.orchestration.session.RefreshSession;
+import com.jrobertgardzinski.security.orchestration.session.RevokeAllSessions;
 
 import java.util.List;
 
@@ -19,16 +20,19 @@ import java.util.List;
  */
 public final class SessionService {
 
+    private final OrchestrationRunner runner;
     private final RefreshSession refreshSession;
     private final Logout logout;
     private final ListActiveSessions listActiveSessions;
     private final RevokeAllSessions revokeAllSessions;
 
     public SessionService(
+                    OrchestrationRunner runner,
                     RefreshSession refreshSession,
                     Logout logout,
                     ListActiveSessions listActiveSessions,
                     RevokeAllSessions revokeAllSessions) {
+        this.runner = runner;
         this.refreshSession = refreshSession;
         this.logout = logout;
         this.listActiveSessions = listActiveSessions;
@@ -37,27 +41,35 @@ public final class SessionService {
 
     public RefreshSession.Result refresh(String refreshToken) {
 
-        return refreshSession.execute(
-                new SessionRefreshRequest(
-                        new RefreshToken(refreshToken)));
+        return runner.run(
+                refreshSession,
+                new RefreshSession.Input(
+                        new SessionRefreshRequest(
+                                new RefreshToken(refreshToken))));
     }
 
-    public void logout(String refreshToken) {
+    public Logout.Result logout(String refreshToken) {
 
-        logout.execute(
-                new RefreshToken(refreshToken));
+        return runner.run(
+                logout,
+                new Logout.Input(
+                        new RefreshToken(refreshToken)));
     }
 
     public List<ActiveSession> list(String callerEmail) {
 
-        return listActiveSessions.execute(
-                callerOf(callerEmail));
+        return runner.run(
+                listActiveSessions,
+                new ListActiveSessions.Input(
+                        callerOf(callerEmail)));
     }
 
-    public void revokeAll(String callerEmail) {
+    public RevokeAllSessions.Result revokeAll(String callerEmail) {
 
-        revokeAllSessions.execute(
-                callerOf(callerEmail));
+        return runner.run(
+                revokeAllSessions,
+                new RevokeAllSessions.Input(
+                        callerOf(callerEmail)));
     }
 
     private static Caller callerOf(String callerEmail) {

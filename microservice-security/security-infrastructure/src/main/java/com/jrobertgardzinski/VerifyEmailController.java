@@ -1,8 +1,8 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.verification.VerificationService;
-import com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification;
-import com.jrobertgardzinski.security.usecase.verification.VerifyEmail;
+import com.jrobertgardzinski.security.orchestration.verification.RequestEmailVerification;
+import com.jrobertgardzinski.security.orchestration.verification.VerifyEmail;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -36,7 +36,6 @@ class VerifyEmailController {
     }
 
     @Post(value = "/request", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<?> request(HttpRequest<?> httpRequest, @Body Map<String, Object> body) {
         RequestEmailVerification.Result result = verificationService.requestLink(
                 JsonBody.text(body, "email"),
@@ -61,7 +60,6 @@ class VerifyEmailController {
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<?> verify(@Body Map<String, Object> body) {
         VerifyEmail.Result verification = verificationService.verify(JsonBody.text(body, "token"));
         return switch (verification) {

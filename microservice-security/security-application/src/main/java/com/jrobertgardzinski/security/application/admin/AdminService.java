@@ -1,13 +1,15 @@
 package com.jrobertgardzinski.security.application.admin;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.Role;
-import com.jrobertgardzinski.security.usecase.mfa.ResetFactors;
-import com.jrobertgardzinski.security.usecase.roles.SetUserRoles;
-import com.jrobertgardzinski.security.usecase.settings.ListSettings;
-import com.jrobertgardzinski.security.usecase.settings.SetPasswordMinLength;
-import com.jrobertgardzinski.security.usecase.settings.SetSetting;
+import com.jrobertgardzinski.security.orchestration.mfa.ResetFactors;
+import com.jrobertgardzinski.security.orchestration.roles.SetUserRoles;
+import com.jrobertgardzinski.security.orchestration.settings.ListPasswordPolicy;
+import com.jrobertgardzinski.security.orchestration.settings.ListSettings;
+import com.jrobertgardzinski.security.orchestration.settings.SetPasswordMinLength;
+import com.jrobertgardzinski.security.orchestration.settings.SetSetting;
 
 import java.util.List;
 import java.util.Locale;
@@ -24,72 +26,90 @@ import java.util.stream.Collectors;
  */
 public final class AdminService {
 
+    private final OrchestrationRunner runner;
     private final ResetFactors resetFactors;
     private final SetUserRoles setUserRoles;
     private final ListSettings listSettings;
+    private final ListPasswordPolicy listPasswordPolicy;
     private final SetSetting setSetting;
     private final SetPasswordMinLength setPasswordMinLength;
 
     public AdminService(
+                    OrchestrationRunner runner,
                     ResetFactors resetFactors,
                     SetUserRoles setUserRoles,
                     ListSettings listSettings,
+                    ListPasswordPolicy listPasswordPolicy,
                     SetSetting setSetting,
                     SetPasswordMinLength setPasswordMinLength) {
+        this.runner = runner;
         this.resetFactors = resetFactors;
         this.setUserRoles = setUserRoles;
         this.listSettings = listSettings;
+        this.listPasswordPolicy = listPasswordPolicy;
         this.setSetting = setSetting;
         this.setPasswordMinLength = setPasswordMinLength;
     }
 
     public ResetFactors.Result resetFactors(String callerEmail, String accessToken, String userEmail) {
 
-        return resetFactors.execute(
-                callerOf(callerEmail),
-                accessToken,
-                () -> Email.of(userEmail));
+        return runner.run(
+                resetFactors,
+                new ResetFactors.Input(
+                        callerOf(callerEmail),
+                        accessToken,
+                        () -> Email.of(userEmail)));
     }
 
     /** {@code roles} are the names as the request carried them, or null when it carried no list. */
     public SetUserRoles.Result setRoles(String callerEmail, String accessToken, String userEmail, List<String> roles) {
 
-        return setUserRoles.execute(
-                callerOf(callerEmail),
-                accessToken,
-                () -> Email.of(userEmail),
-                () -> rolesOf(roles));
+        return runner.run(
+                setUserRoles,
+                new SetUserRoles.Input(
+                        callerOf(callerEmail),
+                        accessToken,
+                        () -> Email.of(userEmail),
+                        () -> rolesOf(roles)));
     }
 
     public ListSettings.Result settings(String callerEmail) {
 
-        return listSettings.execute(
-                callerOf(callerEmail));
+        return runner.run(
+                listSettings,
+                new ListSettings.Input(
+                        callerOf(callerEmail)));
     }
 
-    public ListSettings.Result passwordPolicy(String callerEmail) {
+    public ListPasswordPolicy.Result passwordPolicy(String callerEmail) {
 
-        return listSettings.passwordPolicy(
-                callerOf(callerEmail));
+        return runner.run(
+                listPasswordPolicy,
+                new ListPasswordPolicy.Input(
+                        callerOf(callerEmail)));
     }
 
     /** {@code value} is the text of what the request carried, or null when it carried none. */
     public SetSetting.Result setSetting(String callerEmail, String accessToken, String key, String value) {
 
-        return setSetting.execute(
-                callerOf(callerEmail),
-                accessToken,
-                key,
-                value);
+        return runner.run(
+                setSetting,
+                new SetSetting.Input(
+                        callerOf(callerEmail),
+                        accessToken,
+                        key,
+                        value));
     }
 
     /** {@code value} is the text of what the request carried, or null when it carried none. */
     public SetPasswordMinLength.Result setPasswordMinLength(String callerEmail, String accessToken, String value) {
 
-        return setPasswordMinLength.execute(
-                callerOf(callerEmail),
-                accessToken,
-                () -> Integer.parseInt(String.valueOf(value).trim()));
+        return runner.run(
+                setPasswordMinLength,
+                new SetPasswordMinLength.Input(
+                        callerOf(callerEmail),
+                        accessToken,
+                        () -> Integer.parseInt(String.valueOf(value).trim())));
     }
 
     /** The roles the names stand for; no list, or a name that is not a role, is not a set of roles. */

@@ -10,7 +10,7 @@ import com.jrobertgardzinski.password.policy.CreatePasswordHash;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;
 import com.jrobertgardzinski.password.domain.HashedPassword;
 import com.jrobertgardzinski.security.domain.entity.User;
-import com.jrobertgardzinski.security.usecase.registration.Register;
+import com.jrobertgardzinski.security.orchestration.registration.Register;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -28,6 +28,9 @@ public class RegisterSteps {
                     0, java.time.Duration.ofMinutes(15), java.time.Clock.systemUTC());
 
     private final FakeUserRepository users = new FakeUserRepository();
+    private final com.jrobertgardzinski.orchestration.OrchestrationRunner runner =
+            new com.jrobertgardzinski.orchestration.OrchestrationRunner(
+                    new com.jrobertgardzinski.orchestration.test.FakeTransactions());
     private final Register register = new Register(
             users,
             new AdmitEmail(new EmailPolicy()),
@@ -39,8 +42,8 @@ public class RegisterSteps {
             new CreatePasswordHash(new Argon2HashAlgorithm(), PasswordPolicy::withDefaults),
             // the scenarios judge a registration already past its source's window, and stop before
             // anybody is written to
-            new com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification(
-                    users, (email, token) -> { }, NO_WINDOW),
+            new com.jrobertgardzinski.security.usecase.verification.StartEmailVerification(
+                    users, (email, token) -> { }),
             email -> { },
             NO_WINDOW);
 
@@ -53,7 +56,10 @@ public class RegisterSteps {
 
     @When("the USER REGISTERS with EMAIL {string} and password {string}")
     public void theUserRegisters(String email, String password) {
-        result = register.execute(() -> Email.of(email), () -> PlaintextPassword.of(password));
+        result = runner.run(register, new Register.Input(
+                () -> Email.of(email),
+                () -> PlaintextPassword.of(password),
+                () -> com.jrobertgardzinski.security.domain.vo.IpAddress.of("192.168.0.1")));
     }
 
     @Then("the USER is REGISTERED")

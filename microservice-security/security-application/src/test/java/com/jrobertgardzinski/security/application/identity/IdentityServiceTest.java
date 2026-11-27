@@ -1,5 +1,7 @@
 package com.jrobertgardzinski.security.application.identity;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.HashedPassword;
@@ -8,8 +10,8 @@ import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.domain.vo.Role;
-import com.jrobertgardzinski.security.usecase.identity.DisplayNames;
-import com.jrobertgardzinski.security.usecase.identity.DescribeCaller;
+import com.jrobertgardzinski.security.orchestration.identity.DisplayNames;
+import com.jrobertgardzinski.security.orchestration.identity.DescribeCaller;
 import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
 import com.jrobertgardzinski.security.usecase.roles.BootstrapAdmins;
 import com.jrobertgardzinski.security.usecase.roles.RequireRole;
@@ -43,6 +45,7 @@ class IdentityServiceTest {
 
     private IdentityService service(int maxPerWindow) {
         return new IdentityService(
+                new OrchestrationRunner(new FakeTransactions()),
                 new DescribeCaller(
                         users,
                         new RequireRole(

@@ -18,9 +18,11 @@ import com.jrobertgardzinski.security.domain.vo.AccessTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
-import com.jrobertgardzinski.security.usecase.authentication.AuthenticationFactory;
-import com.jrobertgardzinski.security.usecase.authentication.ContinueAuthentication;
-import com.jrobertgardzinski.security.usecase.authentication.Authentication;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.security.application.feature.support.SignIns;
+import com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication;
+import com.jrobertgardzinski.security.orchestration.authentication.Authentication;
 import com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
@@ -74,7 +76,7 @@ class AuthenticationServiceTest {
                 enrolledFactors,
                 raw -> "hash:" + raw, clock, 10);
         FakePendingAuthenticationStore pendingStore = new FakePendingAuthenticationStore();
-        AuthenticationFactory.AuthenticationUseCases useCases = AuthenticationFactory.assemble(
+        SignIns useCases = SignIns.assemble(
                 users, rejections, new FakeAuthenticationBlockRepository(),
                 new FakeSessionRepository(clock),
                 new VerifyPassword(users, hashAlgorithm),
@@ -94,6 +96,7 @@ class AuthenticationServiceTest {
                 new OpenMfaChain(mfaChain, pendingStore),
                 new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock));
         return new AuthenticationService(
+                new OrchestrationRunner(new FakeTransactions()),
                 useCases.authentication(),
                 useCases.continueAuthentication());
     }

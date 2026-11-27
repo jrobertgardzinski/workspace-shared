@@ -24,11 +24,13 @@ import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
 import com.jrobertgardzinski.security.domain.vo.Source;
-import com.jrobertgardzinski.security.usecase.authentication.Authentication;
-import com.jrobertgardzinski.security.usecase.authentication.AuthenticationFactory;
-import com.jrobertgardzinski.security.usecase.authentication.ContinueAuthentication;
+import com.jrobertgardzinski.security.orchestration.authentication.Authentication;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.security.application.feature.support.SignIns;
+import com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication;
 import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
-import com.jrobertgardzinski.security.usecase.mfa.EnrolFactor;
+import com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -68,22 +70,23 @@ public class MfaSteps {
 
     private final FactorRegistry registry = new FactorRegistry(List.of(
             new CodeFactor(emailChannel, raw -> "hash:" + raw, ChallengeCodeConfig.withDefaults(), clock)));
-    private final EnrolFactor enrolFactor = new EnrolFactor(
-            registry, enrolmentStore,
-            // the scenarios enrol past the gate, with the type already in hand
-            new com.jrobertgardzinski.security.application.OneShotElevations());
-    private final com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment confirmEnrolment =
-            new com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment(registry, enrolledFactors, enrolmentStore);
+    /** The scenarios enrol past the gate: the seeding step grants itself the step-up it asks for. */
+    private final com.jrobertgardzinski.security.application.OneShotElevations elevations =
+            new com.jrobertgardzinski.security.application.OneShotElevations();
+    private final EnrolFactor enrolFactor = new EnrolFactor(registry, enrolmentStore, elevations);
+    private final com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment confirmEnrolment =
+            new com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment(registry, enrolledFactors, enrolmentStore);
     private final com.jrobertgardzinski.security.usecase.mfa.MfaChain mfaChain =
             new com.jrobertgardzinski.security.usecase.mfa.MfaChain(registry, ChallengeCodeConfig.withDefaults(),
                     enrolledFactors, raw -> "hash:" + raw, clock, 10);
-    private final com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes generateRecoveryCodes =
-            new com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes(
+    private final com.jrobertgardzinski.security.usecase.mfa.MintRecoveryCodes mintRecoveryCodes =
+            new com.jrobertgardzinski.security.usecase.mfa.MintRecoveryCodes(
                     enrolledFactors, raw -> "hash:" + raw,
-                    com.jrobertgardzinski.security.config.mfa.RecoveryCodeConfig.withDefaults(),
-                    new com.jrobertgardzinski.security.application.OneShotElevations());
+                    com.jrobertgardzinski.security.config.mfa.RecoveryCodeConfig.withDefaults());
 
-    private final AuthenticationFactory.AuthenticationUseCases useCases = AuthenticationFactory.assemble(
+    private final OrchestrationRunner runner = new OrchestrationRunner(new FakeTransactions());
+
+    private final SignIns useCases = SignIns.assemble(
             users, rejections, blocks, sessions,
             new com.jrobertgardzinski.security.usecase.password.VerifyPassword(users, hashAlgorithm),
             BruteForceConfig.builder().build(), SESSION_TOKENS_CONFIG, clock,
@@ -112,10 +115,13 @@ public class MfaSteps {
 
     @Given("the USER has enrolled the e-mail FACTOR")
     public void enrolledEmailFactor() {
-        enrolFactor.execute(new Caller(Email.of(email)), FactorType.EMAIL_CODE, email);
-        com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment.Result result =
-                confirmEnrolment.execute(new Caller(Email.of(email)), FactorType.EMAIL_CODE, mailedCode());
-        assertInstanceOf(com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment.Result.Enrolled.class, result,
+        elevations.elevate("seed", com.jrobertgardzinski.security.domain.vo.StepUpAction.ENROL_FACTOR);
+        runner.run(enrolFactor, new EnrolFactor.Input(
+                new Caller(Email.of(email)), "seed", () -> FactorType.EMAIL_CODE, email));
+        com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Result result =
+                runner.run(confirmEnrolment, new com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Input(
+                        new Caller(Email.of(email)), () -> FactorType.EMAIL_CODE, mailedCode()));
+        assertInstanceOf(com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Result.Enrolled.class, result,
                 "failed to seed the e-mail factor");
     }
 
@@ -127,29 +133,29 @@ public class MfaSteps {
 
     @When("the USER AUTHENTICATES with the correct password")
     public void authenticateWithPassword() {
-        authResult = authentication.execute(new AuthenticationRequest(
-                SOURCE, Email.of(email), PlaintextPassword.of(PASSWORD)));
+        authResult = runner.run(authentication, new Authentication.Input(
+                () -> SOURCE, () -> Email.of(email), () -> PlaintextPassword.of(PASSWORD)));
     }
 
     @When("the USER submits the mailed CODE")
     public void submitMailedCode() {
-        factorResult = continueAuthentication.execute(ticket(), mailedCode());
+        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(ticket(), mailedCode(), () -> SOURCE.ipAddress()));
     }
 
     @When("the USER submits a wrong CODE")
     public void submitWrongCode() {
-        factorResult = continueAuthentication.execute(ticket(), "000000");
+        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(ticket(), "000000", () -> SOURCE.ipAddress()));
     }
 
     @Given("the USER has GENERATED RECOVERY CODES")
     public void generatedRecoveryCodes() {
-        generatedRecoveryCodes = generateRecoveryCodes.execute(new Caller(Email.of(email)));
+        generatedRecoveryCodes = mintRecoveryCodes.execute(Email.of(email));
     }
 
     @When("the USER submits a RECOVERY CODE instead of the mailed CODE")
     public void submitRecoveryCode() {
         spentRecoveryCode = generatedRecoveryCodes.get(0);
-        factorResult = continueAuthentication.execute(ticket(), spentRecoveryCode);
+        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(ticket(), spentRecoveryCode, () -> SOURCE.ipAddress()));
     }
 
     @Given("the USER has signed in with a RECOVERY CODE once already")
@@ -162,7 +168,7 @@ public class MfaSteps {
 
     @When("the USER submits the same RECOVERY CODE again")
     public void submitSameRecoveryCodeAgain() {
-        factorResult = continueAuthentication.execute(ticket(), spentRecoveryCode);
+        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(ticket(), spentRecoveryCode, () -> SOURCE.ipAddress()));
     }
 
     @Then("a FACTOR CODE is required, not a session")

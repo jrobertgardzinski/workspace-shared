@@ -37,12 +37,10 @@
             <artifactId>config</artifactId>
         </dependency>
         <dependency>
+            <!-- the password policy's keys the settings rules test writes -->
             <groupId>com.jrobertgardzinski</groupId>
             <artifactId>password-config</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.jrobertgardzinski</groupId>
-            <artifactId>password-usecase</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.jrobertgardzinski</groupId>
@@ -51,15 +49,6 @@
         <dependency>
             <groupId>com.jrobertgardzinski</groupId>
             <artifactId>user-id</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.jrobertgardzinski</groupId>
-            <artifactId>email-usecase</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.jrobertgardzinski</groupId>
-            <artifactId>email-config</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.jrobertgardzinski</groupId>

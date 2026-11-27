@@ -3,6 +3,8 @@ package com.jrobertgardzinski.security.application.account;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.config.EmailPolicy;
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.email.policy.AdmitEmail;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.password.policy.CreatePasswordHash;
@@ -15,9 +17,9 @@ import com.jrobertgardzinski.security.domain.repository.FakeMailedLinkRepository
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
-import com.jrobertgardzinski.security.usecase.account.ChangePassword;
-import com.jrobertgardzinski.security.usecase.account.ConfirmEmailChange;
-import com.jrobertgardzinski.security.usecase.account.RequestEmailChange;
+import com.jrobertgardzinski.security.orchestration.account.ChangePassword;
+import com.jrobertgardzinski.security.orchestration.account.ConfirmEmailChange;
+import com.jrobertgardzinski.security.orchestration.account.RequestEmailChange;
 import com.jrobertgardzinski.security.usecase.password.VerifyPassword;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 import org.junit.jupiter.api.Test;
@@ -58,6 +60,7 @@ class AccountServiceTest {
         FakeSessionRepository sessions = new FakeSessionRepository(clock);
         CreatePasswordHash createPasswordHash = new CreatePasswordHash(hashAlgorithm, PasswordPolicy::withDefaults);
         return new AccountService(
+                new OrchestrationRunner(new FakeTransactions()),
                 new ChangePassword(
                         users, new VerifyPassword(users, hashAlgorithm), createPasswordHash, sessions,
                         new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock)),

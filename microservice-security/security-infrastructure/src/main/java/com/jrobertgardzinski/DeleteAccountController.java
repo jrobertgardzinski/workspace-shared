@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.account.AccountDeletionService;
-import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
+import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
@@ -49,7 +49,6 @@ class DeleteAccountController {
     }
 
     @Delete(value = "/{email}", consumes = MediaType.ALL, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<Map<String, Object>> delete(HttpRequest<?> request, @PathVariable String email,
                                              @Body @Nullable Map<String, Map<String, String>> body) {
         StartAccountDeletion.Result result = accountDeletionService.start(

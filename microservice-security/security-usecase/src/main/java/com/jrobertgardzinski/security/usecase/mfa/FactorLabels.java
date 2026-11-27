@@ -6,12 +6,12 @@ import com.jrobertgardzinski.security.domain.vo.FactorType;
  * A human-readable label for a factor type, for the enrolment list and the sign-in prompt. Unknown
  * types fall back to their id — a new factor works without a label, it just reads less prettily.
  */
-final class FactorLabels {
+public final class FactorLabels {
 
     private FactorLabels() {
     }
 
-    static String of(FactorType type) {
+    public static String of(FactorType type) {
         if (FactorType.EMAIL_CODE.equals(type)) {
             return "e-mail code";
         }

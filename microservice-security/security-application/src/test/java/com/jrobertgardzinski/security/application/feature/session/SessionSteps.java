@@ -11,7 +11,9 @@ import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.security.domain.vo.token.RefreshToken;
 import com.jrobertgardzinski.security.domain.vo.token.expiration.AccessTokenExpiration;
 import com.jrobertgardzinski.security.domain.vo.token.expiration.RefreshTokenExpiration;
-import com.jrobertgardzinski.security.usecase.session.RefreshSession;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.security.orchestration.session.RefreshSession;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -31,6 +33,7 @@ public class SessionSteps {
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-06-15T10:00:00Z"), ZoneOffset.UTC);
     private final FakeSessionRepository authorizationData = new FakeSessionRepository(clock);
+    private final OrchestrationRunner runner = new OrchestrationRunner(new FakeTransactions());
     private final RefreshSession refreshSession = new RefreshSession(authorizationData, clock, CONFIG, com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM,
             java.time.Duration.ofDays(30));
 
@@ -59,7 +62,7 @@ public class SessionSteps {
 
     @When("the USER REFRESHES the session")
     public void theUserRefreshesTheSession() {
-        result = refreshSession.execute(new SessionRefreshRequest(TOKEN));
+        result = runner.run(refreshSession, new RefreshSession.Input(new SessionRefreshRequest(TOKEN)));
     }
 
     @Then("a fresh session is returned")

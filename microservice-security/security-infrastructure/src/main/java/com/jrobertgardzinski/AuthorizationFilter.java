@@ -2,7 +2,7 @@ package com.jrobertgardzinski;
 
 
 import com.jrobertgardzinski.security.application.authorization.AuthorizationService;
-import com.jrobertgardzinski.security.usecase.authorization.Authorize;
+import com.jrobertgardzinski.security.orchestration.authorization.Authorize;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
@@ -40,7 +40,9 @@ final class AuthorizationFilter {
             return HttpResponse.unauthorized().body(Refusal.of("NOT_AUTHENTICATED"));
         }
         request.setAttribute(RequestCaller.ATTRIBUTE, authorized.email().value());
-        if (!enrolmentExempt(request.getPath()) && !authorizationService.meetsMfaFloor(authorized.email().value())) {
+        if (!enrolmentExempt(request.getPath())
+                && authorizationService.mfaFloor(authorized.email().value())
+                        instanceof com.jrobertgardzinski.security.orchestration.authorization.CheckMfaFloor.Result.BelowFloor) {
             return HttpResponse.status(io.micronaut.http.HttpStatus.FORBIDDEN)
                     .body(Refusal.alsoAsError("MFA_ENROLMENT_REQUIRED"));
         }

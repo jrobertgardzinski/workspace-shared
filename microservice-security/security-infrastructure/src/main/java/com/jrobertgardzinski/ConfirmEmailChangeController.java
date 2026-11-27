@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.account.AccountService;
-import com.jrobertgardzinski.security.usecase.account.ConfirmEmailChange;
+import com.jrobertgardzinski.security.orchestration.account.ConfirmEmailChange;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Body;
@@ -28,7 +28,6 @@ class ConfirmEmailChangeController {
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<?> confirm(@Body Map<String, Object> body) {
         ConfirmEmailChange.Result result =
                 accountService.confirmEmailChange(JsonBody.text(body, "token"));

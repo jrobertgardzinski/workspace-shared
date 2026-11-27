@@ -1,10 +1,11 @@
 package com.jrobertgardzinski.security.application.federation;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.ProviderIdentity;
 import com.jrobertgardzinski.security.domain.vo.Source;
-import com.jrobertgardzinski.security.usecase.federation.FederatedSignIn;
+import com.jrobertgardzinski.security.orchestration.federation.FederatedSignIn;
 
 /**
  * The bridge for signing in with an identity a provider vouched for. The framework side has done
@@ -13,9 +14,13 @@ import com.jrobertgardzinski.security.usecase.federation.FederatedSignIn;
  */
 public final class FederationService {
 
+    private final OrchestrationRunner runner;
     private final FederatedSignIn federatedSignIn;
 
-    public FederationService(FederatedSignIn federatedSignIn) {
+    public FederationService(
+                    OrchestrationRunner runner,
+                    FederatedSignIn federatedSignIn) {
+        this.runner = runner;
         this.federatedSignIn = federatedSignIn;
     }
 
@@ -32,14 +37,16 @@ public final class FederationService {
                     String ipAddress,
                     String userAgent) {
 
-        return federatedSignIn.execute(
-                () -> new ProviderIdentity(
-                        provider,
-                        subject,
-                        Email.of(email),
-                        emailVerified),
-                () -> new Source(
-                        IpAddress.of(ipAddress),
-                        userAgent));
+        return runner.run(
+                federatedSignIn,
+                new FederatedSignIn.Input(
+                        () -> new ProviderIdentity(
+                                provider,
+                                subject,
+                                Email.of(email),
+                                emailVerified),
+                        () -> new Source(
+                                IpAddress.of(ipAddress),
+                                userAgent)));
     }
 }

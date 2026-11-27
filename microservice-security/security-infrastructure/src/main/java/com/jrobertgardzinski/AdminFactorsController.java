@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.admin.AdminService;
-import com.jrobertgardzinski.security.usecase.mfa.ResetFactors;
+import com.jrobertgardzinski.security.orchestration.mfa.ResetFactors;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -31,7 +31,6 @@ class AdminFactorsController {
     }
 
     @Put(value = "/{email}/factors/reset", produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<Map<String, Object>> reset(HttpRequest<?> request, @PathVariable String email) {
         ResetFactors.Result result = adminService.resetFactors(
                 RequestCaller.email(request),

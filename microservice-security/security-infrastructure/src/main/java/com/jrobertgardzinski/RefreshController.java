@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.session.SessionService;
-import com.jrobertgardzinski.security.usecase.session.RefreshSession;
+import com.jrobertgardzinski.security.orchestration.session.RefreshSession;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -42,7 +42,6 @@ public class RefreshController {
     }
 
     @Post(consumes = MediaType.ALL, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     public HttpResponse<Map<String, Object>> refresh(HttpRequest<?> request) {
         Optional<String> presentedToken = refreshCookies.read(request);
         if (presentedToken.isEmpty()) {

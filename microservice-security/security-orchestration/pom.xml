@@ -50,10 +50,9 @@
             <artifactId>security-config</artifactId>
         </dependency>
         <dependency>
-            <!-- the leaver's identity, in the announcer the tests record -->
+            <!-- the id a caller's profile and a display name are keyed by -->
             <groupId>com.jrobertgardzinski</groupId>
             <artifactId>user-id</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <!-- the engine and inbox that break on request, and the StepByStep contract the saga keeps -->
@@ -71,8 +70,34 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- the passwords a change and a reset carry -->
             <groupId>com.jrobertgardzinski</groupId>
             <artifactId>password-domain</artifactId>
+        </dependency>
+        <dependency>
+            <!-- the live rules an administrator reads -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>config</artifactId>
+        </dependency>
+        <dependency>
+            <!-- the password policy's keys, which its own lever and its report name -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>password-config</artifactId>
+        </dependency>
+        <dependency>
+            <!-- the judge of a new password -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>password-usecase</artifactId>
+        </dependency>
+        <dependency>
+            <!-- the judge of a new address -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>email-usecase</artifactId>
+        </dependency>
+        <dependency>
+            <!-- the address policy the tests judge by -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>email-config</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

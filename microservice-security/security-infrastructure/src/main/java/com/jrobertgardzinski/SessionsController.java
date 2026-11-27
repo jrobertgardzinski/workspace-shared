@@ -40,7 +40,6 @@ class SessionsController {
     }
 
     @Post(value = "/revoke-all", consumes = MediaType.ALL, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     public HttpResponse<Map<String, Object>> revokeAll(HttpRequest<?> request) {
         sessionService.revokeAll(RequestCaller.email(request));
         return HttpResponse.ok(Map.of("status", "ALL_SESSIONS_REVOKED"));

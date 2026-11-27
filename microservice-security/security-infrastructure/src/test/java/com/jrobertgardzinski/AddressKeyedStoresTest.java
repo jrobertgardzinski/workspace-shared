@@ -15,7 +15,7 @@ import com.jrobertgardzinski.security.domain.vo.token.RefreshToken;
 import com.jrobertgardzinski.security.domain.vo.token.expiration.RefreshTokenExpiration;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
-import com.jrobertgardzinski.security.usecase.account.ConfirmEmailChange;
+import com.jrobertgardzinski.security.orchestration.account.ConfirmEmailChange;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -172,7 +172,9 @@ class AddressKeyedStoresTest {
                     store.seed().accept(OLD);
                     f.links.startChange(new EmailChange(OLD, NEW), CHANGE_TOKEN);
 
-                    f.confirmEmailChange.execute(() -> CHANGE_TOKEN);
+                    new com.jrobertgardzinski.orchestration.OrchestrationRunner(
+                            new com.jrobertgardzinski.orchestration.test.FakeTransactions())
+                            .run(f.confirmEmailChange, new ConfirmEmailChange.Input(() -> CHANGE_TOKEN));
 
                     assertEquals(store.followsTheAccount() ? List.of(NEW) : List.of(),
                             store.heldUnder().get(),

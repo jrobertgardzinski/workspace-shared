@@ -4,8 +4,11 @@ import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
-import com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification;
-import com.jrobertgardzinski.security.usecase.verification.VerifyEmail;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.security.orchestration.verification.RequestEmailVerification;
+import com.jrobertgardzinski.security.usecase.verification.StartEmailVerification;
+import com.jrobertgardzinski.security.orchestration.verification.VerifyEmail;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -36,9 +39,12 @@ class VerificationServiceTest {
 
     private VerificationService service(int maxPerWindow) {
         return new VerificationService(
+                new OrchestrationRunner(new FakeTransactions()),
                 new RequestEmailVerification(
                         users,
-                        (email, token) -> mailedTokens.add(token.value()),
+                        new StartEmailVerification(
+                                users,
+                                (email, token) -> mailedTokens.add(token.value())),
                         new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock)),
                 new VerifyEmail(users, Duration.ofHours(48), clock));
     }

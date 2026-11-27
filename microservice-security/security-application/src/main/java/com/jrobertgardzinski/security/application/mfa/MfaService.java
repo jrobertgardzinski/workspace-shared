@@ -1,14 +1,15 @@
 package com.jrobertgardzinski.security.application.mfa;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
-import com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment;
-import com.jrobertgardzinski.security.usecase.mfa.CountUnusedRecoveryCodes;
-import com.jrobertgardzinski.security.usecase.mfa.EnrolFactor;
-import com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes;
-import com.jrobertgardzinski.security.usecase.mfa.ListFactors;
-import com.jrobertgardzinski.security.usecase.mfa.RemoveFactor;
+import com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment;
+import com.jrobertgardzinski.security.orchestration.mfa.CountUnusedRecoveryCodes;
+import com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor;
+import com.jrobertgardzinski.security.orchestration.mfa.GenerateRecoveryCodes;
+import com.jrobertgardzinski.security.orchestration.mfa.ListFactors;
+import com.jrobertgardzinski.security.orchestration.mfa.RemoveFactor;
 
 /**
  * The bridge for what a signed-in person does with their own second factors: seeing them,
@@ -21,6 +22,7 @@ import com.jrobertgardzinski.security.usecase.mfa.RemoveFactor;
  */
 public final class MfaService {
 
+    private final OrchestrationRunner runner;
     private final ListFactors listFactors;
     private final EnrolFactor enrolFactor;
     private final ConfirmEnrolment confirmEnrolment;
@@ -29,12 +31,14 @@ public final class MfaService {
     private final CountUnusedRecoveryCodes countUnusedRecoveryCodes;
 
     public MfaService(
+                    OrchestrationRunner runner,
                     ListFactors listFactors,
                     EnrolFactor enrolFactor,
                     ConfirmEnrolment confirmEnrolment,
                     RemoveFactor removeFactor,
                     GenerateRecoveryCodes generateRecoveryCodes,
                     CountUnusedRecoveryCodes countUnusedRecoveryCodes) {
+        this.runner = runner;
         this.listFactors = listFactors;
         this.enrolFactor = enrolFactor;
         this.confirmEnrolment = confirmEnrolment;
@@ -45,47 +49,59 @@ public final class MfaService {
 
     public ListFactors.Factors factors(String callerEmail) {
 
-        return listFactors.execute(
-                callerOf(callerEmail));
+        return runner.run(
+                listFactors,
+                new ListFactors.Input(
+                        callerOf(callerEmail)));
     }
 
     /** {@code target} is where a code factor should send its codes, or null for the caller's own address. */
     public EnrolFactor.Result startEnrolment(String callerEmail, String accessToken, String type, String target) {
 
-        return enrolFactor.execute(
-                callerOf(callerEmail),
-                accessToken,
-                () -> FactorType.of(type),
-                target);
+        return runner.run(
+                enrolFactor,
+                new EnrolFactor.Input(
+                        callerOf(callerEmail),
+                        accessToken,
+                        () -> FactorType.of(type),
+                        target));
     }
 
     public ConfirmEnrolment.Result confirmEnrolment(String callerEmail, String type, String proof) {
 
-        return confirmEnrolment.execute(
-                callerOf(callerEmail),
-                () -> FactorType.of(type),
-                proof);
+        return runner.run(
+                confirmEnrolment,
+                new ConfirmEnrolment.Input(
+                        callerOf(callerEmail),
+                        () -> FactorType.of(type),
+                        proof));
     }
 
     public RemoveFactor.Result removeFactor(String callerEmail, String accessToken, String type) {
 
-        return removeFactor.execute(
-                callerOf(callerEmail),
-                accessToken,
-                () -> FactorType.of(type));
+        return runner.run(
+                removeFactor,
+                new RemoveFactor.Input(
+                        callerOf(callerEmail),
+                        accessToken,
+                        () -> FactorType.of(type)));
     }
 
     public GenerateRecoveryCodes.Result generateRecoveryCodes(String callerEmail, String accessToken) {
 
-        return generateRecoveryCodes.execute(
-                callerOf(callerEmail),
-                accessToken);
+        return runner.run(
+                generateRecoveryCodes,
+                new GenerateRecoveryCodes.Input(
+                        callerOf(callerEmail),
+                        accessToken));
     }
 
     public int unusedRecoveryCodes(String callerEmail) {
 
-        return countUnusedRecoveryCodes.execute(
-                callerOf(callerEmail));
+        return runner.run(
+                countUnusedRecoveryCodes,
+                new CountUnusedRecoveryCodes.Input(
+                        callerOf(callerEmail)));
     }
 
     private static Caller callerOf(String callerEmail) {

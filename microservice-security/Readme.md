@@ -36,7 +36,7 @@ documentation is the specs above and the value objects they exercise.
 
 ---
 
-> **Project scope — what holds today.** The **Domain → Config → System** core is fully tested and
+> **Project scope — what holds today.** The **Domain → Config → Usecase** core is fully tested and
 > self-documenting. **Infrastructure** is built: an HTTP controller per use case, an authorization
 > filter, JDBC adapters over Flyway migrations (with in-memory ones that take over when no
 > datasource is configured), and mail notifiers that reach a separate email microservice through a
@@ -55,23 +55,26 @@ A security microservice (registration, authentication, password hashing) built w
 never the ones above:
 
 ```
-UI  →  Infrastructure  →  Application  →  System  →  Config  →  Domain
+UI  →  Infrastructure  →  Application  →  Orchestration  →  Usecase  →  Config  →  Domain
 ```
 
 `security-application` is the bridge between the framework and the domain. The framework side
 knows only standard Java classes and primitives; an application service takes those, builds the
-domain's candidates from them, fires ONE use case and hands back what it decided
+domain's candidates from them, hands ONE scenario to the runner and hands back what it decided
 (`RegistrationService`, `AuthenticationService`, `MfaService`, `AdminService` and the rest: one
-service per group of use cases, one call per method). Everything that is DECIDED is decided in the
-use case, in `security-usecase`, and named in its result: the source's window, the role and the
-fresh step-up in front of a sensitive action, and what a request names that the domain cannot
-build. Infrastructure is left with two jobs: binding production adapters to ports, and mapping the
-application onto the framework (beans, controllers). A controller reads the request into strings,
-renders the use case's result, and marks a method that writes as one unit of work
-(`@InTransaction`). Every controller and the authorization filter go through the bridge (since
-2026-11-25), and so do the account-deletion saga's listener, its timeouts and the reaper beside
-them.
-The module's tests also hold the Cucumber glue that drives the use cases in process, without HTTP.
+service per group of scenarios, one call per method). Everything that is DECIDED is decided in the
+scenario, in `security-orchestration`, and named in its result: the source's window, the role and
+the fresh step-up in front of a sensitive action, and what a request names that the domain cannot
+build. A scenario is one of three kinds, and its kind is what commits together: `AllOrNothing`
+(one transaction, taken back whole), `ReadOnly` (a read-only one) or `StepByStep` (each step its
+own); the `OrchestrationRunner` of the kernel's `orchestration` library is the only way in, and it
+opens what the kind promises. Infrastructure is left with two jobs: binding production adapters to
+ports, and mapping the application onto the framework (beans, controllers). A controller reads the
+request into strings and renders the scenario's result; it marks no transaction (since
+2026-11-27). Every controller and the authorization filter go through the bridge, and so do the
+account-deletion saga's listener, its timeouts and the reaper beside them.
+The module's tests also hold the Cucumber glue that drives the scenarios in process, through the
+runner, without HTTP.
 
 ### The three entry points — one behaviour, many doors
 
@@ -80,7 +83,7 @@ own way:
 
 - **UI** — drives user interactions (fill a form, click).
 - **Infrastructure** — expects data over the network.
-- **Application** — calls the use-case objects directly, with no transport at all.
+- **Application** — hands the scenarios to the runner directly, with no transport at all.
 
 *Same behaviour, different entry point. The domain doesn't care how you reach it.*
 
@@ -88,10 +91,13 @@ own way:
 
 Proven by executable specifications (**jqwik** + **Allure**); concepts explained in Javadoc.
 
-- **System** — composes Config + Domain into use cases. Within a use-case package the
-  package-private steps carry a `_` prefix (e.g. `_BruteForceGuard`, `_RequireVerifiedEmail`), so the
-  package's public API stands out at a glance — a deliberate convention, see
-  [ADR 0002](https://github.com/jrobertgardzinski/security/blob/main/docs/adr/0002-underscore-prefix-for-use-case-steps.md).
+- **Orchestration** — the scenarios: each composes the small use cases below into what one
+  request, message or clock tick asks for, and its kind says what commits together.
+- **Usecase** — composes Config + Domain into small use cases: the judges, the steps and the ports
+  the scenarios call. A step that only its own package uses would be package-private and carry a
+  `_` prefix ([ADR 0002](../docs/adr/0002-underscore-prefix-for-use-case-steps.md)); since the
+  sign-in scenarios moved up to Orchestration, their steps (`BruteForceGuard`,
+  `RequireVerifiedEmail` and the rest) are this layer's public API and carry plain names.
 - **Config** — domain rules made configurable. Where a rule's value lives decides how fast a change
   takes effect: hardcoded needs a new release, properties (or program arguments) need a restart,
   persisted config takes effect instantly.
@@ -101,12 +107,12 @@ Proven by executable specifications (**jqwik** + **Allure**); concepts explained
 
 ### Two payoffs of clean boundaries
 
-- **Microservice or monolith — your choice.** This module is Domain → Config → System →
-  Infrastructure, with the UI on top.
+- **Microservice or monolith — your choice.** This module is Domain → Config → Usecase →
+  Orchestration → Application → Infrastructure, with the UI on top.
   Making the boundaries explicit keeps the deployment shape — split into services or kept as one —
   an open decision.
-- **Reusable as a library.** A library spans Domain → System, and its System and Config layers can be
-  specialized per consumer. An email library, for instance, can ship strict System/Config for this
+- **Reusable as a library.** A library spans Domain → Usecase, and its Usecase and Config layers can be
+  specialized per consumer. An email library, for instance, can ship strict Usecase/Config for this
   security microservice, and separate, relaxed ones for other services (newsletters, notifications,
   RSS feeds).
 

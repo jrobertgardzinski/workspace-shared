@@ -1,10 +1,10 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.mfa.MfaService;
-import com.jrobertgardzinski.security.usecase.mfa.RemoveFactor;
-import com.jrobertgardzinski.security.usecase.mfa.ListFactors;
-import com.jrobertgardzinski.security.usecase.mfa.EnrolFactor;
-import com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment;
+import com.jrobertgardzinski.security.orchestration.mfa.RemoveFactor;
+import com.jrobertgardzinski.security.orchestration.mfa.ListFactors;
+import com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor;
+import com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import io.micronaut.core.annotation.Nullable;
@@ -53,7 +53,6 @@ class FactorsController {
     }
 
     @Post(value = "/{type}/enroll/start", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<Map<String, Object>> start(HttpRequest<?> request, @PathVariable String type,
                                             @Nullable @Body Map<String, String> body) {
         EnrolFactor.Result started = mfaService.startEnrolment(
@@ -77,7 +76,6 @@ class FactorsController {
     }
 
     @Post(value = "/{type}/enroll/confirm", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<Map<String, Object>> confirm(HttpRequest<?> request, @PathVariable String type,
                                               @Body Map<String, String> body) {
         ConfirmEnrolment.Result confirmed = mfaService.confirmEnrolment(
@@ -98,7 +96,6 @@ class FactorsController {
     }
 
     @Delete(value = "/{type}", produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<Map<String, Object>> remove(HttpRequest<?> request, @PathVariable String type) {
         RemoveFactor.Result removal = mfaService.removeFactor(
                 RequestCaller.email(request),

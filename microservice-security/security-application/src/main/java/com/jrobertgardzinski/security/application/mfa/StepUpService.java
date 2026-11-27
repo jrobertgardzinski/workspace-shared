@@ -1,11 +1,12 @@
 package com.jrobertgardzinski.security.application.mfa;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
-import com.jrobertgardzinski.security.usecase.mfa.ContinueStepUp;
-import com.jrobertgardzinski.security.usecase.mfa.StepUp;
+import com.jrobertgardzinski.security.orchestration.mfa.ContinueStepUp;
+import com.jrobertgardzinski.security.orchestration.mfa.StepUp;
 
 /**
  * The bridge for step-up authentication: re-proving yourself for a sensitive action. Starting it
@@ -19,12 +20,15 @@ import com.jrobertgardzinski.security.usecase.mfa.StepUp;
  */
 public final class StepUpService {
 
+    private final OrchestrationRunner runner;
     private final StepUp stepUp;
     private final ContinueStepUp continueStepUp;
 
     public StepUpService(
+                    OrchestrationRunner runner,
                     StepUp stepUp,
                     ContinueStepUp continueStepUp) {
+        this.runner = runner;
         this.stepUp = stepUp;
         this.continueStepUp = continueStepUp;
     }
@@ -36,19 +40,23 @@ public final class StepUpService {
      */
     public StepUp.Result start(String callerEmail, String accessToken, String action, String password) {
 
-        return stepUp.execute(
-                callerOf(callerEmail),
-                () -> StepUpAction.of(action),
-                accessToken,
-                () -> PlaintextPassword.of(password));
+        return runner.run(
+                stepUp,
+                new StepUp.Input(
+                        callerOf(callerEmail),
+                        () -> StepUpAction.of(action),
+                        accessToken,
+                        () -> PlaintextPassword.of(password)));
     }
 
     public ContinueStepUp.Result presentFactor(String callerEmail, String ticket, String proof) {
 
-        return continueStepUp.execute(
-                callerOf(callerEmail),
-                ticket,
-                proof);
+        return runner.run(
+                continueStepUp,
+                new ContinueStepUp.Input(
+                        callerOf(callerEmail),
+                        ticket,
+                        proof));
     }
 
     private static Caller callerOf(String callerEmail) {

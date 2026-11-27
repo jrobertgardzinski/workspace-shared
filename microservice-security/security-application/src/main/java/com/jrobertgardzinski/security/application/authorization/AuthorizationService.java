@@ -1,9 +1,10 @@
 package com.jrobertgardzinski.security.application.authorization;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
-import com.jrobertgardzinski.security.usecase.authorization.Authorize;
-import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
+import com.jrobertgardzinski.security.orchestration.authorization.Authorize;
+import com.jrobertgardzinski.security.orchestration.authorization.CheckMfaFloor;
 
 /**
  * The bridge for the question in front of every protected resource: whose request is this, and
@@ -11,31 +12,34 @@ import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
  */
 public final class AuthorizationService {
 
+    private final OrchestrationRunner runner;
     private final Authorize authorize;
-    private final MfaCompliance mfaCompliance;
+    private final CheckMfaFloor checkMfaFloor;
 
     public AuthorizationService(
+                    OrchestrationRunner runner,
                     Authorize authorize,
-                    MfaCompliance mfaCompliance) {
+                    CheckMfaFloor checkMfaFloor) {
+        this.runner = runner;
         this.authorize = authorize;
-        this.mfaCompliance = mfaCompliance;
+        this.checkMfaFloor = checkMfaFloor;
     }
 
     /** {@code accessToken} is the bearer token as sent, or null when there was none. */
     public Authorize.Result authorize(String accessToken) {
 
-        return authorize.execute(
-                () -> new AccessToken(accessToken));
+        return runner.run(
+                authorize,
+                new Authorize.Input(
+                        () -> new AccessToken(accessToken)));
     }
 
-    /**
-     * Whether the account carries as many factors as its roles demand. An account under its floor
-     * has a real session, boxed to becoming compliant: which doors stay open to it is the edge's
-     * to say, because doors are paths.
-     */
-    public boolean meetsMfaFloor(String email) {
+    /** Whether the account carries as many factors as its roles demand. */
+    public CheckMfaFloor.Result mfaFloor(String email) {
 
-        return mfaCompliance.isCompliant(
-                Email.of(email));
+        return runner.run(
+                checkMfaFloor,
+                new CheckMfaFloor.Input(
+                        Email.of(email)));
     }
 }

@@ -1,5 +1,7 @@
 package com.jrobertgardzinski.security.application.federation;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.application.feature.support.FakeHashAlgorithm;
@@ -13,7 +15,7 @@ import com.jrobertgardzinski.security.domain.vo.AccessTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
-import com.jrobertgardzinski.security.usecase.federation.FederatedSignIn;
+import com.jrobertgardzinski.security.orchestration.federation.FederatedSignIn;
 import com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
@@ -54,6 +56,7 @@ class FederationServiceTest {
             raw -> "hash:" + raw, clock, 10);
 
     private final FederationService service = new FederationService(
+            new OrchestrationRunner(new FakeTransactions()),
             new FederatedSignIn(
                     users,
                     new FakeSessionRepository(clock),

@@ -162,7 +162,7 @@ public class WebauthnFactor implements AuthenticationFactor {
     }
 
     /**
-     * Whether this is the candidate {@link EnrolFactor#confirm} builds from the pending material —
+     * Whether this is the candidate {@code ConfirmEnrolment} builds from the pending material —
      * blank, the sentinel {@link #beginEnrolment} stores, because the real secret (the public key)
      * only arrives with the confirming attestation. Anything read back from the factor repository
      * carries that key, so it is not pending.

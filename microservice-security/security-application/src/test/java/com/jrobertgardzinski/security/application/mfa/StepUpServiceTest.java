@@ -1,5 +1,7 @@
 package com.jrobertgardzinski.security.application.mfa;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
@@ -15,11 +17,11 @@ import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
-import com.jrobertgardzinski.security.usecase.mfa.ContinueStepUp;
+import com.jrobertgardzinski.security.orchestration.mfa.ContinueStepUp;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
 import com.jrobertgardzinski.security.usecase.mfa.MfaChain;
 import com.jrobertgardzinski.security.usecase.mfa.PresentProof;
-import com.jrobertgardzinski.security.usecase.mfa.StepUp;
+import com.jrobertgardzinski.security.orchestration.mfa.StepUp;
 import com.jrobertgardzinski.security.usecase.mfa.StepUpStore;
 import com.jrobertgardzinski.security.usecase.password.VerifyPassword;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
@@ -96,6 +98,7 @@ class StepUpServiceTest {
                 raw -> "hash:" + raw, clock, 10);
         SourceThrottle window = new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock);
         return new StepUpService(
+                new OrchestrationRunner(new FakeTransactions()),
                 new StepUp(
                         StepUpPolicy.withDefaults(),
                         new VerifyPassword(users, hashAlgorithm),

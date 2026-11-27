@@ -1,5 +1,8 @@
 package com.jrobertgardzinski.security.application.authorization;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.security.orchestration.authorization.CheckMfaFloor;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
@@ -18,7 +21,7 @@ import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.domain.vo.SessionFamily;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
-import com.jrobertgardzinski.security.usecase.authorization.Authorize;
+import com.jrobertgardzinski.security.orchestration.authorization.Authorize;
 import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
 import org.junit.jupiter.api.Test;
 
@@ -49,8 +52,10 @@ class AuthorizationServiceTest {
     private final FakeHashAlgorithm hashAlgorithm = new FakeHashAlgorithm();
 
     private final AuthorizationService service = new AuthorizationService(
+            new OrchestrationRunner(new FakeTransactions()),
             new Authorize(sessions, clock),
-            new MfaCompliance(enrolledFactors, users, MfaPolicy.withDefaults(), Set.of()));
+            new CheckMfaFloor(
+                    new MfaCompliance(enrolledFactors, users, MfaPolicy.withDefaults(), Set.of())));
 
     private void theOwnerExists() {
         users.save(new User(Email.of(OWNER), hashAlgorithm.hash(PlaintextPassword.of(PASSWORD))));
@@ -108,13 +113,13 @@ class AuthorizationServiceTest {
     @Test
     void an_account_under_the_factor_floor_of_its_roles_does_not_meet_it_until_it_enrols() {
         theOwnerExists();
-        assertTrue(service.meetsMfaFloor(OWNER), "a USER owes the password alone");
+        assertInstanceOf(CheckMfaFloor.Result.MeetsFloor.class, service.mfaFloor(OWNER), "a USER owes the password alone");
 
         // a MODERATOR owes two factors: the password and one enrolled
         users.setRoles(Email.of(OWNER), Set.of(Role.MODERATOR));
-        assertFalse(service.meetsMfaFloor(OWNER));
+        assertInstanceOf(CheckMfaFloor.Result.BelowFloor.class, service.mfaFloor(OWNER));
 
         enrolledFactors.enrol(new EnrolledFactor(Email.of(OWNER), FactorType.EMAIL_CODE, "E-mail code", 0, OWNER));
-        assertTrue(service.meetsMfaFloor(OWNER));
+        assertInstanceOf(CheckMfaFloor.Result.MeetsFloor.class, service.mfaFloor(OWNER));
     }
 }

@@ -16,7 +16,7 @@ import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
 import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
-import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
+import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.json.JsonMapper;
 import io.qameta.allure.Epic;
@@ -127,7 +127,7 @@ class StaleOutcomeSettlesItsOwnSagaTest {
                     AccountDeletionConfig config) {
         return new AccountDeletionService(
                 mock(StartAccountDeletion.class),
-                deleteAccount,
+                new com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedAccount(deleteAccount),
                 new OrchestrationRunner(new FakeTransactions(), OrchestrationListener.NONE, messageId -> true),
                 new CompletePurge(sagas, deleteAccount, announcer, clock),
                 new CompensatePurge(sagas, users, announcer, clock),

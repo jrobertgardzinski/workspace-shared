@@ -12,7 +12,7 @@ import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
 import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
-import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
+import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion;
 import io.micronaut.configuration.kafka.annotation.ErrorStrategyValue;
 import io.micronaut.configuration.kafka.annotation.KafkaListener;
 import io.micronaut.configuration.kafka.annotation.OffsetStrategy;
@@ -100,7 +100,7 @@ class OffboardingOutcomeDeliveryTest {
         OffboardingOutcomeListener listener = new OffboardingOutcomeListener(
                 new AccountDeletionService(
                         mock(StartAccountDeletion.class),
-                        mock(DeleteAccount.class),
+                        new com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedAccount(mock(DeleteAccount.class)),
                         new OrchestrationRunner(unreachable, OrchestrationListener.NONE, messageId -> true),
                         new CompletePurge(sagas, mock(DeleteAccount.class), announcer, clock),
                         new CompensatePurge(sagas, users, announcer, clock),

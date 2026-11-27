@@ -9,7 +9,7 @@ import com.jrobertgardzinski.config.source.restart.RestartConfigPort;
 import com.jrobertgardzinski.persistence.SecuritySettingsTable;
 import com.jrobertgardzinski.security.usecase.passwordreset.PasswordResetNotifier;
 import com.jrobertgardzinski.security.orchestration.passwordreset.RequestPasswordReset;
-import com.jrobertgardzinski.security.usecase.settings.SetSetting;
+import com.jrobertgardzinski.security.orchestration.settings.SetSetting;
 import com.jrobertgardzinski.security.usecase.settings.SettingCatalog;
 import com.jrobertgardzinski.security.usecase.settings.SettingsRepository;
 import com.jrobertgardzinski.email.config.BlockedDomains;
@@ -51,26 +51,25 @@ import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.domain.vo.AccessTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
-import com.jrobertgardzinski.security.usecase.authentication.Authentication;
-import com.jrobertgardzinski.security.usecase.authentication.AuthenticationFactory;
+import com.jrobertgardzinski.security.orchestration.authentication.Authentication;
 import com.jrobertgardzinski.security.usecase.authentication.BlockDurationPolicy;
 import com.jrobertgardzinski.security.usecase.authentication.RandomBlockDurationPolicy;
-import com.jrobertgardzinski.security.usecase.authorization.Authorize;
-import com.jrobertgardzinski.security.usecase.registration.Register;
+import com.jrobertgardzinski.security.orchestration.authorization.Authorize;
+import com.jrobertgardzinski.security.orchestration.registration.Register;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
-import com.jrobertgardzinski.security.usecase.session.ListActiveSessions;
-import com.jrobertgardzinski.security.usecase.session.Logout;
-import com.jrobertgardzinski.security.usecase.session.RefreshSession;
-import com.jrobertgardzinski.security.usecase.session.RevokeAllSessions;
-import com.jrobertgardzinski.security.usecase.account.ChangePassword;
-import com.jrobertgardzinski.security.usecase.account.ConfirmEmailChange;
+import com.jrobertgardzinski.security.orchestration.session.ListActiveSessions;
+import com.jrobertgardzinski.security.orchestration.session.Logout;
+import com.jrobertgardzinski.security.orchestration.session.RefreshSession;
+import com.jrobertgardzinski.security.orchestration.session.RevokeAllSessions;
+import com.jrobertgardzinski.security.orchestration.account.ChangePassword;
+import com.jrobertgardzinski.security.orchestration.account.ConfirmEmailChange;
 import com.jrobertgardzinski.security.usecase.account.ContentPurge;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
-import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
-import com.jrobertgardzinski.security.usecase.account.RequestEmailChange;
-import com.jrobertgardzinski.security.usecase.passwordreset.ResetPassword;
-import com.jrobertgardzinski.security.usecase.verification.RequestEmailVerification;
-import com.jrobertgardzinski.security.usecase.verification.VerifyEmail;
+import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion;
+import com.jrobertgardzinski.security.orchestration.account.RequestEmailChange;
+import com.jrobertgardzinski.security.orchestration.passwordreset.ResetPassword;
+import com.jrobertgardzinski.security.orchestration.verification.RequestEmailVerification;
+import com.jrobertgardzinski.security.orchestration.verification.VerifyEmail;
 import io.micronaut.context.annotation.Context;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.context.annotation.Factory;
@@ -167,10 +166,17 @@ public class BeanFactory {
     }
 
     @Singleton
-    SetSetting setSetting(SettingCatalog catalogue, SettingsRepository store,
+    com.jrobertgardzinski.security.usecase.settings.StoreSetting storeSetting(
+            SettingCatalog catalogue,
+            SettingsRepository store) {
+        return new com.jrobertgardzinski.security.usecase.settings.StoreSetting(catalogue, store);
+    }
+
+    @Singleton
+    SetSetting setSetting(com.jrobertgardzinski.security.usecase.settings.StoreSetting storeSetting,
                           RequireRole requireRole,
                           com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation) {
-        return new SetSetting(catalogue, store, requireRole, sessionElevation);
+        return new SetSetting(storeSetting, requireRole, sessionElevation);
     }
 
     /**
@@ -250,53 +256,64 @@ public class BeanFactory {
 
     @Singleton
     Register register(UserRepository userRepository, AdmitEmail admitEmail, CreatePasswordHash createPasswordHash,
-                      RequestEmailVerification requestEmailVerification,
+                      com.jrobertgardzinski.security.usecase.verification.StartEmailVerification startEmailVerification,
                       com.jrobertgardzinski.security.usecase.registration.RegistrationNoticeNotifier registrationNoticeNotifier,
                       @Named("registration") SourceThrottle throttle) {
         return new Register(userRepository, admitEmail, createPasswordHash,
-                requestEmailVerification, registrationNoticeNotifier, throttle);
+                startEmailVerification, registrationNoticeNotifier, throttle);
     }
 
     // ---- the application layer: one bean per service, nothing decided here ----
 
     @Singleton
     com.jrobertgardzinski.security.application.registration.RegistrationService registrationService(
+            OrchestrationRunner runner,
             Register register) {
-        return new com.jrobertgardzinski.security.application.registration.RegistrationService(register);
+        return new com.jrobertgardzinski.security.application.registration.RegistrationService(runner, register);
     }
 
     @Singleton
     com.jrobertgardzinski.security.application.authentication.AuthenticationService authenticationService(
+            OrchestrationRunner runner,
             Authentication authentication,
-            com.jrobertgardzinski.security.usecase.authentication.ContinueAuthentication continueAuthentication) {
+            com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication continueAuthentication) {
         return new com.jrobertgardzinski.security.application.authentication.AuthenticationService(
-                authentication, continueAuthentication);
+                runner, authentication, continueAuthentication);
     }
 
     @Singleton
     com.jrobertgardzinski.security.application.authorization.AuthorizationService authorizationService(
-            com.jrobertgardzinski.security.usecase.authorization.Authorize authorize,
-            com.jrobertgardzinski.security.usecase.mfa.MfaCompliance mfaCompliance) {
+            OrchestrationRunner runner,
+            com.jrobertgardzinski.security.orchestration.authorization.Authorize authorize,
+            com.jrobertgardzinski.security.orchestration.authorization.CheckMfaFloor checkMfaFloor) {
         return new com.jrobertgardzinski.security.application.authorization.AuthorizationService(
-                authorize, mfaCompliance);
+                runner, authorize, checkMfaFloor);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.orchestration.authorization.CheckMfaFloor checkMfaFloor(
+            com.jrobertgardzinski.security.usecase.mfa.MfaCompliance mfaCompliance) {
+        return new com.jrobertgardzinski.security.orchestration.authorization.CheckMfaFloor(mfaCompliance);
     }
 
     @Singleton
     com.jrobertgardzinski.security.application.session.SessionService sessionService(
+            OrchestrationRunner runner,
             RefreshSession refreshSession,
             Logout logout,
             ListActiveSessions listActiveSessions,
             RevokeAllSessions revokeAllSessions) {
         return new com.jrobertgardzinski.security.application.session.SessionService(
-                refreshSession, logout, listActiveSessions, revokeAllSessions);
+                runner, refreshSession, logout, listActiveSessions, revokeAllSessions);
     }
 
     @Singleton
     com.jrobertgardzinski.security.application.verification.VerificationService verificationService(
+            OrchestrationRunner runner,
             RequestEmailVerification requestEmailVerification,
             VerifyEmail verifyEmail) {
         return new com.jrobertgardzinski.security.application.verification.VerificationService(
-                requestEmailVerification, verifyEmail);
+                runner, requestEmailVerification, verifyEmail);
     }
 
     @Singleton
@@ -310,130 +327,145 @@ public class BeanFactory {
 
     @Singleton
     com.jrobertgardzinski.security.application.account.AccountService accountService(
+            OrchestrationRunner runner,
             ChangePassword changePassword,
             RequestEmailChange requestEmailChange,
             ConfirmEmailChange confirmEmailChange) {
         return new com.jrobertgardzinski.security.application.account.AccountService(
-                changePassword, requestEmailChange, confirmEmailChange);
+                runner, changePassword, requestEmailChange, confirmEmailChange);
     }
 
     @Singleton
     com.jrobertgardzinski.security.application.identity.IdentityService identityService(
-            com.jrobertgardzinski.security.usecase.identity.DescribeCaller describeCaller,
-            com.jrobertgardzinski.security.usecase.identity.DisplayNames displayNames) {
+            OrchestrationRunner runner,
+            com.jrobertgardzinski.security.orchestration.identity.DescribeCaller describeCaller,
+            com.jrobertgardzinski.security.orchestration.identity.DisplayNames displayNames) {
         return new com.jrobertgardzinski.security.application.identity.IdentityService(
-                describeCaller, displayNames);
+                runner, describeCaller, displayNames);
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.identity.DescribeCaller describeCaller(
+    com.jrobertgardzinski.security.orchestration.identity.DescribeCaller describeCaller(
             UserRepository userRepository,
             RequireRole requireRole,
             com.jrobertgardzinski.security.usecase.mfa.MfaCompliance mfaCompliance) {
-        return new com.jrobertgardzinski.security.usecase.identity.DescribeCaller(
+        return new com.jrobertgardzinski.security.orchestration.identity.DescribeCaller(
                 userRepository, requireRole, mfaCompliance);
     }
 
     @Singleton
     com.jrobertgardzinski.security.application.mfa.MfaService mfaService(
-            com.jrobertgardzinski.security.usecase.mfa.ListFactors listFactors,
-            com.jrobertgardzinski.security.usecase.mfa.EnrolFactor enrolFactor,
-            com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment confirmEnrolment,
-            com.jrobertgardzinski.security.usecase.mfa.RemoveFactor removeFactor,
-            com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes generateRecoveryCodes,
-            com.jrobertgardzinski.security.usecase.mfa.CountUnusedRecoveryCodes countUnusedRecoveryCodes) {
+            OrchestrationRunner runner,
+            com.jrobertgardzinski.security.orchestration.mfa.ListFactors listFactors,
+            com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor enrolFactor,
+            com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment confirmEnrolment,
+            com.jrobertgardzinski.security.orchestration.mfa.RemoveFactor removeFactor,
+            com.jrobertgardzinski.security.orchestration.mfa.GenerateRecoveryCodes generateRecoveryCodes,
+            com.jrobertgardzinski.security.orchestration.mfa.CountUnusedRecoveryCodes countUnusedRecoveryCodes) {
         return new com.jrobertgardzinski.security.application.mfa.MfaService(
-                listFactors, enrolFactor, confirmEnrolment, removeFactor,
+                runner, listFactors, enrolFactor, confirmEnrolment, removeFactor,
                 generateRecoveryCodes, countUnusedRecoveryCodes);
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.mfa.ListFactors listFactors(
+    com.jrobertgardzinski.security.orchestration.mfa.ListFactors listFactors(
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
             com.jrobertgardzinski.security.usecase.mfa.FactorRegistry factorRegistry) {
-        return new com.jrobertgardzinski.security.usecase.mfa.ListFactors(
+        return new com.jrobertgardzinski.security.orchestration.mfa.ListFactors(
                 enrolledFactorRepository, factorRegistry);
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.mfa.RemoveFactor removeFactor(
+    com.jrobertgardzinski.security.orchestration.mfa.RemoveFactor removeFactor(
             UserRepository userRepository,
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
             com.jrobertgardzinski.security.usecase.mfa.MfaCompliance mfaCompliance,
             com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation) {
-        return new com.jrobertgardzinski.security.usecase.mfa.RemoveFactor(
+        return new com.jrobertgardzinski.security.orchestration.mfa.RemoveFactor(
                 userRepository, enrolledFactorRepository, mfaCompliance, sessionElevation);
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.mfa.CountUnusedRecoveryCodes countUnusedRecoveryCodes(
+    com.jrobertgardzinski.security.orchestration.mfa.CountUnusedRecoveryCodes countUnusedRecoveryCodes(
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository) {
-        return new com.jrobertgardzinski.security.usecase.mfa.CountUnusedRecoveryCodes(
+        return new com.jrobertgardzinski.security.orchestration.mfa.CountUnusedRecoveryCodes(
                 enrolledFactorRepository);
     }
 
     @Singleton
     com.jrobertgardzinski.security.application.mfa.StepUpService stepUpService(
-            com.jrobertgardzinski.security.usecase.mfa.StepUp stepUp,
-            com.jrobertgardzinski.security.usecase.mfa.ContinueStepUp continueStepUp) {
+            OrchestrationRunner runner,
+            com.jrobertgardzinski.security.orchestration.mfa.StepUp stepUp,
+            com.jrobertgardzinski.security.orchestration.mfa.ContinueStepUp continueStepUp) {
         return new com.jrobertgardzinski.security.application.mfa.StepUpService(
-                stepUp, continueStepUp);
+                runner, stepUp, continueStepUp);
     }
 
     @Singleton
     com.jrobertgardzinski.security.application.admin.AdminService adminService(
-            com.jrobertgardzinski.security.usecase.mfa.ResetFactors resetFactors,
-            com.jrobertgardzinski.security.usecase.roles.SetUserRoles setUserRoles,
-            com.jrobertgardzinski.security.usecase.settings.ListSettings listSettings,
+            OrchestrationRunner runner,
+            com.jrobertgardzinski.security.orchestration.mfa.ResetFactors resetFactors,
+            com.jrobertgardzinski.security.orchestration.roles.SetUserRoles setUserRoles,
+            com.jrobertgardzinski.security.orchestration.settings.ListSettings listSettings,
+            com.jrobertgardzinski.security.orchestration.settings.ListPasswordPolicy listPasswordPolicy,
             SetSetting setSetting,
-            com.jrobertgardzinski.security.usecase.settings.SetPasswordMinLength setPasswordMinLength) {
+            com.jrobertgardzinski.security.orchestration.settings.SetPasswordMinLength setPasswordMinLength) {
         return new com.jrobertgardzinski.security.application.admin.AdminService(
-                resetFactors, setUserRoles, listSettings, setSetting, setPasswordMinLength);
+                runner, resetFactors, setUserRoles, listSettings, listPasswordPolicy, setSetting,
+                setPasswordMinLength);
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.mfa.ResetFactors resetFactors(
+    com.jrobertgardzinski.security.orchestration.mfa.ResetFactors resetFactors(
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
             RequireRole requireRole,
             com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation) {
-        return new com.jrobertgardzinski.security.usecase.mfa.ResetFactors(
+        return new com.jrobertgardzinski.security.orchestration.mfa.ResetFactors(
                 enrolledFactorRepository, requireRole, sessionElevation);
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.settings.ListSettings listSettings(
+    com.jrobertgardzinski.security.orchestration.settings.ListSettings listSettings(
             Configuration configuration,
             RequireRole requireRole) {
-        return new com.jrobertgardzinski.security.usecase.settings.ListSettings(configuration, requireRole);
+        return new com.jrobertgardzinski.security.orchestration.settings.ListSettings(configuration, requireRole);
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.settings.SetPasswordMinLength setPasswordMinLength(
-            SetSetting setSetting,
+    com.jrobertgardzinski.security.orchestration.settings.ListPasswordPolicy listPasswordPolicy(
+            Configuration configuration,
+            RequireRole requireRole) {
+        return new com.jrobertgardzinski.security.orchestration.settings.ListPasswordPolicy(configuration, requireRole);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.orchestration.settings.SetPasswordMinLength setPasswordMinLength(
+            com.jrobertgardzinski.security.usecase.settings.StoreSetting storeSetting,
             RequireRole requireRole,
             com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation) {
-        return new com.jrobertgardzinski.security.usecase.settings.SetPasswordMinLength(
-                setSetting, requireRole, sessionElevation);
+        return new com.jrobertgardzinski.security.orchestration.settings.SetPasswordMinLength(
+                storeSetting, requireRole, sessionElevation);
     }
 
     @Singleton
     com.jrobertgardzinski.security.application.account.AccountDeletionService accountDeletionService(
-            com.jrobertgardzinski.security.usecase.account.StartAccountDeletion startAccountDeletion,
-            DeleteAccount deleteAccount,
+            com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion startAccountDeletion,
+            com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedAccount deleteNeverVerifiedAccount,
             OrchestrationRunner runner,
             com.jrobertgardzinski.security.orchestration.account.CompletePurge completePurge,
             com.jrobertgardzinski.security.orchestration.account.CompensatePurge compensatePurge,
             com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges compensateOverduePurges) {
         return new com.jrobertgardzinski.security.application.account.AccountDeletionService(
-                startAccountDeletion, deleteAccount, runner,
+                startAccountDeletion, deleteNeverVerifiedAccount, runner,
                 completePurge, compensatePurge, compensateOverduePurges);
     }
 
     @Singleton
     com.jrobertgardzinski.security.application.federation.FederationService federationService(
-            com.jrobertgardzinski.security.usecase.federation.FederatedSignIn federatedSignIn) {
+            OrchestrationRunner runner,
+            com.jrobertgardzinski.security.orchestration.federation.FederatedSignIn federatedSignIn) {
         return new com.jrobertgardzinski.security.application.federation.FederationService(
-                federatedSignIn);
+                runner, federatedSignIn);
     }
 
     /**
@@ -485,10 +517,10 @@ public class BeanFactory {
     // per-source window is what caps that loop; it is deliberately generous, because an address is
     // not a person, and it is the same window for /authenticate and /authenticate/factor.
     @Singleton
-    com.jrobertgardzinski.security.usecase.identity.DisplayNames displayNames(
+    com.jrobertgardzinski.security.orchestration.identity.DisplayNames displayNames(
             com.jrobertgardzinski.security.domain.repository.UserRepository users,
             @Named("display-names") SourceThrottle displayNamesThrottle) {
-        return new com.jrobertgardzinski.security.usecase.identity.DisplayNames(users, displayNamesThrottle);
+        return new com.jrobertgardzinski.security.orchestration.identity.DisplayNames(users, displayNamesThrottle);
     }
 
     // the display-name lookup is anonymous and cheap, but it is a way to enumerate which ids exist;
@@ -525,12 +557,12 @@ public class BeanFactory {
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.roles.SetUserRoles setUserRoles(
+    com.jrobertgardzinski.security.orchestration.roles.SetUserRoles setUserRoles(
             UserRepository userRepository,
             com.jrobertgardzinski.security.usecase.roles.BootstrapAdmins bootstrapAdmins,
             RequireRole requireRole,
             com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation) {
-        return new com.jrobertgardzinski.security.usecase.roles.SetUserRoles(
+        return new com.jrobertgardzinski.security.orchestration.roles.SetUserRoles(
                 userRepository, bootstrapAdmins, requireRole, sessionElevation);
     }
 
@@ -681,20 +713,20 @@ public class BeanFactory {
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.mfa.EnrolFactor enrolFactor(
+    com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor enrolFactor(
             com.jrobertgardzinski.security.usecase.mfa.FactorRegistry factorRegistry,
             com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeStore enrolmentChallengeStore,
             com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation) {
-        return new com.jrobertgardzinski.security.usecase.mfa.EnrolFactor(
+        return new com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor(
                 factorRegistry, enrolmentChallengeStore, sessionElevation);
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment confirmEnrolment(
+    com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment confirmEnrolment(
             com.jrobertgardzinski.security.usecase.mfa.FactorRegistry factorRegistry,
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
             com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeStore enrolmentChallengeStore) {
-        return new com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment(
+        return new com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment(
                 factorRegistry, enrolledFactorRepository, enrolmentChallengeStore);
     }
 
@@ -720,49 +752,93 @@ public class BeanFactory {
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes generateRecoveryCodes(
+    com.jrobertgardzinski.security.usecase.mfa.MintRecoveryCodes mintRecoveryCodes(
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
             com.jrobertgardzinski.security.usecase.mfa.RecoveryCodeHasher recoveryCodeHasher,
-            com.jrobertgardzinski.security.config.mfa.RecoveryCodeConfig recoveryCodeConfig,
-            com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation) {
-        return new com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes(
-                enrolledFactorRepository, recoveryCodeHasher, recoveryCodeConfig, sessionElevation);
+            com.jrobertgardzinski.security.config.mfa.RecoveryCodeConfig recoveryCodeConfig) {
+        return new com.jrobertgardzinski.security.usecase.mfa.MintRecoveryCodes(
+                enrolledFactorRepository, recoveryCodeHasher, recoveryCodeConfig);
     }
 
-    /** Start and continue: assembled together so a sign-in begun by one is completed by the other. */
     @Singleton
-    AuthenticationFactory.AuthenticationUseCases authenticationUseCases(
+    com.jrobertgardzinski.security.orchestration.mfa.GenerateRecoveryCodes generateRecoveryCodes(
+            com.jrobertgardzinski.security.usecase.mfa.MintRecoveryCodes mintRecoveryCodes,
+            com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation) {
+        return new com.jrobertgardzinski.security.orchestration.mfa.GenerateRecoveryCodes(
+                mintRecoveryCodes, sessionElevation);
+    }
+
+    // ---- sign-in: the steps both halves share, then the two scenarios ----
+
+    @Singleton
+    com.jrobertgardzinski.security.usecase.authentication.GenerateSession generateSession(
+            SessionRepository sessionRepository,
+            Clock clock,
+            SessionTokensConfig sessionTokensConfig,
+            AccessTokenMintPort accessTokenMint) {
+        return new com.jrobertgardzinski.security.usecase.authentication.GenerateSession(sessionRepository, clock, sessionTokensConfig, accessTokenMint);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.usecase.authentication.UpdateBruteForceRecords updateBruteForceRecords(
+            RejectedAuthenticationRepository rejectedAuthenticationRepository,
+            Clock clock) {
+        return new com.jrobertgardzinski.security.usecase.authentication.UpdateBruteForceRecords(rejectedAuthenticationRepository, clock);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.usecase.authentication.RequireVerifiedEmail requireVerifiedEmail(UserRepository userRepository) {
+        return new com.jrobertgardzinski.security.usecase.authentication.RequireVerifiedEmail(userRepository);
+    }
+
+    @Singleton
+    Authentication authentication(
             UserRepository userRepository,
             RejectedAuthenticationRepository rejectedAuthenticationRepository,
             AuthenticationBlockRepository authenticationBlockRepository,
-            SessionRepository sessionRepository,
             com.jrobertgardzinski.security.usecase.password.VerifyPassword verifyPassword,
             BruteForceConfig bruteForceConfig,
-            SessionTokensConfig sessionTokensConfig,
             Clock clock,
             BlockDurationPolicy blockDurationPolicy,
-            AccessTokenMintPort accessTokenMint,
+            com.jrobertgardzinski.security.usecase.authentication.RequireVerifiedEmail requireVerifiedEmail,
+            com.jrobertgardzinski.security.usecase.authentication.GenerateSession generateSession,
+            com.jrobertgardzinski.security.usecase.authentication.UpdateBruteForceRecords updateBruteForceRecords,
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
-            com.jrobertgardzinski.security.usecase.mfa.MfaChain mfaChain,
-            com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationStore pendingAuthenticationStore,
             com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain openMfaChain,
             @Named("authentication") SourceThrottle throttle) {
-        return AuthenticationFactory.assemble(
-                userRepository, rejectedAuthenticationRepository,
-                authenticationBlockRepository, sessionRepository, verifyPassword,
-                bruteForceConfig, sessionTokensConfig, clock, blockDurationPolicy, accessTokenMint,
-                enrolledFactorRepository, mfaChain, pendingAuthenticationStore, openMfaChain, throttle);
+        return new Authentication(
+                new com.jrobertgardzinski.security.usecase.authentication.BruteForceGuard(
+                        rejectedAuthenticationRepository, authenticationBlockRepository,
+                        clock, bruteForceConfig, blockDurationPolicy),
+                verifyPassword,
+                userRepository,
+                requireVerifiedEmail,
+                generateSession,
+                // no block repository here: a success clears this pair's failures and never a
+                // placed block, which would hand the amnesty straight back
+                new com.jrobertgardzinski.security.usecase.authentication.CleanBruteForceRecords(rejectedAuthenticationRepository),
+                updateBruteForceRecords,
+                enrolledFactorRepository,
+                openMfaChain,
+                throttle);
     }
 
     @Singleton
-    Authentication authentication(AuthenticationFactory.AuthenticationUseCases useCases) {
-        return useCases.authentication();
-    }
-
-    @Singleton
-    com.jrobertgardzinski.security.usecase.authentication.ContinueAuthentication continueAuthentication(
-            AuthenticationFactory.AuthenticationUseCases useCases) {
-        return useCases.continueAuthentication();
+    com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication continueAuthentication(
+            UserRepository userRepository,
+            com.jrobertgardzinski.security.usecase.mfa.MfaChain mfaChain,
+            com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationStore pendingAuthenticationStore,
+            Clock clock,
+            com.jrobertgardzinski.security.usecase.authentication.RequireVerifiedEmail requireVerifiedEmail,
+            com.jrobertgardzinski.security.usecase.authentication.GenerateSession generateSession,
+            com.jrobertgardzinski.security.usecase.authentication.UpdateBruteForceRecords updateBruteForceRecords,
+            @Named("authentication") SourceThrottle throttle) {
+        return new com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication(
+                new com.jrobertgardzinski.security.usecase.mfa.PresentProof(mfaChain, pendingAuthenticationStore, clock),
+                generateSession,
+                new com.jrobertgardzinski.security.usecase.authentication.AccountStillSignsIn(userRepository, requireVerifiedEmail),
+                updateBruteForceRecords,
+                throttle);
     }
 
     @Singleton
@@ -811,11 +887,18 @@ public class BeanFactory {
     }
 
     @Singleton
+    com.jrobertgardzinski.security.usecase.verification.StartEmailVerification startEmailVerification(
+            UserRepository userRepository,
+            EmailVerificationNotifier notifier) {
+        return new com.jrobertgardzinski.security.usecase.verification.StartEmailVerification(userRepository, notifier);
+    }
+
+    @Singleton
     RequestEmailVerification requestEmailVerification(
             UserRepository userRepository,
-            EmailVerificationNotifier notifier,
+            com.jrobertgardzinski.security.usecase.verification.StartEmailVerification startEmailVerification,
             @Named("verification") SourceThrottle throttle) {
-        return new RequestEmailVerification(userRepository, notifier, throttle);
+        return new RequestEmailVerification(userRepository, startEmailVerification, throttle);
     }
 
     @Singleton
@@ -876,7 +959,7 @@ public class BeanFactory {
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.mfa.StepUp stepUp(
+    com.jrobertgardzinski.security.orchestration.mfa.StepUp stepUp(
             com.jrobertgardzinski.security.config.mfa.StepUpPolicy stepUpPolicy,
             com.jrobertgardzinski.security.usecase.password.VerifyPassword verifyPassword,
             UserRepository userRepository,
@@ -885,19 +968,19 @@ public class BeanFactory {
             com.jrobertgardzinski.security.usecase.mfa.StepUpStore stepUpStore,
             com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation,
             @Named("step-up") SourceThrottle throttle) {
-        return new com.jrobertgardzinski.security.usecase.mfa.StepUp(
+        return new com.jrobertgardzinski.security.orchestration.mfa.StepUp(
                 stepUpPolicy, verifyPassword, userRepository, enrolledFactors,
                 mfaChain, stepUpStore, sessionElevation, throttle);
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.mfa.ContinueStepUp continueStepUp(
+    com.jrobertgardzinski.security.orchestration.mfa.ContinueStepUp continueStepUp(
             com.jrobertgardzinski.security.usecase.mfa.MfaChain mfaChain,
             com.jrobertgardzinski.security.usecase.mfa.StepUpStore stepUpStore,
             com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation,
             @Named("step-up") SourceThrottle throttle,
             Clock clock) {
-        return new com.jrobertgardzinski.security.usecase.mfa.ContinueStepUp(
+        return new com.jrobertgardzinski.security.orchestration.mfa.ContinueStepUp(
                 new com.jrobertgardzinski.security.usecase.mfa.PresentProof(mfaChain, stepUpStore.chains(), clock),
                 stepUpStore, sessionElevation, throttle);
     }
@@ -977,7 +1060,13 @@ public class BeanFactory {
     }
 
     @Singleton
-    com.jrobertgardzinski.security.usecase.federation.FederatedSignIn federatedSignIn(
+    com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedAccount deleteNeverVerifiedAccount(
+            DeleteAccount deleteAccount) {
+        return new com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedAccount(deleteAccount);
+    }
+
+    @Singleton
+    com.jrobertgardzinski.security.orchestration.federation.FederatedSignIn federatedSignIn(
             UserRepository userRepository,
             SessionRepository sessionRepository,
             HashAlgorithmPort hashAlgorithm,
@@ -986,7 +1075,7 @@ public class BeanFactory {
             AccessTokenMintPort accessTokenMint,
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactors,
             com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain openMfaChain) {
-        return new com.jrobertgardzinski.security.usecase.federation.FederatedSignIn(
+        return new com.jrobertgardzinski.security.orchestration.federation.FederatedSignIn(
                 userRepository,
                 sessionRepository, hashAlgorithm, sessionTokensConfig, clock, accessTokenMint,
                 enrolledFactors, openMfaChain);

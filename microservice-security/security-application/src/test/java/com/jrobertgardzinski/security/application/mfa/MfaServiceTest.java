@@ -1,5 +1,8 @@
 package com.jrobertgardzinski.security.application.mfa;
 
+import com.jrobertgardzinski.security.usecase.mfa.MintRecoveryCodes;
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
@@ -17,14 +20,14 @@ import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
-import com.jrobertgardzinski.security.usecase.mfa.ConfirmEnrolment;
-import com.jrobertgardzinski.security.usecase.mfa.EnrolFactor;
+import com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment;
+import com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
 import com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore;
-import com.jrobertgardzinski.security.usecase.mfa.GenerateRecoveryCodes;
-import com.jrobertgardzinski.security.usecase.mfa.RemoveFactor;
-import com.jrobertgardzinski.security.usecase.mfa.ListFactors;
-import com.jrobertgardzinski.security.usecase.mfa.CountUnusedRecoveryCodes;
+import com.jrobertgardzinski.security.orchestration.mfa.GenerateRecoveryCodes;
+import com.jrobertgardzinski.security.orchestration.mfa.RemoveFactor;
+import com.jrobertgardzinski.security.orchestration.mfa.ListFactors;
+import com.jrobertgardzinski.security.orchestration.mfa.CountUnusedRecoveryCodes;
 import com.jrobertgardzinski.security.usecase.mfa.MfaCompliance;
 import com.jrobertgardzinski.security.usecase.mfa.TotpFactor;
 import org.junit.jupiter.api.Test;
@@ -65,6 +68,7 @@ class MfaServiceTest {
     private final FakeEnrolmentChallengeStore enrolmentStore = new FakeEnrolmentChallengeStore();
 
     private final MfaService service = new MfaService(
+            new OrchestrationRunner(new FakeTransactions()),
             new ListFactors(enrolledFactors, registry),
             new EnrolFactor(registry, enrolmentStore, elevations),
             new ConfirmEnrolment(registry, enrolledFactors, enrolmentStore),
@@ -73,7 +77,8 @@ class MfaServiceTest {
                     new MfaCompliance(enrolledFactors, users, MfaPolicy.withDefaults(), Set.of()),
                     elevations),
             new GenerateRecoveryCodes(
-                    enrolledFactors, raw -> "hash:" + raw, RecoveryCodeConfig.withDefaults(), elevations),
+                    new MintRecoveryCodes(enrolledFactors, raw -> "hash:" + raw, RecoveryCodeConfig.withDefaults()),
+                    elevations),
             new CountUnusedRecoveryCodes(enrolledFactors));
 
     private void theOwnerExists() {

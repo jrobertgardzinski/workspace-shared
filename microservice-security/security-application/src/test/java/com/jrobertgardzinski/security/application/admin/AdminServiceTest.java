@@ -1,9 +1,13 @@
 package com.jrobertgardzinski.security.application.admin;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.config.LiveKey;
-import com.jrobertgardzinski.security.usecase.settings.SetPasswordMinLength;
-import com.jrobertgardzinski.security.usecase.settings.ListSettings;
-import com.jrobertgardzinski.security.usecase.mfa.ResetFactors;
+import com.jrobertgardzinski.security.orchestration.settings.SetPasswordMinLength;
+import com.jrobertgardzinski.security.orchestration.settings.ListPasswordPolicy;
+import com.jrobertgardzinski.security.orchestration.settings.ListSettings;
+import com.jrobertgardzinski.security.usecase.settings.StoreSetting;
+import com.jrobertgardzinski.security.orchestration.mfa.ResetFactors;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.config.Configuration;
 import com.jrobertgardzinski.email.domain.Email;
@@ -22,8 +26,8 @@ import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.security.usecase.roles.BootstrapAdmins;
 import com.jrobertgardzinski.security.usecase.roles.RequireRole;
-import com.jrobertgardzinski.security.usecase.roles.SetUserRoles;
-import com.jrobertgardzinski.security.usecase.settings.SetSetting;
+import com.jrobertgardzinski.security.orchestration.roles.SetUserRoles;
+import com.jrobertgardzinski.security.orchestration.settings.SetSetting;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -67,13 +71,15 @@ class AdminServiceTest {
         RequireRole requireRole = new RequireRole(
                 bootstrapAdmins,
                 email -> users.findBy(email).map(User::roles).orElse(Set.of()));
-        SetSetting setSetting = new SetSetting(configuration::liveKey, rows::put, requireRole, elevations);
+        StoreSetting storeSetting = new StoreSetting(configuration::liveKey, rows::put);
         return new AdminService(
+                new OrchestrationRunner(new FakeTransactions()),
                 new ResetFactors(enrolledFactors, requireRole, elevations),
                 new SetUserRoles(users, bootstrapAdmins, requireRole, elevations),
                 new ListSettings(configuration, requireRole),
-                setSetting,
-                new SetPasswordMinLength(setSetting, requireRole, elevations));
+                new ListPasswordPolicy(configuration, requireRole),
+                new SetSetting(storeSetting, requireRole, elevations),
+                new SetPasswordMinLength(storeSetting, requireRole, elevations));
     }
 
     private void anAccountOf(String email) {
@@ -114,7 +120,7 @@ class AdminServiceTest {
                 ListSettings.Result.NotAnAdmin.class,
                 service.settings(SOMEBODY));
         assertInstanceOf(
-                ListSettings.Result.NotAnAdmin.class,
+                ListPasswordPolicy.Result.NotAnAdmin.class,
                 service.passwordPolicy(SOMEBODY));
         assertInstanceOf(
                 SetSetting.Result.NotAnAdmin.class,
@@ -277,8 +283,8 @@ class AdminServiceTest {
         configuration.liveOver(SpecialChars.DEFAULT);
         configuration.liveOver(MinLength.DEFAULT);
 
-        ListSettings.Result.Settings policy = assertInstanceOf(
-                ListSettings.Result.Settings.class,
+        ListPasswordPolicy.Result.Settings policy = assertInstanceOf(
+                ListPasswordPolicy.Result.Settings.class,
                 service.passwordPolicy(ADMIN));
 
         assertEquals(

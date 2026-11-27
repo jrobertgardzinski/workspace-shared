@@ -36,20 +36,20 @@ class StepUpCoverageTest {
     private static final List<Path> CONTROLLERS = List.of(Path.of("src/main/java/com/jrobertgardzinski"));
 
     /**
-     * Where the application services and the use cases live. No controller spends the elevation
-     * itself: it hands its work to a bridge service, the service hands it to a use case, and the
-     * use case spends the elevation and answers {@code StepUpRequired} when there was none to
-     * spend. So the gate is looked for behind the controller, in the services it imports and in
-     * the use cases those import, and the controller is asked only to render the refusal.
+     * Where the application services and the scenarios live. No controller spends the elevation
+     * itself: it hands its work to a bridge service, the service hands a scenario to the runner,
+     * and the scenario spends the elevation and answers {@code StepUpRequired} when there was none
+     * to spend. So the gate is looked for behind the controller, in the services it imports and in
+     * the scenarios those import, and the controller is asked only to render the refusal.
      */
     private static final Path APPLICATION = Path.of("../security-application/src/main/java");
-    private static final Path USECASE = Path.of("../security-usecase/src/main/java");
+    private static final Path ORCHESTRATION = Path.of("../security-orchestration/src/main/java");
 
     private static final java.util.regex.Pattern APPLICATION_SERVICE_IMPORT = java.util.regex.Pattern.compile(
             "import (com\\.jrobertgardzinski\\.security\\.application\\.[\\w.]+Service);");
 
-    private static final java.util.regex.Pattern USECASE_IMPORT = java.util.regex.Pattern.compile(
-            "import (com\\.jrobertgardzinski\\.security\\.usecase\\.[\\w.]+);");
+    private static final java.util.regex.Pattern SCENARIO_IMPORT = java.util.regex.Pattern.compile(
+            "import (com\\.jrobertgardzinski\\.security\\.orchestration\\.[\\w.]+);");
 
     /**
      * Endpoints that must be behind a step-up, each with the durable access it would otherwise
@@ -127,7 +127,7 @@ class StepUpCoverageTest {
      * configures for nothing), and every such endpoint spends an action named from the catalogue -
      * the only way an action reaches the policy, so a string that is not in the catalogue cannot
      * quietly fall to the strictest requirement, or to none. "Spent" is the call itself,
-     * {@code sessionElevation.consume(accessToken, StepUpAction.X)}: an action that is merely
+     * {@code sessionElevation.consume(input.accessToken(), StepUpAction.X)}: an action that is merely
      * mentioned, in a refusal nobody can reach any more, does not count.
      */
     @Test
@@ -155,9 +155,9 @@ class StepUpCoverageTest {
                 "these endpoints step up without spending an action from the catalogue: " + unnamed);
     }
 
-    /** The call that spends a one-shot elevation for this action, as the use cases write it. */
+    /** The call that spends a one-shot elevation for this action, as the scenarios write it. */
     private static String spending(com.jrobertgardzinski.security.domain.vo.StepUpAction action) {
-        return "sessionElevation.consume(accessToken, StepUpAction." + action.name() + ")";
+        return "sessionElevation.consume(input.accessToken(), StepUpAction." + action.name() + ")";
     }
 
     private static String read(Path path) {
@@ -184,7 +184,7 @@ class StepUpCoverageTest {
                     .findFirst()
                     .orElseThrow(() -> new IllegalStateException("no such controller: " + controller));
             String text = Files.readString(source);
-            // the gate is behind the controller, in the use case its service fires: the use case
+            // the gate is behind the controller, in the scenario its service runs: the scenario
             // spends the elevation, and the controller must render the refusal, which an
             // exhaustive switch over the result forces it to
             return text.contains("StepUpRequired") && servicesOf(text).contains("sessionElevation.consume(");
@@ -195,7 +195,7 @@ class StepUpCoverageTest {
 
     /**
      * What stands behind this controller, concatenated: the sources of the application services it
-     * imports, and of the use cases those services import.
+     * imports, and of the scenarios those services import.
      */
     private static String servicesOf(String controllerSource) {
         StringBuilder behind = new StringBuilder();
@@ -203,9 +203,9 @@ class StepUpCoverageTest {
         while (service.find()) {
             String serviceSource = read(APPLICATION.resolve(service.group(1).replace('.', '/') + ".java"));
             behind.append(serviceSource);
-            java.util.regex.Matcher useCase = USECASE_IMPORT.matcher(serviceSource);
-            while (useCase.find()) {
-                Path source = USECASE.resolve(useCase.group(1).replace('.', '/') + ".java");
+            java.util.regex.Matcher scenario = SCENARIO_IMPORT.matcher(serviceSource);
+            while (scenario.find()) {
+                Path source = ORCHESTRATION.resolve(scenario.group(1).replace('.', '/') + ".java");
                 if (Files.exists(source)) {
                     behind.append(read(source));
                 }

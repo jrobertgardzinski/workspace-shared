@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.federation.FederationService;
-import com.jrobertgardzinski.security.usecase.federation.FederatedSignIn;
+import com.jrobertgardzinski.security.orchestration.federation.FederatedSignIn;
 import com.jrobertgardzinski.security.config.oauth.OauthProviderSettings;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.http.HttpRequest;
@@ -168,11 +168,10 @@ class OauthController {
     }
 
     /**
-     * The sign-in itself, apart from the dance that precedes it. THIS is the unit of work: a
-     * transaction must not be held open across a call to somebody else's server, so the mark is
-     * here and not on the callback.
+     * The sign-in itself, apart from the dance that precedes it. Its transaction is the
+     * {@code FederatedSignIn} scenario's own, opened by the runner once the provider has answered:
+     * none is held open across a call to somebody else's server.
      */
-    @InTransaction
     HttpResponse<?> signIn(HttpRequest<?> request, OauthFlowStore.PendingFlow flow, OidcClient.Asserted asserted) {
         // where the callback came from rides along: if a factor chain opens, its wrong proofs are
         // charged to this address against this account, exactly as after a password sign-in

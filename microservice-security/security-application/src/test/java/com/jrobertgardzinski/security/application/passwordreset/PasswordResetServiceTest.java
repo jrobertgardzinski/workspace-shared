@@ -13,7 +13,7 @@ import com.jrobertgardzinski.security.domain.repository.FakeMailedLinkRepository
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.orchestration.passwordreset.RequestPasswordReset;
-import com.jrobertgardzinski.security.usecase.passwordreset.ResetPassword;
+import com.jrobertgardzinski.security.orchestration.passwordreset.ResetPassword;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 import org.junit.jupiter.api.Test;
 

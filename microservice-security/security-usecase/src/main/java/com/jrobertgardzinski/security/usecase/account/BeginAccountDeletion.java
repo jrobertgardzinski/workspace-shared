@@ -20,7 +20,7 @@ import java.util.UUID;
  * {@code CompensatePurge} in security-orchestration), and so is the safety net for an outcome that
  * never comes ({@code CompensateOverduePurges}). The steps are joined by events, never by a call.
  *
- * <p>Called from {@link StartAccountDeletion} through {@link ContentPurge}, inside its transaction:
+ * <p>Called from {@code StartAccountDeletion} through {@link ContentPurge}, inside its transaction:
  * the lock, the saga row and the announcement commit together.
  *
  * <p>An identity-only deployment (no portal, for example security and the F1 game) does not wait

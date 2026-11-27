@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.infrastructure.persistence;
 
+import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.orchestration.Transactions;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.HashAlgorithmPort;
@@ -7,13 +8,12 @@ import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.RejectedAuthenticationRepository;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
-import com.jrobertgardzinski.security.domain.vo.AuthenticationRequest;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.AttemptedAccount;
 import com.jrobertgardzinski.security.domain.vo.LockoutSubject;
 import com.jrobertgardzinski.security.domain.vo.Source;
-import com.jrobertgardzinski.security.usecase.authentication.Authentication;
-import com.jrobertgardzinski.security.usecase.authentication.ContinueAuthentication;
+import com.jrobertgardzinski.security.orchestration.authentication.Authentication;
+import com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication;
 import io.micronaut.context.ApplicationContext;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -66,6 +66,8 @@ class BruteForceCountingTest {
                 "datasources.default.driver-class-name", "org.postgresql.Driver",
                 "datasources.default.dialect", "POSTGRES",
                 "flyway.datasources.default.enabled", true,
+                // the per-account count is under test, not the per-source window in front of it
+                "security.authentication.max-per-window", 0,
                 "security.brute.force.max.failures", MAX_FAILURES,
                 "security.brute.force.max.failures.per.source", MAX_FAILURES_PER_SOURCE));
     }
@@ -161,8 +163,8 @@ class BruteForceCountingTest {
         String ticket = ((Authentication.Result.MfaRequired) first).ticket();
 
         ContinueAuthentication chain = context.getBean(ContinueAuthentication.class);
-        Transactions transactions = context.getBean(Transactions.class);
-        transactions.inTransaction(() -> chain.execute(ticket, "000000"));
+        context.getBean(OrchestrationRunner.class).run(
+                chain, new ContinueAuthentication.Input(ticket, "000000", () -> source.ipAddress()));
 
         assertThat(context.getBean(RejectedAuthenticationRepository.class)
                 .countFailuresOnAccount(new LockoutSubject(source, AttemptedAccount.of(victim)),
@@ -175,9 +177,8 @@ class BruteForceCountingTest {
 
     private static Authentication.Result attempt(Source source, Email email, String password) {
         Authentication authentication = context.getBean(Authentication.class);
-        Transactions transactions = context.getBean(Transactions.class);
-        return transactions.inTransaction(() -> authentication.execute(
-                new AuthenticationRequest(source, email, PlaintextPassword.of(password))));
+        return context.getBean(OrchestrationRunner.class).run(authentication, new Authentication.Input(
+                () -> source, () -> email, () -> PlaintextPassword.of(password)));
     }
 
     /** A real, verified account with a known password — so a WRONG one is the only thing refused. */

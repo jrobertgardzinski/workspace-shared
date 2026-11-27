@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.authentication.AuthenticationService;
-import com.jrobertgardzinski.security.usecase.authentication.ContinueAuthentication;
+import com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -39,7 +39,6 @@ class AuthFactorController {
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<Map<String, Object>> submit(HttpRequest<?> request, @Body Map<String, String> body) {
         String ticket = JsonBody.text(body, "mfaTicket");
         ContinueAuthentication.Result result = authenticationService.presentFactor(

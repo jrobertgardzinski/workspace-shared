@@ -1,5 +1,6 @@
 package com.jrobertgardzinski.security.usecase.mfa;
 
+import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.email.domain.Email;
 
@@ -67,5 +68,15 @@ public interface StepUpStore {
                 store.close(ticket);
             }
         };
+    }
+
+    /**
+     * The window a caller's step-up attempts are counted in, shared by both steps of the chain. A
+     * caller who has just re-proved themselves is forgiven it: the same rule the brute-force guard
+     * follows on a correct password. Without that, a window spent on SUCCESSFUL elevations is the
+     * tightest limit in the service, and it lands on the person doing exactly what they should.
+     */
+    static String windowOf(Caller caller) {
+        return "caller:" + caller.email().value();
     }
 }

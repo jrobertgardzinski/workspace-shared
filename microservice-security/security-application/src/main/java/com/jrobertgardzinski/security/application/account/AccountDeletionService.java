@@ -7,8 +7,8 @@ import com.jrobertgardzinski.security.domain.vo.PurgeChoices;
 import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
 import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
 import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
-import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
-import com.jrobertgardzinski.security.usecase.account.StartAccountDeletion;
+import com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedAccount;
+import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion;
 
 import java.util.Map;
 import java.util.UUID;
@@ -27,7 +27,7 @@ import java.util.UUID;
 public final class AccountDeletionService {
 
     private final StartAccountDeletion startAccountDeletion;
-    private final DeleteAccount deleteAccount;
+    private final DeleteNeverVerifiedAccount deleteNeverVerifiedAccount;
     private final OrchestrationRunner runner;
     private final CompletePurge completePurge;
     private final CompensatePurge compensatePurge;
@@ -35,13 +35,13 @@ public final class AccountDeletionService {
 
     public AccountDeletionService(
                     StartAccountDeletion startAccountDeletion,
-                    DeleteAccount deleteAccount,
+                    DeleteNeverVerifiedAccount deleteNeverVerifiedAccount,
                     OrchestrationRunner runner,
                     CompletePurge completePurge,
                     CompensatePurge compensatePurge,
                     CompensateOverduePurges compensateOverduePurges) {
         this.startAccountDeletion = startAccountDeletion;
-        this.deleteAccount = deleteAccount;
+        this.deleteNeverVerifiedAccount = deleteNeverVerifiedAccount;
         this.runner = runner;
         this.completePurge = completePurge;
         this.compensatePurge = compensatePurge;
@@ -59,12 +59,14 @@ public final class AccountDeletionService {
                     String userEmail,
                     Map<String, String> purge) {
 
-        return startAccountDeletion.execute(
-                new Caller(
-                        Email.of(callerEmail)),
-                accessToken,
-                () -> Email.of(userEmail),
-                () -> PurgeChoices.of(purge));
+        return runner.run(
+                startAccountDeletion,
+                new StartAccountDeletion.Input(
+                        new Caller(
+                                Email.of(callerEmail)),
+                        accessToken,
+                        () -> Email.of(userEmail),
+                        () -> PurgeChoices.of(purge)));
     }
 
     /**
@@ -127,14 +129,12 @@ public final class AccountDeletionService {
                 null);
     }
 
-    /**
-     * An account whose address was never verified is deleted outright: it could never sign in, so
-     * it has posted nothing and there is no content to wait for. The address comes from the
-     * accounts themselves, so one the domain cannot build is a broken row, not a refusal.
-     */
-    public void deleteNeverVerified(String email) {
+    /** The clock's sweep found an account whose address was never verified: it goes outright. */
+    public DeleteNeverVerifiedAccount.Result deleteNeverVerified(String email) {
 
-        deleteAccount.execute(
-                Email.of(email));
+        return runner.run(
+                deleteNeverVerifiedAccount,
+                new DeleteNeverVerifiedAccount.Input(
+                        () -> Email.of(email)));
     }
 }

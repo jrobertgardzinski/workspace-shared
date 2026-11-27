@@ -2,7 +2,7 @@ package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.application.passwordreset.PasswordResetService;
 import com.jrobertgardzinski.security.orchestration.passwordreset.RequestPasswordReset;
-import com.jrobertgardzinski.security.usecase.passwordreset.ResetPassword;
+import com.jrobertgardzinski.security.orchestration.passwordreset.ResetPassword;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -35,7 +35,6 @@ class PasswordResetController {
         this.clientIpResolver = clientIpResolver;
     }
 
-    // no @InTransaction: RequestPasswordReset is an AllOrNothing, so the runner opens its transaction
     @Post(value = "/request", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     HttpResponse<?> request(HttpRequest<?> httpRequest, @Body Map<String, Object> body) {
         RequestPasswordReset.Result result = passwordResetService.requestLink(
@@ -61,7 +60,6 @@ class PasswordResetController {
     }
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
-    @InTransaction
     HttpResponse<?> reset(@Body Map<String, Object> body) {
         ResetPassword.Result result = passwordResetService.reset(
                 JsonBody.text(body, "token"),

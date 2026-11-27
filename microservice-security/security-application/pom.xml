@@ -15,8 +15,12 @@
             <artifactId>security-domain</artifactId>
         </dependency>
         <dependency>
+            <!-- test scope on purpose: a service hands scenarios to the runner and never calls a
+                 use case itself, and this scope is what holds that (main does not compile against
+                 the layer it must not skip to); the tests build the scenarios out of use cases -->
             <groupId>com.jrobertgardzinski</groupId>
             <artifactId>security-usecase</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>com.jrobertgardzinski</groupId>
