@@ -1,14 +1,27 @@
 package com.jrobertgardzinski.security.usecase.mfa;
 
-import java.util.Map;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.InMemoryTable;
+
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
-/** In-memory pending-authentication store for the application-level scenarios. */
+/**
+ * In-memory pending-authentication store for the application-level scenarios.
+ *
+ * <p>It rolls back with the database it is given: its rows lie in an {@link InMemoryTable}.
+ */
 public final class FakePendingAuthenticationRepository implements PendingAuthenticationRepository {
 
-    private final Map<String, PendingAuthentication> byTicket = new ConcurrentHashMap<>();
+    private final InMemoryTable<String, PendingAuthentication> byTicket;
+
+    public FakePendingAuthenticationRepository(FakeTransactions database) {
+        this.byTicket = new InMemoryTable<>(database);
+    }
+
+    public FakePendingAuthenticationRepository() {
+        this(new FakeTransactions());
+    }
 
     @Override
     public String open(PendingAuthentication pending) {
@@ -19,7 +32,7 @@ public final class FakePendingAuthenticationRepository implements PendingAuthent
 
     @Override
     public Optional<PendingAuthentication> find(String ticket) {
-        return Optional.ofNullable(byTicket.get(ticket));
+        return byTicket.find(ticket);
     }
 
     @Override

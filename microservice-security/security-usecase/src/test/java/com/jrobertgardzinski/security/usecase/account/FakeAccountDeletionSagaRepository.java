@@ -1,8 +1,10 @@
 package com.jrobertgardzinski.security.usecase.account;
 
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.InMemoryTable;
+
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -10,13 +12,23 @@ import java.util.UUID;
 /**
  * The store's contract without a database: one running saga per address, an outcome settles the
  * saga it names (or, naming none, the one running for the address), and every latch closes once.
+ *
+ * <p>It rolls back with the database it is given: its rows lie in an {@link InMemoryTable}.
  */
 public final class FakeAccountDeletionSagaRepository implements AccountDeletionSagaRepository {
 
     private record Saga(String email, String state, Instant createdAt) {}
 
     /** In the order they were opened, so "the last one" is the last entry. */
-    private final Map<UUID, Saga> sagas = new LinkedHashMap<>();
+    private final InMemoryTable<UUID, Saga> sagas;
+
+    public FakeAccountDeletionSagaRepository(FakeTransactions database) {
+        this.sagas = new InMemoryTable<>(database);
+    }
+
+    public FakeAccountDeletionSagaRepository() {
+        this(new FakeTransactions());
+    }
 
     @Override
     public boolean start(UUID sagaId, String email, Instant at) {
@@ -40,10 +52,10 @@ public final class FakeAccountDeletionSagaRepository implements AccountDeletionS
     @Override
     public List<String> compensateOverdue(Instant cutoff, Instant at) {
         List<String> emails = new ArrayList<>();
-        for (Map.Entry<UUID, Saga> entry : sagas.entrySet()) {
+        for (Map.Entry<UUID, Saga> entry : sagas.snapshot().entrySet()) {
             Saga saga = entry.getValue();
             if (saga.state().equals("STARTED") && saga.createdAt().isBefore(cutoff)) {
-                entry.setValue(new Saga(saga.email(), "COMPENSATED", saga.createdAt()));
+                sagas.put(entry.getKey(), new Saga(saga.email(), "COMPENSATED", saga.createdAt()));
                 emails.add(saga.email());
             }
         }
@@ -53,7 +65,7 @@ public final class FakeAccountDeletionSagaRepository implements AccountDeletionS
     @Override
     public boolean lastSagaWasCompensated(String email) {
         String last = null;
-        for (Saga saga : sagas.values()) {
+        for (Saga saga : sagas.all()) {
             if (saga.email().equals(email)) {
                 last = saga.state();
             }
@@ -62,16 +74,16 @@ public final class FakeAccountDeletionSagaRepository implements AccountDeletionS
     }
 
     public boolean isRunning(String email) {
-        return sagas.values().stream()
+        return sagas.all().stream()
                 .anyMatch(saga -> saga.email().equals(email) && saga.state().equals("STARTED"));
     }
 
     private boolean settle(UUID sagaId, String email, String to) {
-        for (Map.Entry<UUID, Saga> entry : sagas.entrySet()) {
+        for (Map.Entry<UUID, Saga> entry : sagas.snapshot().entrySet()) {
             Saga saga = entry.getValue();
             if ((sagaId == null || entry.getKey().equals(sagaId))
                     && saga.email().equals(email) && saga.state().equals("STARTED")) {
-                entry.setValue(new Saga(saga.email(), to, saga.createdAt()));
+                sagas.put(entry.getKey(), new Saga(saga.email(), to, saga.createdAt()));
                 return true;
             }
         }

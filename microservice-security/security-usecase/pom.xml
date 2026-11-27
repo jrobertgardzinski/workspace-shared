@@ -54,6 +54,13 @@
             <groupId>com.jrobertgardzinski</groupId>
             <artifactId>unit-test-starter</artifactId>
         </dependency>
+        <dependency>
+            <!-- the tables the fakes keep their rows in, which roll back with the database they are given -->
+            <groupId>com.jrobertgardzinski</groupId>
+            <artifactId>orchestration-test</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

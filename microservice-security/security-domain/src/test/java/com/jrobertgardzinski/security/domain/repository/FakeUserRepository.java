@@ -2,6 +2,8 @@ package com.jrobertgardzinski.security.domain.repository;
 
 import java.time.LocalDateTime;
 import java.time.Clock;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.InMemoryTable;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.email.domain.NormalizedEmail;
@@ -9,28 +11,44 @@ import com.jrobertgardzinski.identity.UserId;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.vo.Role;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/** Keyed by email value (string) so lookups don't depend on Email's identity. */
+/**
+ * Keyed by email value (string) so lookups don't depend on Email's identity.
+ *
+ * <p>It rolls back with the database it is given: its rows lie in {@link InMemoryTable}s, a set
+ * being a table whose value is {@link Boolean#TRUE}.
+ */
 public final class FakeUserRepository implements UserRepository {
 
-    private final java.util.Set<String> pendingDeletion = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private final Map<String, User> byEmail = new HashMap<>();
-    private final Map<String, User> byNormalizedEmail = new HashMap<>();
+    private final InMemoryTable<String, Boolean> pendingDeletion;
+    private final InMemoryTable<String, User> byEmail;
+    private final InMemoryTable<String, User> byNormalizedEmail;
 
     // raw token values as keys (test scope, so no hashing)
-    private final Map<String, String> pendingTokenByEmail = new HashMap<>();
-    private final Map<String, LocalDateTime> requestedAtByEmail = new HashMap<>();
-    private final Map<String, Boolean> verifiedByEmail = new HashMap<>();
-    private final java.util.Set<String> passwordless = new java.util.HashSet<>();
+    private final InMemoryTable<String, String> pendingTokenByEmail;
+    private final InMemoryTable<String, LocalDateTime> requestedAtByEmail;
+    private final InMemoryTable<String, Boolean> verifiedByEmail;
+    private final InMemoryTable<String, Boolean> passwordless;
     /** Insertion-ordered so the links answer in the order they were made. */
-    private final Map<String, String> emailByFederatedIdentity = new java.util.LinkedHashMap<>();
+    private final InMemoryTable<String, String> emailByFederatedIdentity;
     private final Clock clock;
 
-    public FakeUserRepository(Clock clock) {
+    public FakeUserRepository(FakeTransactions database, Clock clock) {
+        this.pendingDeletion = new InMemoryTable<>(database);
+        this.byEmail = new InMemoryTable<>(database);
+        this.byNormalizedEmail = new InMemoryTable<>(database);
+        this.pendingTokenByEmail = new InMemoryTable<>(database);
+        this.requestedAtByEmail = new InMemoryTable<>(database);
+        this.verifiedByEmail = new InMemoryTable<>(database);
+        this.passwordless = new InMemoryTable<>(database);
+        this.emailByFederatedIdentity = new InMemoryTable<>(database);
         this.clock = clock;
+    }
+
+    public FakeUserRepository(Clock clock) {
+        this(new FakeTransactions(), clock);
     }
 
     /** For the tests that do not look at dates. */
@@ -40,24 +58,24 @@ public final class FakeUserRepository implements UserRepository {
 
     @Override
     public java.util.List<User> findAllBy(java.util.Collection<UserId> ids) {
-        return byEmail.values().stream().filter(user -> ids.contains(user.id())).toList();
+        return byEmail.all().stream().filter(user -> ids.contains(user.id())).toList();
     }
 
     @Override
     public Optional<User> findBy(Email email) {
-        return Optional.ofNullable(byEmail.get(email.value()));
+        return byEmail.find(email.value());
     }
 
     @Override
     public boolean existsBy(NormalizedEmail normalizedEmail) {
-        return byNormalizedEmail.containsKey(normalizedEmail.value());
+        return byNormalizedEmail.find(normalizedEmail.value()).isPresent();
     }
 
     /** Refuses a taken address exactly as both production adapters do (see {@code UserRepository#save}). */
     @Override
     public User save(User user) {
-        if (byEmail.containsKey(user.email().value())
-                || byNormalizedEmail.containsKey(user.normalizedEmail().value())) {
+        if (byEmail.find(user.email().value()).isPresent()
+                || byNormalizedEmail.find(user.normalizedEmail().value()).isPresent()) {
             throw new com.jrobertgardzinski.security.domain.repository.EmailAlreadyTakenException();
         }
         byEmail.put(user.email().value(), user);
@@ -67,28 +85,32 @@ public final class FakeUserRepository implements UserRepository {
 
     @Override
     public void updatePassword(Email email, com.jrobertgardzinski.password.domain.HashedPassword passwordHash) {
-        User existing = byEmail.get(email.value());
-        if (existing != null) {
+        byEmail.find(email.value()).ifPresent(existing -> {
             User updated = new User(existing.id(), existing.email(), passwordHash, existing.normalizedEmail(), existing.roles());
             byEmail.put(email.value(), updated);
             byNormalizedEmail.put(existing.normalizedEmail().value(), updated);
-        }
+        });
     }
 
     @Override
     public void updateEmail(Email currentEmail, Email newEmail) {
-        User existing = byEmail.remove(currentEmail.value());
-        if (existing != null) {
-            byNormalizedEmail.remove(existing.normalizedEmail().value());
-            User moved = new User(existing.id(), newEmail, existing.passwordHash(), NormalizedEmail.of(newEmail), existing.roles());
+        Optional<User> existing = byEmail.find(currentEmail.value());
+        byEmail.remove(currentEmail.value());
+        existing.ifPresent(user -> {
+            byNormalizedEmail.remove(user.normalizedEmail().value());
+            User moved = new User(user.id(), newEmail, user.passwordHash(), NormalizedEmail.of(newEmail), user.roles());
             byEmail.put(newEmail.value(), moved);
             byNormalizedEmail.put(moved.normalizedEmail().value(), moved);
+        });
+        if (passwordless.find(currentEmail.value()).isPresent()) {
+            passwordless.remove(currentEmail.value());
+            passwordless.put(newEmail.value(), Boolean.TRUE);
         }
-        if (passwordless.remove(currentEmail.value())) {
-            passwordless.add(newEmail.value());
-        }
-        emailByFederatedIdentity.replaceAll(
-                (key, email) -> currentEmail.value().equals(email) ? newEmail.value() : email);
+        emailByFederatedIdentity.snapshot().forEach((key, email) -> {
+            if (currentEmail.value().equals(email)) {
+                emailByFederatedIdentity.put(key, newEmail.value());
+            }
+        });
         forgetVerification(currentEmail);
     }
 
@@ -101,18 +123,21 @@ public final class FakeUserRepository implements UserRepository {
     @Override
     public void deleteByEmail(Email email) {
         passwordless.remove(email.value());
-        emailByFederatedIdentity.values().removeIf(email.value()::equals);
+        emailByFederatedIdentity.snapshot().forEach((key, linked) -> {
+            if (email.value().equals(linked)) {
+                emailByFederatedIdentity.remove(key);
+            }
+        });
         forgetVerification(email);
-        User removed = byEmail.remove(email.value());
-        if (removed != null) {
-            byNormalizedEmail.remove(removed.normalizedEmail().value());
-        }
+        Optional<User> removed = byEmail.find(email.value());
+        byEmail.remove(email.value());
+        removed.ifPresent(user -> byNormalizedEmail.remove(user.normalizedEmail().value()));
         pendingDeletion.remove(email.value());
     }
 
     @Override
     public void markPendingDeletion(Email email) {
-        pendingDeletion.add(email.value());
+        pendingDeletion.put(email.value(), Boolean.TRUE);
     }
 
     @Override
@@ -122,24 +147,23 @@ public final class FakeUserRepository implements UserRepository {
 
     @Override
     public boolean isPendingDeletion(Email email) {
-        return pendingDeletion.contains(email.value());
+        return pendingDeletion.find(email.value()).isPresent();
     }
 
 
     @Override
     public void setRoles(Email email, java.util.Set<Role> roles) {
-        User existing = byEmail.get(email.value());
-        if (existing != null) {
+        byEmail.find(email.value()).ifPresent(existing -> {
             User updated = new User(existing.id(), existing.email(), existing.passwordHash(),
                     existing.normalizedEmail(), roles);
             byEmail.put(email.value(), updated);
             byNormalizedEmail.put(updated.normalizedEmail().value(), updated);
-        }
+        });
     }
 
     @Override
     public int countAdmins() {
-        return (int) byEmail.values().stream().filter(user -> user.hasRole(Role.ADMIN)).count();
+        return (int) byEmail.all().stream().filter(user -> user.hasRole(Role.ADMIN)).count();
     }
 
     @Override
@@ -151,14 +175,16 @@ public final class FakeUserRepository implements UserRepository {
 
     @Override
     public Optional<PendingVerification> completeVerification(VerificationToken token) {
-        return pendingTokenByEmail.entrySet().stream()
+        return pendingTokenByEmail.snapshot().entrySet().stream()
                 .filter(e -> e.getValue().equals(token.value()))
+                .map(Map.Entry::getKey)
                 .findFirst()
-                .map(e -> {
-                    verifiedByEmail.put(e.getKey(), true);
-                    pendingTokenByEmail.remove(e.getKey());
-                    return new PendingVerification(
-                            Email.of(e.getKey()), requestedAtByEmail.remove(e.getKey()));
+                .map(email -> {
+                    verifiedByEmail.put(email, true);
+                    pendingTokenByEmail.remove(email);
+                    LocalDateTime requestedAt = requestedAtByEmail.find(email).orElse(null);
+                    requestedAtByEmail.remove(email);
+                    return new PendingVerification(Email.of(email), requestedAt);
                 });
     }
 
@@ -171,18 +197,18 @@ public final class FakeUserRepository implements UserRepository {
 
     @Override
     public boolean isVerified(Email email) {
-        return verifiedByEmail.getOrDefault(email.value(), false);
+        return verifiedByEmail.find(email.value()).orElse(false);
     }
 
     @Override
     public boolean isPasswordless(Email email) {
-        return passwordless.contains(email.value());
+        return passwordless.find(email.value()).isPresent();
     }
 
     @Override
     public void setPasswordless(Email email, boolean value) {
         if (value) {
-            passwordless.add(email.value());
+            passwordless.put(email.value(), Boolean.TRUE);
         } else {
             passwordless.remove(email.value());
         }
@@ -190,7 +216,7 @@ public final class FakeUserRepository implements UserRepository {
 
     @Override
     public Optional<Email> findEmailByFederatedIdentity(String provider, String subject) {
-        return Optional.ofNullable(emailByFederatedIdentity.get(provider + "|" + subject)).map(Email::of);
+        return emailByFederatedIdentity.find(provider + "|" + subject).map(Email::of);
     }
 
     @Override
@@ -200,6 +226,6 @@ public final class FakeUserRepository implements UserRepository {
 
     /** How many identities still open this account — the reader a closure asserts on. */
     public int countLinksOf(Email userEmail) {
-        return (int) emailByFederatedIdentity.values().stream().filter(userEmail.value()::equals).count();
+        return (int) emailByFederatedIdentity.all().stream().filter(userEmail.value()::equals).count();
     }
 }

@@ -1,16 +1,28 @@
 package com.jrobertgardzinski.security.usecase.mfa;
 
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.InMemoryTable;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
-/** In-memory enrolment-challenge store for the application-level scenarios. */
+/**
+ * In-memory enrolment-challenge store for the application-level scenarios.
+ *
+ * <p>It rolls back with the database it is given: its rows lie in an {@link InMemoryTable}.
+ */
 public final class FakeEnrolmentChallengeRepository implements EnrolmentChallengeRepository {
 
-    private final Map<String, PendingEnrolment> byKey = new ConcurrentHashMap<>();
+    private final InMemoryTable<String, PendingEnrolment> byKey;
+
+    public FakeEnrolmentChallengeRepository(FakeTransactions database) {
+        this.byKey = new InMemoryTable<>(database);
+    }
+
+    public FakeEnrolmentChallengeRepository() {
+        this(new FakeTransactions());
+    }
 
     @Override
     public void put(Email user, FactorType type, PendingEnrolment enrolment) {
@@ -19,7 +31,7 @@ public final class FakeEnrolmentChallengeRepository implements EnrolmentChalleng
 
     @Override
     public Optional<PendingEnrolment> get(Email user, FactorType type) {
-        return Optional.ofNullable(byKey.get(user.value() + "|" + type.value()));
+        return byKey.find(user.value() + "|" + type.value());
     }
 
     @Override
