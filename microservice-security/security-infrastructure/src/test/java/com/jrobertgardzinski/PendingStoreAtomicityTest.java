@@ -4,7 +4,7 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.usecase.mfa.PendingAuthentication;
-import com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationStore;
+import com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationRepository;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import org.junit.jupiter.api.DisplayName;
@@ -38,7 +38,7 @@ class PendingStoreAtomicityTest {
     @Test
     @DisplayName("twenty proofs presented at once spend twenty attempts, not one")
     void the_attempt_counter_is_not_shared() throws Exception {
-        PendingAuthenticationStore store = new InMemoryPendingAuthenticationStore(Clock.systemUTC());
+        PendingAuthenticationRepository store = new InMemoryPendingAuthenticationRepository(Clock.systemUTC());
         String ticket = store.open(pending());
 
         CountDownLatch go = new CountDownLatch(1);

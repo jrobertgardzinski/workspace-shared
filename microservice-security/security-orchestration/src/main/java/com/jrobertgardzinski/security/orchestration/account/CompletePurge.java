@@ -3,7 +3,7 @@ package com.jrobertgardzinski.security.orchestration.account;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 
@@ -26,17 +26,17 @@ import java.util.function.Supplier;
 public final class CompletePurge
         extends AllOrNothing<CompletePurge.Input, CompletePurge.Result> {
 
-    private final AccountDeletionSagaStore accountDeletionSagaStore;
+    private final AccountDeletionSagaRepository accountDeletionSagaRepository;
     private final DeleteAccount deleteAccount;
     private final ClosureAnnouncer closureAnnouncer;
     private final Clock clock;
 
     public CompletePurge(
-                    AccountDeletionSagaStore accountDeletionSagaStore,
+                    AccountDeletionSagaRepository accountDeletionSagaRepository,
                     DeleteAccount deleteAccount,
                     ClosureAnnouncer closureAnnouncer,
                     Clock clock) {
-        this.accountDeletionSagaStore = accountDeletionSagaStore;
+        this.accountDeletionSagaRepository = accountDeletionSagaRepository;
         this.deleteAccount = deleteAccount;
         this.closureAnnouncer = closureAnnouncer;
         this.clock = clock;
@@ -78,13 +78,13 @@ public final class CompletePurge
         }
 
         if (
-                !accountDeletionSagaStore.complete(input.sagaId(), email.value(), Instant.now(clock))
+                !accountDeletionSagaRepository.complete(input.sagaId(), email.value(), Instant.now(clock))
         ) {
             // two very different reasons to be here. A duplicate of an outcome already applied is
             // routine. A genuine confirmation arriving after this service COMPENSATED is not: the
             // content was erased anyway, after the account was unlocked and the apology sent
             if (
-                    accountDeletionSagaStore.lastSagaWasCompensated(email.value())
+                    accountDeletionSagaRepository.lastSagaWasCompensated(email.value())
             ) {
                 return new Result.ContentErasedAfterCompensation();
             }

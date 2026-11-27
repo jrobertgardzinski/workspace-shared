@@ -85,7 +85,7 @@ memory: it still takes itself back, but a crash is left to a clean-up.
 ## Sibling modules
 
 - `orchestration-test`: `FakeTransactions` (joins like the real engine, breaks on request),
-  `InMemoryStore` (rolls back), `InMemoryOutbox`, `InMemoryBroker`, `InMemoryInbox`,
+  `InMemoryTable` (rolls back), `InMemoryOutbox`, `InMemoryBroker`, `InMemoryInbox`,
   `InMemoryProgress`, and the contract
   tests `AllOrNothingContract`, `StepByStepContract`. Test scope only.
 - `infrastructure-spring-transactions`: `SpringTransactions` on `TransactionTemplate`.

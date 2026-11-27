@@ -62,7 +62,7 @@ class BeginAccountDeletionTest {
     }
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-09-12T12:00:00Z"), ZoneOffset.UTC);
-    private FakeAccountDeletionSagaStore sagaStore;
+    private FakeAccountDeletionSagaRepository sagaRepository;
     private RecordingAnnouncer announcer;
     private DeleteAccount deleteAccount;
     private FakeUserRepository userRepository;
@@ -70,7 +70,7 @@ class BeginAccountDeletionTest {
 
     @BeforeTry
     void init() {
-        sagaStore = new FakeAccountDeletionSagaStore();
+        sagaRepository = new FakeAccountDeletionSagaRepository();
         announcer = new RecordingAnnouncer();
         deleteAccount = Mockito.mock(DeleteAccount.class);
         userRepository = new FakeUserRepository(clock);
@@ -81,7 +81,7 @@ class BeginAccountDeletionTest {
 
     private BeginAccountDeletion beginAccountDeletion(boolean awaitPortalPurge) {
         return new BeginAccountDeletion(
-                sagaStore,
+                sagaRepository,
                 announcer,
                 deleteAccount,
                 userRepository,
@@ -103,7 +103,7 @@ class BeginAccountDeletionTest {
         BeginAccountDeletion.Result result = beginAccountDeletion().execute(closure());
 
         assertInstanceOf(BeginAccountDeletion.Result.Announced.class, result);
-        assertTrue(sagaStore.isRunning(LEAVER.value()));
+        assertTrue(sagaRepository.isRunning(LEAVER.value()));
         assertEquals(List.of(Optional.of(leaver.id())), announcer.announcedLeavers);
         verify(deleteAccount, never()).execute(any());
     }
@@ -139,6 +139,6 @@ class BeginAccountDeletionTest {
         verify(deleteAccount).execute(LEAVER);
         assertEquals(List.of(LEAVER), announcer.goodbyes);
         assertTrue(announcer.announcedSagas.isEmpty(), "there is nobody to announce it to");
-        assertFalse(sagaStore.isRunning(LEAVER.value()), "and no saga to wait on");
+        assertFalse(sagaRepository.isRunning(LEAVER.value()), "and no saga to wait on");
     }
 }

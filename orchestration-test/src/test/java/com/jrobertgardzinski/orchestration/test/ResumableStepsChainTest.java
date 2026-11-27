@@ -32,9 +32,9 @@ class ResumableStepsChainTest {
     private static final class World {
 
         final FakeTransactions transactions = new FakeTransactions();
-        final InMemoryStore<String, String> titles = new InMemoryStore<>(transactions);
-        final InMemoryStore<String, String> memes = new InMemoryStore<>(transactions);
-        final InMemoryStore<String, String> feed = new InMemoryStore<>(transactions);
+        final InMemoryTable<String, String> titles = new InMemoryTable<>(transactions);
+        final InMemoryTable<String, String> memes = new InMemoryTable<>(transactions);
+        final InMemoryTable<String, String> feed = new InMemoryTable<>(transactions);
         final InMemoryProgress progress = new InMemoryProgress(transactions);
         final InMemoryBroker<MemeSubmitted> broker = new InMemoryBroker<>(MemeSubmitted::memeId);
         final List<OrchestrationListener.Run> runs = new ArrayList<>();
@@ -96,7 +96,7 @@ class ResumableStepsChainTest {
                     });
         }
 
-        private Step<String> step(String name, InMemoryStore<String, String> table) {
+        private Step<String> step(String name, InMemoryTable<String, String> table) {
             return new Step<>() {
                 @Override
                 public void execute(String memeId) {

@@ -6,7 +6,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** In-memory pending-authentication store for the application-level scenarios. */
-public final class FakePendingAuthenticationStore implements PendingAuthenticationStore {
+public final class FakePendingAuthenticationRepository implements PendingAuthenticationRepository {
 
     private final Map<String, PendingAuthentication> byTicket = new ConcurrentHashMap<>();
 

@@ -12,7 +12,7 @@ import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
 import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
 import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import io.micronaut.json.JsonMapper;
@@ -100,7 +100,7 @@ class AccountDeletionLoggingTest {
     @DisplayName("the identity-only immediate deletion line carries a masked address")
     void deletingImmediatelyDoesNotLogTheAddress() {
         BeginAccountDeletion identityOnly = new BeginAccountDeletion(
-                mock(AccountDeletionSagaStore.class), mock(ClosureAnnouncer.class),
+                mock(AccountDeletionSagaRepository.class), mock(ClosureAnnouncer.class),
                 mock(DeleteAccount.class), mock(UserRepository.class),
                 new AccountDeletionConfig(Duration.ofMinutes(5), false), CLOCK);
 

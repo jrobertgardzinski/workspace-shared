@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.persistence;
 
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.scheduling.annotation.Scheduled;
 import jakarta.inject.Singleton;
@@ -13,10 +13,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** In-memory {@link AccountDeletionSagaStore} for the database-less test environment. */
+/** In-memory {@link AccountDeletionSagaRepository} for the database-less test environment. */
 @Singleton
 @Requires(missingBeans = DataSource.class)
-class InMemoryAccountDeletionSagaStore implements AccountDeletionSagaStore {
+class InMemoryAccountDeletionSagaRepository implements AccountDeletionSagaRepository {
 
     /**
      * {@code updatedAt} is the settlement time, the twin of the table's {@code updated_at}. The
@@ -29,7 +29,7 @@ class InMemoryAccountDeletionSagaStore implements AccountDeletionSagaStore {
     private final Map<UUID, Saga> sagas = new ConcurrentHashMap<>();
     private final java.time.Clock clock;
 
-    InMemoryAccountDeletionSagaStore(java.time.Clock clock) {
+    InMemoryAccountDeletionSagaRepository(java.time.Clock clock) {
         this.clock = clock;
     }
 

@@ -12,8 +12,8 @@ class UploadThenSaveContractTest extends StepByStepContract<String, String> {
     @Override
     protected World<String, String> world() {
         FakeTransactions transactions = new FakeTransactions();
-        InMemoryStore<String, String> images = new InMemoryStore<>(transactions);
-        InMemoryStore<String, Meme> memes = new InMemoryStore<>(transactions);
+        InMemoryTable<String, String> images = new InMemoryTable<>(transactions);
+        InMemoryTable<String, Meme> memes = new InMemoryTable<>(transactions);
 
         return new World<>() {
             @Override

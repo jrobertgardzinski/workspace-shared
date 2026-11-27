@@ -52,7 +52,7 @@ class OpenMfaChainTest {
                 ChallengeCodeConfig.withDefaults(),
                 Mockito.mock(EnrolledFactorRepository.class),
                 raw -> "hash:" + raw, Clock.systemUTC(), 10);
-        FakePendingAuthenticationStore store = new FakePendingAuthenticationStore();
+        FakePendingAuthenticationRepository store = new FakePendingAuthenticationRepository();
         EnrolledFactor emailFactor = new EnrolledFactor(
                 USER, FactorType.EMAIL_CODE, FactorLabels.of(FactorType.EMAIL_CODE), 0, USER.value());
 

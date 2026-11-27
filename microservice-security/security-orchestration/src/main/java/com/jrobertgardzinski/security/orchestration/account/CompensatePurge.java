@@ -4,7 +4,7 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 
 import java.time.Clock;
@@ -22,17 +22,17 @@ import java.util.function.Supplier;
 public final class CompensatePurge
         extends AllOrNothing<CompensatePurge.Input, CompensatePurge.Result> {
 
-    private final AccountDeletionSagaStore accountDeletionSagaStore;
+    private final AccountDeletionSagaRepository accountDeletionSagaRepository;
     private final UserRepository userRepository;
     private final ClosureAnnouncer closureAnnouncer;
     private final Clock clock;
 
     public CompensatePurge(
-                    AccountDeletionSagaStore accountDeletionSagaStore,
+                    AccountDeletionSagaRepository accountDeletionSagaRepository,
                     UserRepository userRepository,
                     ClosureAnnouncer closureAnnouncer,
                     Clock clock) {
-        this.accountDeletionSagaStore = accountDeletionSagaStore;
+        this.accountDeletionSagaRepository = accountDeletionSagaRepository;
         this.userRepository = userRepository;
         this.closureAnnouncer = closureAnnouncer;
         this.clock = clock;
@@ -67,7 +67,7 @@ public final class CompensatePurge
         }
 
         if (
-                !accountDeletionSagaStore.compensate(input.sagaId(), email.value(), Instant.now(clock))
+                !accountDeletionSagaRepository.compensate(input.sagaId(), email.value(), Instant.now(clock))
         ) {
             return new Result.NoRunningDeletion();
         }

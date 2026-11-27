@@ -190,7 +190,7 @@ public class AuthenticationSteps {
                     com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig.withDefaults(),
                     new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository(),
                     raw -> "hash:" + raw, clock, 10);
-            var pendingStore = new com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationStore();
+            var pendingRepository = new com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationRepository();
             authentication = SignIns.assemble(
                     users, rejections, blocks, sessions,
                     new com.jrobertgardzinski.security.usecase.password.VerifyPassword(users, hashAlgorithm),
@@ -198,8 +198,8 @@ public class AuthenticationSteps {
                     com.jrobertgardzinski.security.domain.AccessTokenMintPort.RANDOM,
                     new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository(),
                     mfaChain,
-                    pendingStore,
-                    new com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain(mfaChain, pendingStore),
+                    pendingRepository,
+                    new com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain(mfaChain, pendingRepository),
                     // the scenarios drive the use case with requests already built, past the window
                     new com.jrobertgardzinski.security.usecase.throttle.SourceThrottle(0, java.time.Duration.ofMinutes(15), clock)
                     ).authentication();

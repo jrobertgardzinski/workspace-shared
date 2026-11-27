@@ -20,7 +20,7 @@ import java.util.UUID;
  * address-only match: an outcome nobody can correlate is worth acting on, and dropping it would
  * leave the account locked until the safety net fires.
  */
-public interface AccountDeletionSagaStore {
+public interface AccountDeletionSagaRepository {
 
     /**
      * Opens a saga for this address — at most ONE runs at a time. Returns true for the call that

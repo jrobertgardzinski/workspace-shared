@@ -5,7 +5,7 @@ import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.mfa.MfaChain;
 import com.jrobertgardzinski.security.usecase.mfa.PendingAuthentication;
 import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
-import com.jrobertgardzinski.security.usecase.mfa.StepUpStore;
+import com.jrobertgardzinski.security.usecase.mfa.StepUpRepository;
 import com.jrobertgardzinski.security.domain.vo.StepUpRequirement;
 import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.email.domain.Email;
@@ -48,7 +48,7 @@ public final class StepUp
     private final UserRepository userRepository;
     private final EnrolledFactorRepository enrolledFactorRepository;
     private final MfaChain chain;
-    private final StepUpStore store;
+    private final StepUpRepository store;
     private final SessionElevation elevation;
     private final SourceThrottle sourceThrottle;
 
@@ -58,7 +58,7 @@ public final class StepUp
                     UserRepository userRepository,
                     EnrolledFactorRepository enrolledFactorRepository,
                     MfaChain chain,
-                    StepUpStore store,
+                    StepUpRepository store,
                     SessionElevation elevation,
                     SourceThrottle sourceThrottle) {
         this.policy = policy;
@@ -136,7 +136,7 @@ public final class StepUp
         // counted against the CALLER, not the address they come from: keyed on the address, one
         // office shares one budget and one impatient colleague locks the rest out
         SourceThrottle.Decision decision = sourceThrottle.check(
-                StepUpStore.windowOf(caller));
+                StepUpRepository.windowOf(caller));
 
         if (
                 !decision.allowed()
@@ -159,7 +159,7 @@ public final class StepUp
         ) {
             elevation.elevate(accessToken.value(), action);
             sourceThrottle.forgive(
-                    StepUpStore.windowOf(caller));
+                    StepUpRepository.windowOf(caller));
             return new Result.Elevated();
         }
 
@@ -203,13 +203,13 @@ public final class StepUp
             // nothing further to prove
             elevation.elevate(accessToken.value(), action);
             sourceThrottle.forgive(
-                    StepUpStore.windowOf(caller));
+                    StepUpRepository.windowOf(caller));
             return new Result.Elevated();
         }
 
         PendingAuthentication pending = chain.begin(email, enrolled);
         String ticket = store.open(
-                new StepUpStore.StepUpPending(email, accessToken.value(), action, pending));
+                new StepUpRepository.StepUpPending(email, accessToken.value(), action, pending));
 
         return new Result.FactorRequired(
                 ticket,

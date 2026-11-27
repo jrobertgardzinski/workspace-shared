@@ -1,6 +1,6 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.security.usecase.mfa.StepUpStore;
+import com.jrobertgardzinski.security.usecase.mfa.StepUpRepository;
 import io.micronaut.scheduling.annotation.Scheduled;
 import jakarta.inject.Singleton;
 
@@ -11,16 +11,16 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** In-memory {@link StepUpStore}, keyed by a random one-shot ticket — the sign-in store's twin. */
+/** In-memory {@link StepUpRepository}, keyed by a random one-shot ticket — the sign-in store's twin. */
 @Singleton
-final class InMemoryStepUpStore implements StepUpStore {
+final class InMemoryStepUpRepository implements StepUpRepository {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final Map<String, StepUpPending> byTicket = new ConcurrentHashMap<>();
     private final Clock clock;
 
-    InMemoryStepUpStore(Clock clock) {
+    InMemoryStepUpRepository(Clock clock) {
         this.clock = clock;
     }
 

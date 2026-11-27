@@ -19,7 +19,7 @@ import com.jrobertgardzinski.security.orchestration.federation.FederatedSignIn;
 import com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
-import com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationStore;
+import com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationRepository;
 import com.jrobertgardzinski.security.usecase.mfa.MfaChain;
 import com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain;
 import org.junit.jupiter.api.Test;
@@ -65,7 +65,7 @@ class FederationServiceTest {
                     clock,
                     AccessTokenMintPort.RANDOM,
                     enrolledFactors,
-                    new OpenMfaChain(mfaChain, new FakePendingAuthenticationStore())));
+                    new OpenMfaChain(mfaChain, new FakePendingAuthenticationRepository())));
 
     private FederatedSignIn.Result signIn(String email, boolean vouched) {
         return service.signIn("stub", "sub-" + email, email, vouched, SOURCE, "a browser");

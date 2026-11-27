@@ -3,7 +3,7 @@ package com.jrobertgardzinski.security.orchestration.mfa;
 import com.jrobertgardzinski.security.usecase.mfa.CodeChannel;
 import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
-import com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore;
+import com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeRepository;
 import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
@@ -49,7 +49,7 @@ class ChainPositionsTest {
                 new CodeFactor(email, raw -> "hash:" + raw, ChallengeCodeConfig.withDefaults(), Clock.systemUTC()),
                 new CodeFactor(sms, raw -> "hash:" + raw, ChallengeCodeConfig.withDefaults(), Clock.systemUTC())));
         FakeEnrolledFactorRepository factors = new FakeEnrolledFactorRepository();
-        FakeEnrolmentChallengeStore pending = new FakeEnrolmentChallengeStore();
+        FakeEnrolmentChallengeRepository pending = new FakeEnrolmentChallengeRepository();
         EnrolFactor enrolFactor = new EnrolFactor(registry, pending, org.mockito.Mockito.mock(SessionElevation.class));
         ConfirmEnrolment confirmEnrolment = new ConfirmEnrolment(registry, factors, pending);
 

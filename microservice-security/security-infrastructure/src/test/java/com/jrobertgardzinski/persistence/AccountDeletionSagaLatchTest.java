@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.persistence;
 
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import io.micronaut.context.ApplicationContext;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -57,8 +57,8 @@ class AccountDeletionSagaLatchTest {
     @Test
     @DisplayName("the Postgres store admits one running deletion per address")
     void one_running_saga_per_address() {
-        AccountDeletionSagaStoreContract.oneRunningSagaPerAddress(
-                context.getBean(AccountDeletionSagaStore.class),
+        AccountDeletionSagaRepositoryContract.oneRunningSagaPerAddress(
+                context.getBean(AccountDeletionSagaRepository.class),
                 "jdbc-leaver@example.com", "jdbc-other@example.com");
     }
 
@@ -87,7 +87,7 @@ class AccountDeletionSagaLatchTest {
     @Test
     @DisplayName("overdue sagas are compensated on Postgres; a fresh one is left alone")
     void overdue_sagas_are_compensated_and_fresh_ones_are_not() {
-        AccountDeletionSagaStore store = context.getBean(AccountDeletionSagaStore.class);
+        AccountDeletionSagaRepository store = context.getBean(AccountDeletionSagaRepository.class);
         Instant now = Instant.parse("2026-07-30T10:00:00Z");
         String stuck = "jdbc-overdue@example.com";
         String justAsked = "jdbc-just-asked@example.com";

@@ -19,7 +19,7 @@ import com.jrobertgardzinski.security.domain.vo.AccountClosure;
 import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
-import com.jrobertgardzinski.security.usecase.account.FakeAccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.FakeAccountDeletionSagaRepository;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -89,7 +89,7 @@ class AccountDeletionSagaContractTest extends StepByStepContract<AccountClosure,
         private final FakeTransactions transactions = new FakeTransactions();
         private final MovableClock clock = new MovableClock();
         private final FakeUserRepository users = new FakeUserRepository(clock);
-        private final FakeAccountDeletionSagaStore sagas = new FakeAccountDeletionSagaStore();
+        private final FakeAccountDeletionSagaRepository sagas = new FakeAccountDeletionSagaRepository();
         private final RecordingAnnouncer announcer = new RecordingAnnouncer();
         private final OrchestrationRunner runner = new OrchestrationRunner(
                 transactions,

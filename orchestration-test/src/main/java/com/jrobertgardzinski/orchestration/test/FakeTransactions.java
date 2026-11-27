@@ -11,7 +11,7 @@ import java.util.function.Supplier;
  *
  * <ul>
  *   <li>A nested call joins the open transaction, as Spring's does.</li>
- *   <li>Everything that keeps state like a table ({@link InMemoryStore}, {@link InMemoryOutbox},
+ *   <li>Everything that keeps state like a table ({@link InMemoryTable}, {@link InMemoryOutbox},
  *       {@link InMemoryInbox}) is a {@link Participant}: it hears the outermost transaction begin,
  *       commit or roll back, and takes its changes back on a rollback.</li>
  *   <li>Inside a read-only transaction every participant's write is refused.</li>

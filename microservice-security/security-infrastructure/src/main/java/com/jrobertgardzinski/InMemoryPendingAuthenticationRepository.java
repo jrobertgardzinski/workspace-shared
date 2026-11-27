@@ -1,7 +1,7 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.usecase.mfa.PendingAuthentication;
-import com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationStore;
+import com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationRepository;
 import io.micronaut.scheduling.annotation.Scheduled;
 import jakarta.inject.Singleton;
 
@@ -19,14 +19,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * mail-dedup set make.
  */
 @Singleton
-final class InMemoryPendingAuthenticationStore implements PendingAuthenticationStore {
+final class InMemoryPendingAuthenticationRepository implements PendingAuthenticationRepository {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final Map<String, PendingAuthentication> byTicket = new ConcurrentHashMap<>();
     private final Clock clock;
 
-    InMemoryPendingAuthenticationStore(Clock clock) {
+    InMemoryPendingAuthenticationRepository(Clock clock) {
         this.clock = clock;
     }
 

@@ -26,7 +26,7 @@ import com.jrobertgardzinski.security.orchestration.authentication.Authenticatio
 import com.jrobertgardzinski.security.usecase.mfa.CapturingCodeChannel;
 import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
-import com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationStore;
+import com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationRepository;
 import com.jrobertgardzinski.security.usecase.mfa.MfaChain;
 import com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain;
 import com.jrobertgardzinski.security.usecase.password.VerifyPassword;
@@ -75,7 +75,7 @@ class AuthenticationServiceTest {
                 ChallengeCodeConfig.withDefaults(),
                 enrolledFactors,
                 raw -> "hash:" + raw, clock, 10);
-        FakePendingAuthenticationStore pendingStore = new FakePendingAuthenticationStore();
+        FakePendingAuthenticationRepository pendingRepository = new FakePendingAuthenticationRepository();
         SignIns useCases = SignIns.assemble(
                 users, rejections, new FakeAuthenticationBlockRepository(),
                 new FakeSessionRepository(clock),
@@ -92,8 +92,8 @@ class AuthenticationServiceTest {
                 AccessTokenMintPort.RANDOM,
                 enrolledFactors,
                 mfaChain,
-                pendingStore,
-                new OpenMfaChain(mfaChain, pendingStore),
+                pendingRepository,
+                new OpenMfaChain(mfaChain, pendingRepository),
                 new SourceThrottle(maxPerWindow, Duration.ofMinutes(15), clock));
         return new AuthenticationService(
                 new OrchestrationRunner(new FakeTransactions()),

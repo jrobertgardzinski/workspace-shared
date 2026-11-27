@@ -4,7 +4,7 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
 import com.jrobertgardzinski.security.domain.repository.UserRepository;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 
 import java.time.Clock;
@@ -22,19 +22,19 @@ import java.util.List;
 public final class CompensateOverduePurges
         extends AllOrNothing<Void, CompensateOverduePurges.Unlocked> {
 
-    private final AccountDeletionSagaStore accountDeletionSagaStore;
+    private final AccountDeletionSagaRepository accountDeletionSagaRepository;
     private final UserRepository userRepository;
     private final ClosureAnnouncer closureAnnouncer;
     private final AccountDeletionConfig config;
     private final Clock clock;
 
     public CompensateOverduePurges(
-                    AccountDeletionSagaStore accountDeletionSagaStore,
+                    AccountDeletionSagaRepository accountDeletionSagaRepository,
                     UserRepository userRepository,
                     ClosureAnnouncer closureAnnouncer,
                     AccountDeletionConfig config,
                     Clock clock) {
-        this.accountDeletionSagaStore = accountDeletionSagaStore;
+        this.accountDeletionSagaRepository = accountDeletionSagaRepository;
         this.userRepository = userRepository;
         this.closureAnnouncer = closureAnnouncer;
         this.config = config;
@@ -51,7 +51,7 @@ public final class CompensateOverduePurges
         Instant now = Instant.now(clock);
         List<Email> unlocked = new ArrayList<>();
 
-        for (String overdue : accountDeletionSagaStore.compensateOverdue(now.minus(config.purgeTimeout()), now)) {
+        for (String overdue : accountDeletionSagaRepository.compensateOverdue(now.minus(config.purgeTimeout()), now)) {
             Email email = Email.of(overdue);
             userRepository.clearPendingDeletion(email);
             closureAnnouncer.apology(email);

@@ -10,7 +10,7 @@ import java.util.Optional;
  * proof has not come back yet. Keyed by (user, factor type), short-lived, in memory: losing one
  * only means the user restarts the enrolment.
  */
-public interface EnrolmentChallengeStore {
+public interface EnrolmentChallengeRepository {
 
     /**
      * What a half-finished enrolment must remember: the factor's secret material, (for a challenge

@@ -13,13 +13,13 @@ import java.util.Optional;
  *
  * <p>The copy is shallow, so the values must be immutable (records), as rows are.
  */
-public final class InMemoryStore<K, V> implements FakeTransactions.Participant {
+public final class InMemoryTable<K, V> implements FakeTransactions.Participant {
 
     private final FakeTransactions transactions;
     private Map<K, V> rows = new LinkedHashMap<>();
     private Map<K, V> memento;
 
-    public InMemoryStore(FakeTransactions transactions) {
+    public InMemoryTable(FakeTransactions transactions) {
         this.transactions = transactions;
         transactions.enlist(this);
     }

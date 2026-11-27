@@ -8,7 +8,7 @@ import com.jrobertgardzinski.security.domain.repository.UserRepository;
 import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
 import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
 import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion;
@@ -53,7 +53,7 @@ class AccountDeletionTimeoutsTest {
         List<String> order = new ArrayList<>();
         // the real road from the tick to the store: the service, the runner (which opens the
         // transaction CompensateOverduePurges promises) and the scenario
-        AccountDeletionSagaStore sagas = org.mockito.Mockito.mock(AccountDeletionSagaStore.class);
+        AccountDeletionSagaRepository sagas = org.mockito.Mockito.mock(AccountDeletionSagaRepository.class);
         org.mockito.Mockito.doAnswer(invocation -> {
             order.add("swept");
             return List.of();

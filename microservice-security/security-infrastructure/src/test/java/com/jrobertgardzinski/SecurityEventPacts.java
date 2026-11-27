@@ -17,7 +17,7 @@ import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
 import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
@@ -124,7 +124,7 @@ public class SecurityEventPacts {
     /** The saga's first step, and the scenarios settling it, run the way production runs them. */
     private static final class Saga {
 
-        private final AccountDeletionSagaStore sagas = mock(AccountDeletionSagaStore.class);
+        private final AccountDeletionSagaRepository sagas = mock(AccountDeletionSagaRepository.class);
         private final UserRepository users = mock(UserRepository.class);
         private final AccountDeletionConfig config = new AccountDeletionConfig(Duration.ofMinutes(5), true);
         private final OrchestrationRunner runner = new OrchestrationRunner(new FakeTransactions());

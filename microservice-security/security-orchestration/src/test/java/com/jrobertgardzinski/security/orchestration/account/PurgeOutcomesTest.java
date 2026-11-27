@@ -10,7 +10,7 @@ import com.jrobertgardzinski.security.domain.vo.AccountClosure;
 import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
-import com.jrobertgardzinski.security.usecase.account.FakeAccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.FakeAccountDeletionSagaRepository;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import net.jqwik.api.Example;
@@ -84,7 +84,7 @@ class PurgeOutcomesTest {
     }
 
     private MovableClock clock;
-    private FakeAccountDeletionSagaStore sagaStore;
+    private FakeAccountDeletionSagaRepository sagaRepository;
     private RecordingAnnouncer announcer;
     private DeleteAccount deleteAccount;
     private FakeUserRepository userRepository;
@@ -96,7 +96,7 @@ class PurgeOutcomesTest {
     @BeforeTry
     void init() {
         clock = new MovableClock();
-        sagaStore = new FakeAccountDeletionSagaStore();
+        sagaRepository = new FakeAccountDeletionSagaRepository();
         announcer = new RecordingAnnouncer();
         deleteAccount = Mockito.mock(DeleteAccount.class);
         userRepository = new FakeUserRepository(clock);
@@ -105,11 +105,11 @@ class PurgeOutcomesTest {
         userRepository.markPendingDeletion(LEAVER);
         AccountDeletionConfig config = new AccountDeletionConfig(PURGE_TIMEOUT, true);
         beginAccountDeletion = new BeginAccountDeletion(
-                sagaStore, announcer, deleteAccount, userRepository, config, clock);
-        completePurge = new CompletePurge(sagaStore, deleteAccount, announcer, clock);
-        compensatePurge = new CompensatePurge(sagaStore, userRepository, announcer, clock);
+                sagaRepository, announcer, deleteAccount, userRepository, config, clock);
+        completePurge = new CompletePurge(sagaRepository, deleteAccount, announcer, clock);
+        compensatePurge = new CompensatePurge(sagaRepository, userRepository, announcer, clock);
         compensateOverduePurges = new CompensateOverduePurges(
-                sagaStore, userRepository, announcer, config, clock);
+                sagaRepository, userRepository, announcer, config, clock);
     }
 
     private void begin() {
@@ -213,7 +213,7 @@ class PurgeOutcomesTest {
 
         assertInstanceOf(CompletePurge.Result.NoRunningDeletion.class, stale);
         verify(deleteAccount, never()).execute(any());
-        assertTrue(sagaStore.isRunning(LEAVER.value()), "saga B is still owed its own outcome");
+        assertTrue(sagaRepository.isRunning(LEAVER.value()), "saga B is still owed its own outcome");
     }
 
     @Example
@@ -227,6 +227,6 @@ class PurgeOutcomesTest {
         assertInstanceOf(
                 CompensatePurge.Result.UnreadableEmail.class,
                 compensatePurge.execute(new CompensatePurge.Input(null, () -> Email.of("null"))));
-        assertTrue(sagaStore.isRunning(LEAVER.value()));
+        assertTrue(sagaRepository.isRunning(LEAVER.value()));
     }
 }

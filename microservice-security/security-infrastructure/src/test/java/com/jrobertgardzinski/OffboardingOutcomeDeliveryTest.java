@@ -9,7 +9,7 @@ import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
 import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
 import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
 import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
 import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion;
@@ -93,7 +93,7 @@ class OffboardingOutcomeDeliveryTest {
                 throw new IllegalStateException("could not get a connection");
             }
         };
-        AccountDeletionSagaStore sagas = mock(AccountDeletionSagaStore.class);
+        AccountDeletionSagaRepository sagas = mock(AccountDeletionSagaRepository.class);
         ClosureAnnouncer announcer = mock(ClosureAnnouncer.class);
         UserRepository users = mock(UserRepository.class);
         Clock clock = Clock.systemUTC();

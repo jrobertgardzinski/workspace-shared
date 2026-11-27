@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class FakeTransactionsTest {
 
     private final FakeTransactions transactions = new FakeTransactions();
-    private final InMemoryStore<String, String> rows = new InMemoryStore<>(transactions);
+    private final InMemoryTable<String, String> rows = new InMemoryTable<>(transactions);
 
     @Test
     @DisplayName("a nested call joins the open transaction: one commit, and a failure inside takes both back")

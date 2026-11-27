@@ -8,7 +8,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** In-memory enrolment-challenge store for the application-level scenarios. */
-public final class FakeEnrolmentChallengeStore implements EnrolmentChallengeStore {
+public final class FakeEnrolmentChallengeRepository implements EnrolmentChallengeRepository {
 
     private final Map<String, PendingEnrolment> byKey = new ConcurrentHashMap<>();
 

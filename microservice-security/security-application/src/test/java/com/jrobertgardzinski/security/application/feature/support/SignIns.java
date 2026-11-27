@@ -19,7 +19,7 @@ import com.jrobertgardzinski.security.usecase.authentication.RequireVerifiedEmai
 import com.jrobertgardzinski.security.usecase.authentication.UpdateBruteForceRecords;
 import com.jrobertgardzinski.security.usecase.mfa.MfaChain;
 import com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain;
-import com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationStore;
+import com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationRepository;
 import com.jrobertgardzinski.security.usecase.mfa.PresentProof;
 import com.jrobertgardzinski.security.usecase.password.VerifyPassword;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
@@ -45,7 +45,7 @@ public record SignIns(Authentication authentication, ContinueAuthentication cont
             AccessTokenMintPort accessTokenMint,
             EnrolledFactorRepository enrolledFactorRepository,
             MfaChain mfaChain,
-            PendingAuthenticationStore pendingAuthenticationStore,
+            PendingAuthenticationRepository pendingAuthenticationRepository,
             OpenMfaChain openMfaChain,
             SourceThrottle sourceThrottle) {
 
@@ -63,7 +63,7 @@ public record SignIns(Authentication authentication, ContinueAuthentication cont
                         updateBruteForceRecords,
                         enrolledFactorRepository, openMfaChain, sourceThrottle),
                 new ContinueAuthentication(
-                        new PresentProof(mfaChain, pendingAuthenticationStore, clock),
+                        new PresentProof(mfaChain, pendingAuthenticationRepository, clock),
                         generateSession,
                         new AccountStillSignsIn(userRepository, requireVerifiedEmail),
                         updateBruteForceRecords, sourceThrottle));

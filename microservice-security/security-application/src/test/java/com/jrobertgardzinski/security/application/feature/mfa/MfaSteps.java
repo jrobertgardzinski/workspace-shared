@@ -7,8 +7,8 @@ import com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorReposi
 import com.jrobertgardzinski.security.domain.repository.FakeRejectedAuthenticationRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeSessionRepository;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
-import com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore;
-import com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationStore;
+import com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeRepository;
+import com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationRepository;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.password.domain.HashedPassword;
@@ -65,8 +65,8 @@ public class MfaSteps {
     private final FakeRejectedAuthenticationRepository rejections = new FakeRejectedAuthenticationRepository();
     private final FakeAuthenticationBlockRepository blocks = new FakeAuthenticationBlockRepository();
     private final FakeEnrolledFactorRepository enrolledFactors = new FakeEnrolledFactorRepository();
-    private final FakePendingAuthenticationStore pendingStore = new FakePendingAuthenticationStore();
-    private final FakeEnrolmentChallengeStore enrolmentStore = new FakeEnrolmentChallengeStore();
+    private final FakePendingAuthenticationRepository pendingRepository = new FakePendingAuthenticationRepository();
+    private final FakeEnrolmentChallengeRepository enrolmentStore = new FakeEnrolmentChallengeRepository();
     private final CapturingCodeChannel emailChannel = new CapturingCodeChannel(FactorType.EMAIL_CODE);
 
     private final FactorRegistry registry = new FactorRegistry(List.of(
@@ -94,8 +94,8 @@ public class MfaSteps {
             () -> 5, AccessTokenMintPort.RANDOM,
             enrolledFactors,
             mfaChain,
-            pendingStore,
-            new com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain(mfaChain, pendingStore),
+            pendingRepository,
+            new com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain(mfaChain, pendingRepository),
             // the scenarios drive the use cases with requests already built, past the window
             new com.jrobertgardzinski.security.usecase.throttle.SourceThrottle(0, java.time.Duration.ofMinutes(15), clock));
     private final Authentication authentication = useCases.authentication();

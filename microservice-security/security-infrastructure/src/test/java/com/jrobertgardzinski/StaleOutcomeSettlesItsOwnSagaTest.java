@@ -12,7 +12,7 @@ import com.jrobertgardzinski.security.config.account.AccountDeletionConfig;
 import com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges;
 import com.jrobertgardzinski.security.orchestration.account.CompensatePurge;
 import com.jrobertgardzinski.security.orchestration.account.CompletePurge;
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
@@ -52,7 +52,7 @@ import static org.mockito.Mockito.verify;
  *
  * <p>The real store is used rather than a double on purpose: WHICH saga an outcome settles is a
  * store semantic, and this is the situation the double has already drifted on once (see
- * {@code AccountDeletionSagaStoreContract}). Everything above it is the production path — the real
+ * {@code AccountDeletionSagaRepositoryContract}). Everything above it is the production path — the real
  * listener parsing the portal's payload, the real service, runner and scenarios acting on it.
  */
 @Epic("Account deletion")
@@ -80,7 +80,7 @@ class StaleOutcomeSettlesItsOwnSagaTest {
     @DisplayName("the outcome of a given-up deletion leaves the person's newer one running")
     void a_stale_outcome_does_not_settle_the_newer_saga() throws Exception {
         try (ApplicationContext context = ApplicationContext.run("test")) {
-            AccountDeletionSagaStore sagas = context.getBean(AccountDeletionSagaStore.class);
+            AccountDeletionSagaRepository sagas = context.getBean(AccountDeletionSagaRepository.class);
             ClosureAnnouncer announcer = new OutboxClosureAnnouncer(outbox, JsonMapper.createDefault());
             UserRepository users = mock(UserRepository.class);
             AccountDeletionConfig config = new AccountDeletionConfig(Duration.ofMinutes(12), true);
@@ -121,7 +121,7 @@ class StaleOutcomeSettlesItsOwnSagaTest {
      * deletion, is not on this path.
      */
     private AccountDeletionService service(
-                    AccountDeletionSagaStore sagas,
+                    AccountDeletionSagaRepository sagas,
                     ClosureAnnouncer announcer,
                     UserRepository users,
                     AccountDeletionConfig config) {

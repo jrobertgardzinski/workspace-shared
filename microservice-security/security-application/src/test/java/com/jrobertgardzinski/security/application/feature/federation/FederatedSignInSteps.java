@@ -51,8 +51,8 @@ public class FederatedSignInSteps {
             new com.jrobertgardzinski.security.usecase.mfa.FactorRegistry(java.util.List.of(
                     new com.jrobertgardzinski.security.usecase.mfa.CodeFactor(emailChannel, raw -> "h:" + raw,
                             com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig.withDefaults(), Clock.systemUTC())));
-    private final com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore enrolmentStore =
-            new com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore();
+    private final com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeRepository enrolmentStore =
+            new com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeRepository();
     private final com.jrobertgardzinski.orchestration.OrchestrationRunner runner =
             new com.jrobertgardzinski.orchestration.OrchestrationRunner(
                     new com.jrobertgardzinski.orchestration.test.FakeTransactions());
@@ -73,7 +73,7 @@ public class FederatedSignInSteps {
                             com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig.withDefaults(),
                             new com.jrobertgardzinski.security.domain.repository.FakeEnrolledFactorRepository(),
                             raw -> "hash:" + raw, Clock.systemUTC(), 10),
-                    new com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationStore()));
+                    new com.jrobertgardzinski.security.usecase.mfa.FakePendingAuthenticationRepository()));
 
     private FederatedSignIn.Result result;
 

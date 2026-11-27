@@ -89,11 +89,11 @@ class AuthenticationTest {
                 new com.jrobertgardzinski.security.usecase.mfa.FactorRegistry(java.util.List.of()),
                 com.jrobertgardzinski.security.config.mfa.ChallengeCodeConfig.withDefaults(),
                 enrolledFactors, raw -> "hash:" + raw, CLOCK, 10);
-        var pendingStore = Mockito.mock(com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationStore.class);
+        var pendingRepository = Mockito.mock(com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationRepository.class);
         authentication = new Authentication(
                 bruteForceGuard, verifyPassword, userRepository, requireVerifiedEmail, generateSession,
                 cleanBruteForceRecords, updateBruteForceRecords,
-                enrolledFactors, new OpenMfaChain(mfaChain, pendingStore),
+                enrolledFactors, new OpenMfaChain(mfaChain, pendingRepository),
                 // these examples go in past the window, with a request already built
                 new com.jrobertgardzinski.security.usecase.throttle.SourceThrottle(0, java.time.Duration.ofMinutes(15), CLOCK));
     }

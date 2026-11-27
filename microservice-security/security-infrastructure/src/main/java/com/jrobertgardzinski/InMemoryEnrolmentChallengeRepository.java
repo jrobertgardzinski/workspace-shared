@@ -6,7 +6,7 @@ import io.micronaut.context.annotation.Value;
 import io.micronaut.scheduling.annotation.Scheduled;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
-import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeStore;
+import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeRepository;
 import jakarta.inject.Singleton;
 
 import java.util.Map;
@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * stayed confirmable, and so did every entry the sweep never reached.
  */
 @Singleton
-final class InMemoryEnrolmentChallengeStore implements EnrolmentChallengeStore {
+final class InMemoryEnrolmentChallengeRepository implements EnrolmentChallengeRepository {
 
     /** What the store holds: the enrolment, and when it stops being worth holding. */
     private record Held(PendingEnrolment enrolment, LocalDateTime deadline) {}
@@ -34,7 +34,7 @@ final class InMemoryEnrolmentChallengeStore implements EnrolmentChallengeStore {
     private final Clock clock;
     private final int ttlMinutes;
 
-    InMemoryEnrolmentChallengeStore(Clock clock,
+    InMemoryEnrolmentChallengeRepository(Clock clock,
                                     @Value("${security.mfa.enrolment.ttl-minutes:15}") int ttlMinutes) {
         this.clock = clock;
         this.ttlMinutes = ttlMinutes;

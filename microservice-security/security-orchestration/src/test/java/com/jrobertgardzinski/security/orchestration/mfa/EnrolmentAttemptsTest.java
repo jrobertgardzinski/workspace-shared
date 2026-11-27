@@ -2,9 +2,9 @@ package com.jrobertgardzinski.security.orchestration.mfa;
 
 import com.jrobertgardzinski.security.usecase.mfa.CodeChannel;
 import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
-import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeStore;
+import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeRepository;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
-import com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore;
+import com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeRepository;
 import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.Caller;
@@ -45,13 +45,13 @@ class EnrolmentAttemptsTest {
         RememberedCodes channel = new RememberedCodes();
         FactorRegistry registry = new FactorRegistry(List.of(new CodeFactor(
                 channel, raw -> "hash:" + raw, ChallengeCodeConfig.withDefaults(), Clock.systemUTC())));
-        FakeEnrolmentChallengeStore pending = new FakeEnrolmentChallengeStore();
+        FakeEnrolmentChallengeRepository pending = new FakeEnrolmentChallengeRepository();
         EnrolFactor enrolFactor = new EnrolFactor(registry, pending, org.mockito.Mockito.mock(SessionElevation.class));
         ConfirmEnrolment confirmEnrolment = new ConfirmEnrolment(registry, new FakeEnrolledFactorRepository(), pending);
 
         enrolFactor.execute(new Caller(USER), FactorType.EMAIL_CODE, USER.value());
 
-        for (int attempt = 1; attempt <= EnrolmentChallengeStore.PendingEnrolment.ATTEMPTS; attempt++) {
+        for (int attempt = 1; attempt <= EnrolmentChallengeRepository.PendingEnrolment.ATTEMPTS; attempt++) {
             assertThat(confirmEnrolment.execute(new Caller(USER), FactorType.EMAIL_CODE, "000000"))
                     .as("attempt %d is simply wrong, and the enrolment is still open", attempt)
                     .isInstanceOf(ConfirmEnrolment.Result.WrongProof.class);
@@ -70,7 +70,7 @@ class EnrolmentAttemptsTest {
         RememberedCodes channel = new RememberedCodes();
         FactorRegistry registry = new FactorRegistry(List.of(new CodeFactor(
                 channel, raw -> "hash:" + raw, ChallengeCodeConfig.withDefaults(), Clock.systemUTC())));
-        FakeEnrolmentChallengeStore pending = new FakeEnrolmentChallengeStore();
+        FakeEnrolmentChallengeRepository pending = new FakeEnrolmentChallengeRepository();
         EnrolFactor enrolFactor = new EnrolFactor(registry, pending, org.mockito.Mockito.mock(SessionElevation.class));
         ConfirmEnrolment confirmEnrolment = new ConfirmEnrolment(registry, new FakeEnrolledFactorRepository(), pending);
 

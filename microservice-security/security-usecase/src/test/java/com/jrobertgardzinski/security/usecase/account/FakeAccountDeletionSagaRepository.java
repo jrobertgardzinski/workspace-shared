@@ -11,7 +11,7 @@ import java.util.UUID;
  * The store's contract without a database: one running saga per address, an outcome settles the
  * saga it names (or, naming none, the one running for the address), and every latch closes once.
  */
-public final class FakeAccountDeletionSagaStore implements AccountDeletionSagaStore {
+public final class FakeAccountDeletionSagaRepository implements AccountDeletionSagaRepository {
 
     private record Saga(String email, String state, Instant createdAt) {}
 

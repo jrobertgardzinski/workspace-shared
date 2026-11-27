@@ -10,7 +10,7 @@ import java.util.List;
 class PublishMemeContractTest extends AllOrNothingContract<String, String> {
 
     private final FakeTransactions transactions = new FakeTransactions();
-    private final InMemoryStore<String, Meme> memes = new InMemoryStore<>(transactions);
+    private final InMemoryTable<String, Meme> memes = new InMemoryTable<>(transactions);
     private final InMemoryBroker<MemeEvent> broker = new InMemoryBroker<>(MemeEvent::memeId);
     private final InMemoryOutbox<MemeEvent> outbox = new InMemoryOutbox<>(transactions, broker);
 

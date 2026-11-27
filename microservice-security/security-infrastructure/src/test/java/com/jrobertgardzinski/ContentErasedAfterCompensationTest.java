@@ -1,6 +1,6 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ContentErasedAfterCompensationTest {
 
     /** The store's own semantics, without a database: a latch that only closes once. */
-    private static final class LatchingStore implements AccountDeletionSagaStore {
+    private static final class LatchingRepository implements AccountDeletionSagaRepository {
         private String state = "STARTED";
 
         public boolean start(UUID sagaId, String email, Instant at) {
@@ -67,7 +67,7 @@ class ContentErasedAfterCompensationTest {
     @Test
     @DisplayName("a success after a compensation is distinguishable from a harmless duplicate")
     void the_store_tells_the_catastrophe_from_the_duplicate() {
-        LatchingStore afterCompensation = new LatchingStore();
+        LatchingRepository afterCompensation = new LatchingRepository();
         afterCompensation.compensate(null, "leaver@example.com", Instant.now());
 
         // the portal comes back and confirms the purge it eventually completed
@@ -81,7 +81,7 @@ class ContentErasedAfterCompensationTest {
     @Test
     @DisplayName("a duplicate of an already-completed deletion stays the routine case it is")
     void a_duplicate_completion_is_not_an_alarm() {
-        LatchingStore afterCompletion = new LatchingStore();
+        LatchingRepository afterCompletion = new LatchingRepository();
         afterCompletion.complete(null, "leaver@example.com", Instant.now());
 
         assertFalse(afterCompletion.complete(null, "leaver@example.com", Instant.now()));

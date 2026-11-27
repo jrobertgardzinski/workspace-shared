@@ -44,7 +44,7 @@ class PresentProofTest {
                     new CodeFactor(mailbox, raw -> "hash:" + raw, CONFIG, CLOCK),
                     new CodeFactor(phone, raw -> "hash:" + raw, CONFIG, CLOCK))),
             CONFIG, Mockito.mock(EnrolledFactorRepository.class), raw -> "hash:" + raw, CLOCK, TICKET_TTL_MINUTES);
-    private final FakePendingAuthenticationStore store = new FakePendingAuthenticationStore();
+    private final FakePendingAuthenticationRepository store = new FakePendingAuthenticationRepository();
     private final PresentProof presentProof = new PresentProof(mfaChain, store, CLOCK);
 
     private static final EnrolledFactor EMAIL_FACTOR = new EnrolledFactor(

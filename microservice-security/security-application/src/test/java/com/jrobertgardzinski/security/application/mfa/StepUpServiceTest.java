@@ -22,7 +22,7 @@ import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
 import com.jrobertgardzinski.security.usecase.mfa.MfaChain;
 import com.jrobertgardzinski.security.usecase.mfa.PresentProof;
 import com.jrobertgardzinski.security.orchestration.mfa.StepUp;
-import com.jrobertgardzinski.security.usecase.mfa.StepUpStore;
+import com.jrobertgardzinski.security.usecase.mfa.StepUpRepository;
 import com.jrobertgardzinski.security.usecase.password.VerifyPassword;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 import org.junit.jupiter.api.Test;
@@ -62,7 +62,7 @@ class StepUpServiceTest {
     private final StepUpService service = service(30);
 
     /** Step-ups in flight, without the deadline the real store keeps. */
-    private static final class Tickets implements StepUpStore {
+    private static final class Tickets implements StepUpRepository {
 
         private final Map<String, StepUpPending> byTicket = new HashMap<>();
 

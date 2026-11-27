@@ -2,7 +2,7 @@ package com.jrobertgardzinski.security.orchestration.mfa;
 
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.mfa.AuthenticationFactor;
-import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeStore;
+import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeRepository;
 import com.jrobertgardzinski.security.usecase.mfa.FactorLabels;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
 import com.jrobertgardzinski.email.domain.Email;
@@ -24,12 +24,12 @@ public final class ConfirmEnrolment
 
     private final FactorRegistry registry;
     private final EnrolledFactorRepository enrolledFactorRepository;
-    private final EnrolmentChallengeStore pending;
+    private final EnrolmentChallengeRepository pending;
 
     public ConfirmEnrolment(
                     FactorRegistry registry,
                     EnrolledFactorRepository enrolledFactorRepository,
-                    EnrolmentChallengeStore pending) {
+                    EnrolmentChallengeRepository pending) {
         this.registry = registry;
         this.enrolledFactorRepository = enrolledFactorRepository;
         this.pending = pending;
@@ -82,7 +82,7 @@ public final class ConfirmEnrolment
         Email user = caller.email();
 
         Optional<AuthenticationFactor> factor = registry.forType(type);
-        Optional<EnrolmentChallengeStore.PendingEnrolment> enrolment = pending.get(user, type);
+        Optional<EnrolmentChallengeRepository.PendingEnrolment> enrolment = pending.get(user, type);
 
         if (
                 factor.isEmpty() ||
@@ -104,7 +104,7 @@ public final class ConfirmEnrolment
         ) {
             // a wrong proof costs an attempt, and running out ends the enrolment — otherwise the
             // code can be guessed at the speed of the network for as long as the entry lives
-            EnrolmentChallengeStore.PendingEnrolment afterWrongProof = enrolment.get().afterWrongProof();
+            EnrolmentChallengeRepository.PendingEnrolment afterWrongProof = enrolment.get().afterWrongProof();
 
             if (
                     afterWrongProof.attemptsLeft() <= 0

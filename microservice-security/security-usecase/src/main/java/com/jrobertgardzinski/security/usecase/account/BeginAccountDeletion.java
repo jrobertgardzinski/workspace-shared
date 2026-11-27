@@ -32,7 +32,7 @@ import java.util.UUID;
  */
 public class BeginAccountDeletion {
 
-    private final AccountDeletionSagaStore accountDeletionSagaStore;
+    private final AccountDeletionSagaRepository accountDeletionSagaRepository;
     private final ClosureAnnouncer closureAnnouncer;
     private final DeleteAccount deleteAccount;
     private final UserRepository userRepository;
@@ -40,13 +40,13 @@ public class BeginAccountDeletion {
     private final Clock clock;
 
     public BeginAccountDeletion(
-                    AccountDeletionSagaStore accountDeletionSagaStore,
+                    AccountDeletionSagaRepository accountDeletionSagaRepository,
                     ClosureAnnouncer closureAnnouncer,
                     DeleteAccount deleteAccount,
                     UserRepository userRepository,
                     AccountDeletionConfig config,
                     Clock clock) {
-        this.accountDeletionSagaStore = accountDeletionSagaStore;
+        this.accountDeletionSagaRepository = accountDeletionSagaRepository;
         this.closureAnnouncer = closureAnnouncer;
         this.deleteAccount = deleteAccount;
         this.userRepository = userRepository;
@@ -89,7 +89,7 @@ public class BeginAccountDeletion {
         // settles the first one's row, so the store admits one per address and says which call
         // opened it
         if (
-                !accountDeletionSagaStore.start(sagaId, email.value(), Instant.now(clock))
+                !accountDeletionSagaRepository.start(sagaId, email.value(), Instant.now(clock))
         ) {
             return new Result.AlreadyUnderWay();
         }

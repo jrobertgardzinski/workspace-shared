@@ -27,7 +27,7 @@ import com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedA
 import com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion;
 import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 import com.jrobertgardzinski.security.usecase.account.DeleteAccount;
-import com.jrobertgardzinski.security.usecase.account.FakeAccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.FakeAccountDeletionSagaRepository;
 import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion;
 import com.jrobertgardzinski.security.usecase.roles.BootstrapAdmins;
 import com.jrobertgardzinski.security.usecase.roles.RequireRole;
@@ -78,7 +78,7 @@ class AccountDeletionServiceTest {
             new FakeEnrolledFactorRepository(),
             new FakeMailedLinkRepository(clock));
 
-    private final FakeAccountDeletionSagaStore sagaStore = new FakeAccountDeletionSagaStore();
+    private final FakeAccountDeletionSagaRepository sagaRepository = new FakeAccountDeletionSagaRepository();
     private final AccountDeletionConfig config = new AccountDeletionConfig(Duration.ofMinutes(12), true);
     private final ClosureAnnouncer announcer = new ClosureAnnouncer() {
         @Override
@@ -96,7 +96,7 @@ class AccountDeletionServiceTest {
         }
     };
     private final BeginAccountDeletion beginAccountDeletion = new BeginAccountDeletion(
-            sagaStore, announcer, deleteAccount, users, config, clock);
+            sagaRepository, announcer, deleteAccount, users, config, clock);
     private final FakeTransactions transactions = new FakeTransactions();
 
     private final AccountDeletionService service = new AccountDeletionService(
@@ -110,9 +110,9 @@ class AccountDeletionServiceTest {
                     elevations),
             new DeleteNeverVerifiedAccount(deleteAccount),
             new OrchestrationRunner(transactions, OrchestrationListener.NONE, new InMemoryInbox(transactions)),
-            new CompletePurge(sagaStore, deleteAccount, announcer, clock),
-            new CompensatePurge(sagaStore, users, announcer, clock),
-            new CompensateOverduePurges(sagaStore, users, announcer, config, clock));
+            new CompletePurge(sagaRepository, deleteAccount, announcer, clock),
+            new CompensatePurge(sagaRepository, users, announcer, clock),
+            new CompensateOverduePurges(sagaRepository, users, announcer, config, clock));
 
     private void anAccountOf(String email) {
         users.save(new User(Email.of(email), hashAlgorithm.hash(PlaintextPassword.of(PASSWORD))));

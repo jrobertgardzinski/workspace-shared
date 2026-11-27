@@ -3,7 +3,7 @@ package com.jrobertgardzinski.security.orchestration.mfa;
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.mfa.AuthenticationFactor;
-import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeStore;
+import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeRepository;
 import com.jrobertgardzinski.security.usecase.mfa.EnrolmentSetup;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
 import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
@@ -26,12 +26,12 @@ public final class EnrolFactor
         extends AllOrNothing<EnrolFactor.Input, EnrolFactor.Result> {
 
     private final FactorRegistry registry;
-    private final EnrolmentChallengeStore pending;
+    private final EnrolmentChallengeRepository pending;
     private final SessionElevation sessionElevation;
 
     public EnrolFactor(
                     FactorRegistry registry,
-                    EnrolmentChallengeStore pending,
+                    EnrolmentChallengeRepository pending,
                     SessionElevation sessionElevation) {
         this.registry = registry;
         this.pending = pending;
@@ -130,7 +130,7 @@ public final class EnrolFactor
         pending.put(
                 user,
                 type,
-                EnrolmentChallengeStore.PendingEnrolment.beginning(
+                EnrolmentChallengeRepository.PendingEnrolment.beginning(
                         setup.secretMaterial(),
                         setup.challenge()));
 

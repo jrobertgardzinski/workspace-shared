@@ -3,7 +3,7 @@ package com.jrobertgardzinski;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.usecase.mfa.Challenge;
-import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeStore.PendingEnrolment;
+import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeRepository.PendingEnrolment;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import org.junit.jupiter.api.DisplayName;
@@ -51,7 +51,7 @@ class EnrolmentSweeperTest {
     @DisplayName("a pending TOTP enrolment neither breaks the sweep nor outlives its window")
     void the_sweep_survives_a_factor_with_no_challenge() {
         MovableClock clock = new MovableClock();
-        InMemoryEnrolmentChallengeStore store = new InMemoryEnrolmentChallengeStore(clock, 15);
+        InMemoryEnrolmentChallengeRepository store = new InMemoryEnrolmentChallengeRepository(clock, 15);
 
         // TOTP: a secret and NO challenge — the entry the sweeper used to trip over
         store.put(ALICE, FactorType.TOTP, PendingEnrolment.beginning("JBSWY3DPEHPK3PXP", null));
@@ -76,7 +76,7 @@ class EnrolmentSweeperTest {
     @DisplayName("an enrolment still inside its window survives the sweep")
     void a_live_enrolment_is_not_swept() {
         MovableClock clock = new MovableClock();
-        InMemoryEnrolmentChallengeStore store = new InMemoryEnrolmentChallengeStore(clock, 15);
+        InMemoryEnrolmentChallengeRepository store = new InMemoryEnrolmentChallengeRepository(clock, 15);
         store.put(ALICE, FactorType.TOTP, PendingEnrolment.beginning("JBSWY3DPEHPK3PXP", null));
 
         clock.advance(Duration.ofMinutes(14));

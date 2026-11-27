@@ -4,21 +4,21 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /** The database-less store answers the same questions as Postgres — see the contract's javadoc. */
-class InMemoryAccountDeletionSagaStoreTest {
+class InMemoryAccountDeletionSagaRepositoryTest {
 
     @Test
     @DisplayName("the database-less store admits one running deletion per address, like Postgres")
     void one_running_saga_per_address() {
-        AccountDeletionSagaStoreContract.oneRunningSagaPerAddress(
-                new InMemoryAccountDeletionSagaStore(java.time.Clock.systemUTC()), "leaver@example.com", "other@example.com");
+        AccountDeletionSagaRepositoryContract.oneRunningSagaPerAddress(
+                new InMemoryAccountDeletionSagaRepository(java.time.Clock.systemUTC()), "leaver@example.com", "other@example.com");
     }
 
     @Test
     @DisplayName("eviction measures age on the verdict, not on the request — as the table does")
     void eviction_measures_the_settlement_time() {
         java.time.Instant now = java.time.Instant.parse("2026-09-12T12:00:00Z");
-        InMemoryAccountDeletionSagaStore store =
-                new InMemoryAccountDeletionSagaStore(java.time.Clock.fixed(now, java.time.ZoneOffset.UTC));
+        InMemoryAccountDeletionSagaRepository store =
+                new InMemoryAccountDeletionSagaRepository(java.time.Clock.fixed(now, java.time.ZoneOffset.UTC));
 
         // a deletion that ran for a month and reached its verdict a minute ago
         String slow = "slow@example.com";

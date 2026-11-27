@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.persistence;
 
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 import io.micronaut.context.annotation.Requires;
 import jakarta.inject.Singleton;
 
@@ -10,14 +10,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Postgres-backed {@link AccountDeletionSagaStore} (see V6/V17). */
+/** Postgres-backed {@link AccountDeletionSagaRepository} (see V6/V17). */
 @Singleton
 @Requires(beans = DataSource.class)
-class JdbcAccountDeletionSagaStore implements AccountDeletionSagaStore {
+class JdbcAccountDeletionSagaRepository implements AccountDeletionSagaRepository {
 
     private final AccountDeletionSagaJdbcRepository repository;
 
-    JdbcAccountDeletionSagaStore(AccountDeletionSagaJdbcRepository repository) {
+    JdbcAccountDeletionSagaRepository(AccountDeletionSagaJdbcRepository repository) {
         this.repository = repository;
     }
 

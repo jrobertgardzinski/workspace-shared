@@ -3,7 +3,7 @@ package com.jrobertgardzinski.security.orchestration.mfa;
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.security.usecase.mfa.PresentProof;
 import com.jrobertgardzinski.security.usecase.mfa.SessionElevation;
-import com.jrobertgardzinski.security.usecase.mfa.StepUpStore;
+import com.jrobertgardzinski.security.usecase.mfa.StepUpRepository;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
@@ -20,13 +20,13 @@ public final class ContinueStepUp
         extends AllOrNothing<ContinueStepUp.Input, ContinueStepUp.Result> {
 
     private final PresentProof presentProof;
-    private final StepUpStore store;
+    private final StepUpRepository store;
     private final SessionElevation elevation;
     private final SourceThrottle sourceThrottle;
 
     public ContinueStepUp(
                     PresentProof presentProof,
-                    StepUpStore store,
+                    StepUpRepository store,
                     SessionElevation elevation,
                     SourceThrottle sourceThrottle) {
         this.presentProof = presentProof;
@@ -74,7 +74,7 @@ public final class ContinueStepUp
         }
 
         SourceThrottle.Decision decision = sourceThrottle.check(
-                StepUpStore.windowOf(caller));
+                StepUpRepository.windowOf(caller));
 
         if (
                 !decision.allowed()
@@ -94,7 +94,7 @@ public final class ContinueStepUp
 
         // the session and the action the ticket was opened for, read BEFORE the proof is judged:
         // a chain that completes closes its ticket
-        Optional<StepUpStore.StepUpPending> stepUpPending = store.find(input.ticket());
+        Optional<StepUpRepository.StepUpPending> stepUpPending = store.find(input.ticket());
 
         PresentProof.Passed passed;
         try {
@@ -121,7 +121,7 @@ public final class ContinueStepUp
                     stepUpPending.get().accessToken(),
                     stepUpPending.get().action());
             sourceThrottle.forgive(
-                    StepUpStore.windowOf(caller));
+                    StepUpRepository.windowOf(caller));
             return new Result.Elevated();
         }
 

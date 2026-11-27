@@ -715,19 +715,19 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor enrolFactor(
             com.jrobertgardzinski.security.usecase.mfa.FactorRegistry factorRegistry,
-            com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeStore enrolmentChallengeStore,
+            com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeRepository enrolmentChallengeRepository,
             com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation) {
         return new com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor(
-                factorRegistry, enrolmentChallengeStore, sessionElevation);
+                factorRegistry, enrolmentChallengeRepository, sessionElevation);
     }
 
     @Singleton
     com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment confirmEnrolment(
             com.jrobertgardzinski.security.usecase.mfa.FactorRegistry factorRegistry,
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactorRepository,
-            com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeStore enrolmentChallengeStore) {
+            com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeRepository enrolmentChallengeRepository) {
         return new com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment(
-                factorRegistry, enrolledFactorRepository, enrolmentChallengeStore);
+                factorRegistry, enrolledFactorRepository, enrolmentChallengeRepository);
     }
 
     /** The factor chain, shared by password sign-in, federated sign-in and the continuation. */
@@ -827,14 +827,14 @@ public class BeanFactory {
     com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication continueAuthentication(
             UserRepository userRepository,
             com.jrobertgardzinski.security.usecase.mfa.MfaChain mfaChain,
-            com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationStore pendingAuthenticationStore,
+            com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationRepository pendingAuthenticationRepository,
             Clock clock,
             com.jrobertgardzinski.security.usecase.authentication.RequireVerifiedEmail requireVerifiedEmail,
             com.jrobertgardzinski.security.usecase.authentication.GenerateSession generateSession,
             com.jrobertgardzinski.security.usecase.authentication.UpdateBruteForceRecords updateBruteForceRecords,
             @Named("authentication") SourceThrottle throttle) {
         return new com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication(
-                new com.jrobertgardzinski.security.usecase.mfa.PresentProof(mfaChain, pendingAuthenticationStore, clock),
+                new com.jrobertgardzinski.security.usecase.mfa.PresentProof(mfaChain, pendingAuthenticationRepository, clock),
                 generateSession,
                 new com.jrobertgardzinski.security.usecase.authentication.AccountStillSignsIn(userRepository, requireVerifiedEmail),
                 updateBruteForceRecords,
@@ -965,24 +965,24 @@ public class BeanFactory {
             UserRepository userRepository,
             com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository enrolledFactors,
             com.jrobertgardzinski.security.usecase.mfa.MfaChain mfaChain,
-            com.jrobertgardzinski.security.usecase.mfa.StepUpStore stepUpStore,
+            com.jrobertgardzinski.security.usecase.mfa.StepUpRepository stepUpRepository,
             com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation,
             @Named("step-up") SourceThrottle throttle) {
         return new com.jrobertgardzinski.security.orchestration.mfa.StepUp(
                 stepUpPolicy, verifyPassword, userRepository, enrolledFactors,
-                mfaChain, stepUpStore, sessionElevation, throttle);
+                mfaChain, stepUpRepository, sessionElevation, throttle);
     }
 
     @Singleton
     com.jrobertgardzinski.security.orchestration.mfa.ContinueStepUp continueStepUp(
             com.jrobertgardzinski.security.usecase.mfa.MfaChain mfaChain,
-            com.jrobertgardzinski.security.usecase.mfa.StepUpStore stepUpStore,
+            com.jrobertgardzinski.security.usecase.mfa.StepUpRepository stepUpRepository,
             com.jrobertgardzinski.security.usecase.mfa.SessionElevation sessionElevation,
             @Named("step-up") SourceThrottle throttle,
             Clock clock) {
         return new com.jrobertgardzinski.security.orchestration.mfa.ContinueStepUp(
-                new com.jrobertgardzinski.security.usecase.mfa.PresentProof(mfaChain, stepUpStore.chains(), clock),
-                stepUpStore, sessionElevation, throttle);
+                new com.jrobertgardzinski.security.usecase.mfa.PresentProof(mfaChain, stepUpRepository.chains(), clock),
+                stepUpRepository, sessionElevation, throttle);
     }
 
     @Singleton
@@ -1012,8 +1012,8 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain openMfaChain(
             com.jrobertgardzinski.security.usecase.mfa.MfaChain mfaChain,
-            com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationStore pendingAuthenticationStore) {
-        return new com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain(mfaChain, pendingAuthenticationStore);
+            com.jrobertgardzinski.security.usecase.mfa.PendingAuthenticationRepository pendingAuthenticationRepository) {
+        return new com.jrobertgardzinski.security.usecase.mfa.OpenMfaChain(mfaChain, pendingAuthenticationRepository);
     }
 
     @Singleton
@@ -1124,45 +1124,45 @@ public class BeanFactory {
 
     @Singleton
     com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion beginAccountDeletion(
-            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore accountDeletionSagaStore,
+            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository accountDeletionSagaRepository,
             com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer closureAnnouncer,
             DeleteAccount deleteAccount,
             UserRepository userRepository,
             com.jrobertgardzinski.security.config.account.AccountDeletionConfig accountDeletionConfig,
             Clock clock) {
         return new com.jrobertgardzinski.security.usecase.account.BeginAccountDeletion(
-                accountDeletionSagaStore, closureAnnouncer, deleteAccount,
+                accountDeletionSagaRepository, closureAnnouncer, deleteAccount,
                 userRepository, accountDeletionConfig, clock);
     }
 
     @Singleton
     com.jrobertgardzinski.security.orchestration.account.CompletePurge completePurge(
-            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore accountDeletionSagaStore,
+            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository accountDeletionSagaRepository,
             DeleteAccount deleteAccount,
             com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer closureAnnouncer,
             Clock clock) {
         return new com.jrobertgardzinski.security.orchestration.account.CompletePurge(
-                accountDeletionSagaStore, deleteAccount, closureAnnouncer, clock);
+                accountDeletionSagaRepository, deleteAccount, closureAnnouncer, clock);
     }
 
     @Singleton
     com.jrobertgardzinski.security.orchestration.account.CompensatePurge compensatePurge(
-            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore accountDeletionSagaStore,
+            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository accountDeletionSagaRepository,
             UserRepository userRepository,
             com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer closureAnnouncer,
             Clock clock) {
         return new com.jrobertgardzinski.security.orchestration.account.CompensatePurge(
-                accountDeletionSagaStore, userRepository, closureAnnouncer, clock);
+                accountDeletionSagaRepository, userRepository, closureAnnouncer, clock);
     }
 
     @Singleton
     com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges compensateOverduePurges(
-            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore accountDeletionSagaStore,
+            com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository accountDeletionSagaRepository,
             UserRepository userRepository,
             com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer closureAnnouncer,
             com.jrobertgardzinski.security.config.account.AccountDeletionConfig accountDeletionConfig,
             Clock clock) {
         return new com.jrobertgardzinski.security.orchestration.account.CompensateOverduePurges(
-                accountDeletionSagaStore, userRepository, closureAnnouncer, accountDeletionConfig, clock);
+                accountDeletionSagaRepository, userRepository, closureAnnouncer, accountDeletionConfig, clock);
     }
 }

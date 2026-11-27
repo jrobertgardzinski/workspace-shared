@@ -10,13 +10,13 @@ import java.util.List;
 public class OpenMfaChain {
 
     private final MfaChain mfaChain;
-    private final PendingAuthenticationStore pendingAuthenticationStore;
+    private final PendingAuthenticationRepository pendingAuthenticationRepository;
 
     public OpenMfaChain(
                     MfaChain mfaChain,
-                    PendingAuthenticationStore pendingAuthenticationStore) {
+                    PendingAuthenticationRepository pendingAuthenticationRepository) {
         this.mfaChain = mfaChain;
-        this.pendingAuthenticationStore = pendingAuthenticationStore;
+        this.pendingAuthenticationRepository = pendingAuthenticationRepository;
     }
 
     /** The ticket the proofs are presented against, the factor due first, and its challenge if it has one. */
@@ -28,7 +28,7 @@ public class OpenMfaChain {
         // password is — see PendingAuthentication. Asked for here, once, so that no way of opening
         // a chain can forget it.
         PendingAuthentication pendingAuthentication = mfaChain.begin(email, factors).startedFrom(source);
-        String ticket = pendingAuthenticationStore.open(pendingAuthentication);
+        String ticket = pendingAuthenticationRepository.open(pendingAuthentication);
 
         return new Opened(
                 ticket,

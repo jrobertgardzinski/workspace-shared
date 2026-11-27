@@ -23,7 +23,7 @@ import com.jrobertgardzinski.security.usecase.mfa.CodeFactor;
 import com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment;
 import com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor;
 import com.jrobertgardzinski.security.usecase.mfa.FactorRegistry;
-import com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeStore;
+import com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeRepository;
 import com.jrobertgardzinski.security.orchestration.mfa.GenerateRecoveryCodes;
 import com.jrobertgardzinski.security.orchestration.mfa.RemoveFactor;
 import com.jrobertgardzinski.security.orchestration.mfa.ListFactors;
@@ -65,7 +65,7 @@ class MfaServiceTest {
     private final FactorRegistry registry = new FactorRegistry(List.of(
             new CodeFactor(mailbox, raw -> "hash:" + raw, ChallengeCodeConfig.withDefaults(), clock),
             new TotpFactor(clock, "Security", (enrolment, step) -> true)));
-    private final FakeEnrolmentChallengeStore enrolmentStore = new FakeEnrolmentChallengeStore();
+    private final FakeEnrolmentChallengeRepository enrolmentStore = new FakeEnrolmentChallengeRepository();
 
     private final MfaService service = new MfaService(
             new OrchestrationRunner(new FakeTransactions()),

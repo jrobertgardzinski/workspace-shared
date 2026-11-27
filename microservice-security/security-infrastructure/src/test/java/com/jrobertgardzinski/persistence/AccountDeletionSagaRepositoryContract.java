@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.persistence;
 
-import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaStore;
+import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The behaviour BOTH {@link AccountDeletionSagaStore} implementations must show (poz. 26).
+ * The behaviour BOTH {@link AccountDeletionSagaRepository} implementations must show (poz. 26).
  *
  * <p>They used to differ, and the difference was not cosmetic: the JDBC store settles a saga with
  * {@code UPDATE ... WHERE email = ? AND state = 'STARTED'} — every matching row — while the
@@ -21,12 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * this fails for that one — which now includes WHICH saga an outcome settles, not only how many
  * can be running at once.
  */
-final class AccountDeletionSagaStoreContract {
+final class AccountDeletionSagaRepositoryContract {
 
-    private AccountDeletionSagaStoreContract() {
+    private AccountDeletionSagaRepositoryContract() {
     }
 
-    static void oneRunningSagaPerAddress(AccountDeletionSagaStore store, String leaver, String other) {
+    static void oneRunningSagaPerAddress(AccountDeletionSagaRepository store, String leaver, String other) {
         Instant t0 = Instant.parse("2026-07-30T10:00:00Z");
         UUID first = UUID.randomUUID();
         UUID others = UUID.randomUUID();

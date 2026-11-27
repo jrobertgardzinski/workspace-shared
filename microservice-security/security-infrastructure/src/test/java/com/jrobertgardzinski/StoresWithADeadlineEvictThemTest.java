@@ -51,10 +51,10 @@ class StoresWithADeadlineEvictThemTest {
     /** Wired unconditionally; holds something with a deadline. Must sweep. */
     private static final Map<String, String> PRODUCTION_WITH_A_DEADLINE = Map.of(
             "InMemorySessionElevation", "an elevation is FRESH proof — freshness is the entire point of it",
-            "InMemoryStepUpStore", "a step-up challenge outlives its usefulness in minutes",
-            "InMemoryPendingAuthenticationStore", "a half-finished sign-in either finishes or it does not",
+            "InMemoryStepUpRepository", "a step-up challenge outlives its usefulness in minutes",
+            "InMemoryPendingAuthenticationRepository", "a half-finished sign-in either finishes or it does not",
             "OauthFlowStore", "anyone may start a federated sign-in and walk away — P18 poz. 17",
-            "InMemoryEnrolmentChallengeStore", "the same shape as the flow store: starting an enrolment"
+            "InMemoryEnrolmentChallengeRepository", "the same shape as the flow store: starting an enrolment"
                     + " nobody finishes costs one request and is remembered for ever",
             "InMemorySpentTotpSteps", "a spent TOTP step stops mattering the moment it leaves the"
                     + " factor's ±1-step window — what is kept after that is a number nobody will"
@@ -66,7 +66,7 @@ class StoresWithADeadlineEvictThemTest {
             "InMemoryRejectedAuthenticationRepository", "RejectedAuthenticationReaper",
             "InMemoryMailedLinkRepository", "AbandonedEmailChangeReaper",
             "InMemorySessionRepository", "ExpiredSessionReaper",
-            "InMemoryAccountDeletionSagaStore", "SettledDeletionSagaReaper",
+            "InMemoryAccountDeletionSagaRepository", "SettledDeletionSagaReaper",
             "InMemoryProcessedOutcomes", "JdbcProcessedOutcomes");
 
     /** Entries die with the account. Sweeping these deletes what nobody asked to delete. */
