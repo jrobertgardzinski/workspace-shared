@@ -650,6 +650,9 @@ public final class RequestEmailVerification
   - **SMS przez outbox**, jak kod mailem (`OutboxEmailCodeChannel` już jest).
   - **Pięć magazynów MFA do bazy** (adaptery JDBC). Przy okazji przestają być przywiązane do
     jednej instancji serwisu.
+  **Stan 28.11:** wiersz 5 (SMS) naprawiony w `ad54f45d`, wiersz 4 (pięć magazynów MFA) w
+  `27c1fa23`. Zostaje odświeżenie migawki w `SettingsRepository` (`snapshot.refresh()` przed
+  commitem) i reguła z pierwszej rekomendacji; jej rolę przejął `Estate` z 9.S.
   Transakcja rozproszona (offboarding) to nadal saga z ADR 0007: każdy uczestnik ma swoje
   `AllOrNothing` pod tą samą regułą, a między uczestnikami idą wiadomości z outboxa.
 
@@ -710,7 +713,8 @@ public final class RequestEmailVerification
     `InMemoryTable` (`94649206`); `Estate` z `DistributedTransaction` i dowodem `EstateTest`
     (`161d2870`); fałszywki security na tabelach (`2d5f2e7b`) i portalu (`7181110` w portalu); SMS
     przez outbox, `HttpSmsCodeChannel` skasowany (`ad54f45d`). Pięć magazynów MFA do bazy: commit
-    `e466fc99` na gałęzi `worktree-agent-a6d621bdc2dcb63bc`, NIEPRZEJRZANY i niescalony z `main`.
+    `e466fc99` na gałęzi `worktree-agent-a6d621bdc2dcb63bc`, przejrzany i przeniesiony na `main` 28.11
+    jako `27c1fa23`.
     Raport agenta: pełny `verify` na ostatnim kodzie nie skończył się przed commitem (puścić z
     głównego checkoutu, bo z worktree 3 testy paktów są pomijane). Znalazł i naprawił **błąd
     replay TOTP w produkcji**: `InMemorySpentTotpSteps` przyjmował ten sam krok dwa razy, więc
@@ -719,6 +723,7 @@ public final class RequestEmailVerification
     kroku co potwierdzenie, musi poczekać na następny); token w `step_up_tickets` jest szyfrowany
     (`TotpSecretCipher`, ten sam klucz co seedy), nie hashowany, bo `ContinueStepUp` potrzebuje
     surowego; ticket, którego faktor usunięto w trakcie, przestaje istnieć.
+    28.11: `infra-smoke.sh` czeka na następny krok TOTP między potwierdzeniem a logowaniem.
     „Każdy scenariusz dwa razy” czeka na offboarding: świat `account-closure-2` nie otwiera dziś
     żadnej transakcji, więc dwa przebiegi niczego by nie odróżniły.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w

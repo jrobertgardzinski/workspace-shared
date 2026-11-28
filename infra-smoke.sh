@@ -190,6 +190,9 @@ SECRET=$(echo "$OTPAUTH" | python3 -c 'import sys,re; print(re.search(r"secret=(
 TOTP_ENROLLED=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SEC/account/factors/TOTP/enroll/confirm" \
     -H "Authorization: Bearer $TOTP_ACCESS" -H 'Content-Type: application/json' -d "{\"code\":\"$(totp_code "$SECRET")\"}")
 [ "$TOTP_ENROLLED" = 200 ] || { echo "FAIL: TOTP enrolment ($TOTP_ENROLLED)"; exit 1; }
+# a code is good once: the confirmation spent this 30-second step, so the sign-in waits for the next
+TOTP_STEP=$(( $(date +%s) / 30 ))
+while [ $(( $(date +%s) / 30 )) -eq "$TOTP_STEP" ]; do sleep 1; done
 TOTP_TICKET=$(curl -sf -X POST "$SEC/authenticate" -H 'Content-Type: application/json' \
     -d "{\"email\":\"$TOTP_MAIL\",\"password\":\"$PASSWORD\"}" | python3 -c 'import json,sys; b=json.load(sys.stdin); print(b.get("mfaTicket",""))')
 [ -n "$TOTP_TICKET" ] || { echo "FAIL: TOTP sign-in did not require the factor"; exit 1; }
