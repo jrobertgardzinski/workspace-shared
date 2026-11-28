@@ -37,7 +37,7 @@ import java.util.function.Function;
  *
  * @param <E> the events, e.g. a service's sealed interface of domain events
  */
-public final class InMemoryBroker<E> {
+public final class InMemoryBroker<E> implements Broker<E> {
 
     /** One event on its way: {@code id} stays the same on a duplicate, so an inbox can spot it. */
     public record Message<E>(String id, String key, E payload) {
@@ -70,6 +70,7 @@ public final class InMemoryBroker<E> {
     }
 
     /** Called by {@link InMemoryOutbox} when a transaction committed, never before. */
+    @Override
     public void enqueue(E event) {
         pending.addLast(new Message<>(UUID.randomUUID().toString(), keyOf.apply(event), event));
     }

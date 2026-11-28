@@ -95,6 +95,14 @@ memory: it still takes itself back, but a crash is left to a clean-up.
   or a transaction in one database while another's transaction is open, a call out of the process
   while any is open) with `Estate.DistributedTransaction`, so the same scenarios run under both
   tell an `AllOrNothing` that only a monolith can keep from a saga that holds under both.
+  The parts talk both ways the arrangement decides: `estate.call(from, to, work)` is a method call
+  inside one service and a network call between two, over a `Link` a test breaks (`down()`,
+  `failNext(REFUSED | ANSWER_LOST)`, `unreliable(seed)`); a write in another service's database
+  inside the caller's transaction is refused, a read is not. Asynchronously an `InMemoryOutbox`
+  hands committed events to a `Broker`: `InMemoryBroker`, moved by hand, or `AnyBroker`, known only
+  by its contract (`Delivery` at least / at most / exactly once, `Order` total / per key / none),
+  whose seeded adversary does everything the contract allows. Test against the weakest contract
+  you accept, over many seeds; the broker chosen later has only to keep it.
 - `infrastructure-spring-transactions`: `SpringTransactions` on `TransactionTemplate`.
 - `infrastructure-micronaut-transactions`: `MicronautTransactions` on `TransactionOperations`.
 - `infrastructure-jdbc-transactions`: `JdbcTransactions` on plain JDBC, for a service with no

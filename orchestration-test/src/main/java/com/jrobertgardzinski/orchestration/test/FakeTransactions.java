@@ -154,7 +154,7 @@ public final class FakeTransactions implements Transactions {
 
     private <T> T once(Supplier<T> work, boolean readOnlyWork) {
         if (estate != null) {
-            estate.opening(this);
+            estate.opening(this, readOnlyWork);
         }
         List<Participant> enlisted = List.copyOf(participants);
         depth = 1;

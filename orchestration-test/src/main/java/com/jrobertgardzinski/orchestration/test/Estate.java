@@ -2,12 +2,15 @@ package com.jrobertgardzinski.orchestration.test;
 
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -39,6 +42,13 @@ import java.util.stream.Stream;
  * services, and the test says which of the two the code was written for. A saga, whose every step
  * stays in its own part's database, passes as both.
  *
+ * <p>The parts talk two ways, and both depend on the arrangement. Synchronously through
+ * {@link #call(String, String, Supplier)}: a method call inside one service, a network call between
+ * two, over a {@link Link} a test can break (refused, or the answer lost after the work was done).
+ * Asynchronously through an {@link InMemoryOutbox} into a {@link Broker}: {@link AnyBroker} keeps
+ * only a contract of guarantees and does everything that contract allows, so the code is tested
+ * against what it assumes of a broker, not against Kafka or Redis.
+ *
  * <p>Not a dependency-injection container: it builds no objects but databases and runners, and the
  * test's own world wires the parts by hand.
  */
@@ -56,6 +66,7 @@ public final class Estate {
     private final UnaryOperator<String> databaseOfPart;
     private final Map<String, FakeTransactions> databases = new LinkedHashMap<>();
     private final Map<String, OrchestrationRunner> runners = new LinkedHashMap<>();
+    private final Map<String, Link> links = new LinkedHashMap<>();
 
     private Estate(String name, UnaryOperator<String> databaseOfPart) {
         this.name = name;
@@ -158,9 +169,136 @@ public final class Estate {
                 });
     }
 
-    /** The outermost transaction is about to open in {@code database}. */
-    void opening(FakeTransactions database) {
-        openOtherThan(database, "a transaction opened in " + database.name());
+    /**
+     * Whether these two parts are one service in this estate: then a call between them is a method
+     * call, and their rows lie in one database.
+     */
+    public boolean sameService(String part, String other) {
+        return databaseOfPart.apply(part).equals(databaseOfPart.apply(other));
+    }
+
+    /**
+     * {@code from} asks {@code to} and waits for the answer: the synchronous half of the parts'
+     * conversation. Inside one service it is a method call, and the work joins whatever transaction
+     * the caller has open. Between services it crosses a {@link Link}, which may refuse or lose the
+     * answer ({@link CallFailed}), and the work runs in {@code to}'s database: if it writes there
+     * while the caller's transaction is open, that is a distributed transaction and it is refused,
+     * while a read-only transaction there is allowed, since it has nothing to take back.
+     *
+     * <p>{@code work} is what {@code to} does on receiving the call, typically handing one of its
+     * scenarios to {@code runner(to)}.
+     */
+    public <T> T call(String from, String to, Supplier<T> work) {
+        if (sameService(from, to)) {
+            return work.get();
+        }
+        Link link = links.get(from + "->" + to);
+        Link.Failure failure = link == null ? null : link.next();
+        if (failure == Link.Failure.REFUSED) {
+            throw new CallFailed(from, to, failure);
+        }
+        T answer = work.get();
+        if (failure == Link.Failure.ANSWER_LOST) {
+            throw new CallFailed(from, to, failure);
+        }
+        return answer;
+    }
+
+    /**
+     * The way from {@code from} to {@code to} for synchronous calls, to break on purpose. Inside one
+     * service there is no network: whatever is set on such a link never happens, so the same test
+     * runs over {@link #everyArrangement(String...)} unchanged.
+     */
+    public Link link(String from, String to) {
+        return links.computeIfAbsent(from + "->" + to, ignored -> new Link());
+    }
+
+    /** One direction of the network between two services, as a synchronous call sees it. */
+    public static final class Link {
+
+        /** What can go wrong with a call; the caller sees both as the same {@link CallFailed}. */
+        public enum Failure {
+            /** Nobody took the call: the service is down, unreachable or turned it away. Nothing was done. */
+            REFUSED,
+            /** The work was done and committed, and the answer never came back: a timeout's worst case. */
+            ANSWER_LOST
+        }
+
+        private final ArrayDeque<Failure> queued = new ArrayDeque<>();
+        private boolean down;
+        private Random unreliable;
+
+        private Link() {
+        }
+
+        /** Every call is refused until {@link #up()}. */
+        public Link down() {
+            down = true;
+            return this;
+        }
+
+        public Link up() {
+            down = false;
+            return this;
+        }
+
+        /** The next call fails this way; several calls queue up in order. */
+        public Link failNext(Failure failure) {
+            queued.addLast(failure);
+            return this;
+        }
+
+        /** From now on each call goes through, is refused or loses its answer, as the seeded adversary chooses. */
+        public Link unreliable(Random adversary) {
+            unreliable = adversary;
+            return this;
+        }
+
+        private Failure next() {
+            if (down) {
+                return Failure.REFUSED;
+            }
+            if (!queued.isEmpty()) {
+                return queued.removeFirst();
+            }
+            if (unreliable != null) {
+                return switch (unreliable.nextInt(4)) {
+                    case 0 -> Failure.REFUSED;
+                    case 1 -> Failure.ANSWER_LOST;
+                    default -> null;
+                };
+            }
+            return null;
+        }
+    }
+
+    /**
+     * A synchronous call that did not bring an answer back. The caller cannot tell whether the work
+     * was done ({@link Link.Failure}): only a test asks {@link #failure()}.
+     */
+    public static final class CallFailed extends RuntimeException {
+
+        private final Link.Failure failure;
+
+        CallFailed(String from, String to, Link.Failure failure) {
+            super("the call from " + from + " to " + to + " brought no answer back");
+            this.failure = failure;
+        }
+
+        public Link.Failure failure() {
+            return failure;
+        }
+    }
+
+    /**
+     * The outermost transaction is about to open in {@code database}. A read-only one is allowed while
+     * another database has a transaction open: it writes nothing, so there is nothing two would have
+     * to take back together.
+     */
+    void opening(FakeTransactions database, boolean readOnly) {
+        if (!readOnly) {
+            openOtherThan(database, "a transaction opened in " + database.name());
+        }
     }
 
     /** One of {@code database}'s participants is about to write. */
