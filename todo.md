@@ -733,6 +733,14 @@ public final class RequestEmailVerification
     handlery zamknięcia uczestników biorą `UnitOfWork`, nie `Transactions` (to przejście z „Potem
     memes”). Pytanie do właściciela 28.11: najpierw uczestnicy na `Transactions`, potem `Estate` w
     `portal-specs`, czy od razu oba.
+  - **28.11, dalej (właściciel: „przed warstwą application zasymulować architekturę oraz komunikację
+    synchroniczną i asynchroniczną”; „musimy zasymulować dowolnego brokera … chuja nas obchodzi czy to
+    Kafka czy Redis”; „Pisz co chcesz”):** `Estate.sharing(...)` i `Estate.everyArrangement(...)`
+    (układy pośrednie, `e7f4364d`); `AnyBroker` z kontraktem `Delivery` × `Order` i złośliwym
+    przeciwnikiem na ziarnie, `Estate.call` / `Link` dla wywołań synchronicznych (odmowa, zgubiona
+    odpowiedź), odczyt z innej bazy w trakcie transakcji dozwolony (`28f12266`). Zamiast przepinać
+    uczestników na `Transactions` świat testu daje każdemu `UnitOfWork` otwierający transakcję w jego
+    bazie w estate; nowa specyfikacja sagi zamknięcia konta w `portal-specs` obok starego świata.
     „Każdy scenariusz dwa razy” czeka na offboarding: świat `account-closure-2` nie otwiera dziś
     żadnej transakcji, więc dwa przebiegi niczego by nie odróżniły.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
