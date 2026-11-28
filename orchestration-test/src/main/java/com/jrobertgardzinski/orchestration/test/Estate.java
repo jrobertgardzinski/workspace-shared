@@ -2,9 +2,15 @@ package com.jrobertgardzinski.orchestration.test;
 
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Which part of the system keeps its rows in which database: the one decision a monolith and a set
@@ -16,6 +22,10 @@ import java.util.function.UnaryOperator;
  *   <li>{@link #microservices()}: every part has a database of its own, and nothing takes back two
  *       of them together. Parts talk through an {@link InMemoryOutbox} and an
  *       {@link InMemoryBroker}, which the test wires itself.</li>
+ *   <li>{@link #sharing(Set[])}: anything in between. The parts of one group share a database, as
+ *       two bounded contexts deployed as one service do; every part no group names has its own.</li>
+ *   <li>{@link #everyArrangement(String...)}: every way the named parts can be grouped, from the
+ *       monolith to one service each, so one test says in which arrangements a scenario holds.</li>
  * </ul>
  *
  * <p>A database is a {@link FakeTransactions}; a part's tables, outbox and inbox enlist in the one
@@ -62,6 +72,67 @@ public final class Estate {
         return new Estate("microservices", part -> part);
     }
 
+    /**
+     * The parts of each group share one database, as bounded contexts deployed in one service do;
+     * a part no group names has a database of its own. {@code sharing(Set.of("memes", "comments"))}
+     * is memes and comments in one service and every other part alone.
+     */
+    @SafeVarargs
+    public static Estate sharing(Set<String>... groups) {
+        Map<String, String> databaseOf = new LinkedHashMap<>();
+        List<String> names = new ArrayList<>();
+        for (Set<String> group : groups) {
+            String database = String.join("+", new TreeSet<>(group));
+            for (String part : group) {
+                if (databaseOf.putIfAbsent(part, database) != null) {
+                    throw new IllegalArgumentException(part + " is in two groups: a part keeps its rows in one database");
+                }
+            }
+            names.add(database);
+        }
+        return new Estate(String.join(", ", names) + ", the rest apart",
+                part -> databaseOf.getOrDefault(part, part));
+    }
+
+    /**
+     * Every way these parts can be grouped into services, each grouping once: the monolith, one
+     * service each, and everything between (for four parts, fifteen). Parts the test asks for
+     * beyond these have a database of their own in every arrangement.
+     */
+    public static Stream<Estate> everyArrangement(String... parts) {
+        return groupings(List.of(parts)).stream().map(groups -> {
+            Map<String, String> databaseOf = new LinkedHashMap<>();
+            groups.forEach(group -> group.forEach(part -> databaseOf.put(part, String.join("+", group))));
+            String name = groups.stream().map(group -> "{" + String.join(", ", group) + "}")
+                    .collect(Collectors.joining(" "));
+            return new Estate(name, part -> databaseOf.getOrDefault(part, part));
+        });
+    }
+
+    /** The set partitions of {@code parts}: the first part joins each group of a grouping of the rest, or stands alone. */
+    private static List<List<List<String>>> groupings(List<String> parts) {
+        if (parts.isEmpty()) {
+            return List.of(List.of());
+        }
+        String first = parts.getFirst();
+        List<List<List<String>>> all = new ArrayList<>();
+        for (List<List<String>> rest : groupings(parts.subList(1, parts.size()))) {
+            List<List<String>> alone = new ArrayList<>();
+            alone.add(List.of(first));
+            alone.addAll(rest);
+            all.add(alone);
+            for (int i = 0; i < rest.size(); i++) {
+                List<List<String>> joined = new ArrayList<>(rest);
+                List<String> group = new ArrayList<>();
+                group.add(first);
+                group.addAll(rest.get(i));
+                joined.set(i, List.copyOf(group));
+                all.add(joined);
+            }
+        }
+        return all;
+    }
+
     /** The database this part keeps its rows in. Asking twice gives the same one. */
     public FakeTransactions database(String part) {
         return databases.computeIfAbsent(databaseOfPart.apply(part), database -> new FakeTransactions(this, database));
@@ -103,7 +174,7 @@ public final class Estate {
                 .findFirst()
                 .ifPresent(open -> {
                     throw new DistributedTransaction(what + " while a transaction is open in " + open.name()
-                            + ": as " + name + " these are two databases, and no transaction takes back both");
+                            + ": in " + name + " these are two databases, and no transaction takes back both");
                 });
     }
 
