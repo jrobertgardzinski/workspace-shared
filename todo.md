@@ -741,6 +741,12 @@ public final class RequestEmailVerification
     odpowiedź), odczyt z innej bazy w trakcie transakcji dozwolony (`28f12266`). Zamiast przepinać
     uczestników na `Transactions` świat testu daje każdemu `UnitOfWork` otwierający transakcję w jego
     bazie w estate; nowa specyfikacja sagi zamknięcia konta w `portal-specs` obok starego świata.
+    Zrobione (portal `c4a4c25`, `b622ac7`): `ClosureUnderEveryArrangementTest` — prawdziwy router
+    offboardingu i prawdziwi uczestnicy memes/comments/collections, każdy na swojej bazie, słowa przez
+    outbox do `AnyBroker` na wdrożonych topicach; 15 podziałów × 2 kontrakty × 100 ziaren = 3000
+    przebiegów, wszystkie dotrzymują obietnicy sagi. Kontrola: jedno `AllOrNothing` przez trzy części
+    przechodzi tylko w 2 z 15 podziałów. Jeszcze nie symulowane: sweeper (timeouty, ponowienia,
+    RESTORE), awarie bazy wokół commitu, dostawa co najwyżej raz.
     „Każdy scenariusz dwa razy” czeka na offboarding: świat `account-closure-2` nie otwiera dziś
     żadnej transakcji, więc dwa przebiegi niczego by nie odróżniły.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
