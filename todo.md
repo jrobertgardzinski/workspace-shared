@@ -240,9 +240,13 @@ final class InMemoryBroker {
 ## 3. Migracja nazw (uwaga na kolejność)
 
 - [x] Stary `system` (małe, jednokrokowe use case'y) przemianować na `usecase`. To **nie** jest nowy `orchestration`.
-      Security: `security-system` → `security-usecase` (2026-11-26). Memes: czeka.
+      Security: `security-system` → `security-usecase` (2026-11-26). Offboarding: 2026-11-28 (portal
+      `b792299`). Memes: czeka.
 - [ ] Orkiestracje z `application` przenieść do nowej warstwy `orchestration`.
-      Security: zrobione 2026-11-27 (9.P). Memes: czeka.
+      Security: zrobione 2026-11-27 (9.P). Offboarding: 2026-11-28 (portal `711f9b4`): trzy
+      `AllOrNothing` (`OpenOffboarding`, `RecordPurgeConfirmation`, `SweepOverdueSagas`), router przez
+      runner, `JdbcTransactions` z nowej libki `infrastructure-jdbc-transactions` (`85dd549d`), bo
+      Helidon SE nie ma silnika transakcji. Memes: czeka.
 - [ ] Porty repozytoriów przenieść zgodnie z decyzją 5.1.
 
 ## 4. Libka dla warstwy orchestration
@@ -724,6 +728,11 @@ public final class RequestEmailVerification
     (`TotpSecretCipher`, ten sam klucz co seedy), nie hashowany, bo `ContinueStepUp` potrzebuje
     surowego; ticket, którego faktor usunięto w trakcie, przestaje istnieć.
     28.11: `infra-smoke.sh` czeka na następny krok TOTP między potwierdzeniem a logowaniem.
+    Saga zamknięcia konta dwa razy (monolit / mikroserwisy) czeka: świat `portal-specs` cofa zmiany
+    zrzutem całego świata (`UnitsOfWork`, pięć zakończeń transakcji, eksplorator wyścigów), a
+    handlery zamknięcia uczestników biorą `UnitOfWork`, nie `Transactions` (to przejście z „Potem
+    memes”). Pytanie do właściciela 28.11: najpierw uczestnicy na `Transactions`, potem `Estate` w
+    `portal-specs`, czy od razu oba.
     „Każdy scenariusz dwa razy” czeka na offboarding: świat `account-closure-2` nie otwiera dziś
     żadnej transakcji, więc dwa przebiegi niczego by nie odróżniły.
 - **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
