@@ -48,6 +48,7 @@
         <module>orchestration-test</module>
         <module>infrastructure-spring-transactions</module>
         <module>infrastructure-micronaut-transactions</module>
+        <module>infrastructure-jdbc-transactions</module>
         <module>account-closure</module>
         <module>user-id</module>
         <module>test-starter</module>

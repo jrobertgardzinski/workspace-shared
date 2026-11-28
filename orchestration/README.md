@@ -95,3 +95,5 @@ memory: it still takes itself back, but a crash is left to a clean-up.
   tell an `AllOrNothing` that only a monolith can keep from a saga that holds under both.
 - `infrastructure-spring-transactions`: `SpringTransactions` on `TransactionTemplate`.
 - `infrastructure-micronaut-transactions`: `MicronautTransactions` on `TransactionOperations`.
+- `infrastructure-jdbc-transactions`: `JdbcTransactions` on plain JDBC, for a service with no
+  transaction engine (Helidon SE); its `dataSource()` hands adapters the open transaction's connection.
