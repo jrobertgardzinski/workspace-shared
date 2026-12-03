@@ -396,6 +396,21 @@ Wspólne, w module testowym (4.3). Każda orkiestracja danego rodzaju musi je pr
 - [x] `AllOrNothing`: atrapa przerywa scenariusz tuż przed zatwierdzeniem, a test sprawdza, że repozytoria, outbox i broker wróciły do stanu sprzed scenariusza.
 - [x] `StepByStep`: atrapa najpierw liczy kroki w zwykłym przebiegu, a potem przerywa scenariusz po każdym kolejnym kroku (wstrzykiwanie awarii, fault injection). Po każdym przerwaniu test odpala naprawę (ponowienie, `resume` albo sprzątanie) i sprawdza, że stan jest spójny: wszystko zrobione albo nic.
 - [x] `StepByStep`: każdy krok wykonany dwa razy daje ten sam wynik (idempotencja).
+- [ ] **Stan 2026-12-03: kontrakty są w libce, ale prawdziwe scenariusze ich nie przechodzą, bo
+      nikt ich o to nie pyta.** Właściciel: „ej ale to miała być warstwa pod application, i chyba
+      miała mieć nazwę orchestration”. Warstwa jest i tak się nazywa (`security-orchestration`,
+      `offboarding-orchestration`), ale test transakcji scenariusza leżał wszędzie poza nią:
+      w security w `security-infrastructure` (Postgres, przez HTTP), w offboardingu
+      w `offboarding-application` (przez router) i `offboarding-infrastructure`. W
+      `security-orchestration` jest 29 `AllOrNothing` i 9 `ReadOnly`; `AllOrNothingContract` nie
+      rozszerzał żaden. W `offboarding-orchestration` są 3 `AllOrNothing` i jedynym testem modułu
+      jest `ScenarioRulesTest`.
+      Pilot: `RequestPasswordResetContractTest` w `security-orchestration` (dwie tabele i outbox
+      w jednym `FakeTransactions`, zero frameworka). Dowód mutacją: `AllOrNothing.run` bez
+      transakcji czerwieni oba testy kontraktu. Reszta (28 w security, 3 w offboardingu) czeka na
+      słowo właściciela o pilocie; offboarding dodatkowo na los niezacommitowanej roboty z 28.11
+      w portalu (51 plików, outbox przez `SagaAnnouncer`, otwarte „DO DECYZJI” w
+      `microservice-offboarding/todo.md`), która zmienia te trzy scenariusze.
 
 ### 6.2 Testy scenariuszy (na atrapie)
 
