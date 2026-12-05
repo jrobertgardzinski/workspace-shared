@@ -241,13 +241,16 @@ final class InMemoryBroker {
 
 - [x] Stary `system` (małe, jednokrokowe use case'y) przemianować na `usecase`. To **nie** jest nowy `orchestration`.
       Security: `security-system` → `security-usecase` (2026-11-26). Offboarding: 2026-11-28 (portal
-      `b792299`). Memes: czeka.
-- [ ] Orkiestracje z `application` przenieść do nowej warstwy `orchestration`.
+      `b792299`). Memes, comments, collections: 2026-12-05 (portal `19ea7c1`).
+- [x] Orkiestracje z `application` przenieść do nowej warstwy `orchestration`.
       Security: zrobione 2026-11-27 (9.P). Offboarding: 2026-11-28 (portal `711f9b4`): trzy
       `AllOrNothing` (`OpenOffboarding`, `RecordPurgeConfirmation`, `SweepOverdueSagas`), router przez
       runner, `JdbcTransactions` z nowej libki `infrastructure-jdbc-transactions` (`85dd549d`), bo
-      Helidon SE nie ma silnika transakcji. Memes: czeka.
-- [ ] Porty repozytoriów przenieść zgodnie z decyzją 5.1.
+      Helidon SE nie ma silnika transakcji. Memes (`f70b117`), comments (`bdaff6b`), collections
+      (`e1c30a2`): 2026-12-05, zob. sekcja 10.
+- [ ] Porty repozytoriów przenieść zgodnie z decyzją 5.1. Częściowo: porty, których używa tylko
+      scenariusz, zeszły do `usecase` (memes: `ObjectStore`, `ImageEncoder`, `ContentFlags`;
+      comments: `MemeDirectory`, `CommentModeration`); porty repozytoriów zostały w `domain`.
 
 ## 4. Libka dla warstwy orchestration
 
@@ -764,10 +767,57 @@ public final class RequestEmailVerification
     RESTORE), awarie bazy wokół commitu, dostawa co najwyżej raz.
     „Każdy scenariusz dwa razy” czeka na offboarding: świat `account-closure-2` nie otwiera dziś
     żadnej transakcji, więc dwa przebiegi niczego by nie odróżniły.
-- **Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
-  `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).
+- ~~**Potem memes** (portal) według sekcji 3–7, razem z przejściem `UnitOfWork` → `Transactions` w
+  `account-closure` i czterech uczestnikach portalu; libka `unit-of-work` znika (werdykt B).~~
+  Zrobione 2026-12-05, zob. sekcja 10.
 - Przy okazji: `portal/account-closure-2` nie kompilował się od 25.11 (po przenosinach portów);
   naprawione w `ed9754b` w portalu.
+
+## 10. Każdy bounded context ma warstwę orchestration (2026-12-05)
+
+Właściciel 05.12: „dawaj orchestrate na całość w shared i portal. Doprowadź do miejsca, gdzie każdy
+bounded context ma warstwę orchestrate. Potem zbierzemy je wszystkie w jedno miejsce i będziemy
+badać możliwości transakcji: local, distributed itd.”
+
+| serwis | framework | silnik `Transactions` | scenariusze | commit |
+| --- | --- | --- | --- | --- |
+| `microservice-security` (shared) | Micronaut | `infrastructure-micronaut-transactions` | 35, sekcja 9 | 27.11 |
+| `microservice-offboarding` | Helidon SE | `JdbcTransactions` | 3 `AllOrNothing` | portal `711f9b4` |
+| `microservice-memes` | Spring Boot | `SpringTransactions` | 6 `AllOrNothing`, 8 `ReadOnly`, 3 `StepByStep` | portal `f70b117` |
+| `microservice-comments` | Spring Boot | `SpringTransactions` | 3 `AllOrNothing`, 2 `ReadOnly`, 1 `StepByStep` | portal `bdaff6b` |
+| `microservice-user-collections` | Helidon SE | `JdbcTransactions` | 2 `AllOrNothing`, 2 `ReadOnly` | portal `e1c30a2` |
+
+W każdym: scenariusze tylko w `*-orchestration` (`ScenarioRulesTest`), zagnieżdżone `Input` i
+nazwany `Result`, każdy `AllOrNothing` przechodzi `AllOrNothingContract` na jednej bazie w pamięci,
+`*-application` to cienki most do jednego `OrchestrationRunner`, Enforcer
+`framework-stays-in-infrastructure` (w serwisach Helidona z `io.helidon*` na liście; offboarding
+dostał regułę tego samego dnia).
+
+**Świadome wyjątki:**
+- `microservice-email` zostaje BCE na Quarkusie bez warstwy orchestration (właściciel 05.12, po
+  pytaniu, czy email ma w ogóle transakcje: „Pomiń, zostaje BCE”). Wysyła maile z kolejki i nie
+  ma zapisu, który musiałby się zgadzać z czymś innym.
+- Zaślepki w Pythonie (idp, sms, push, image) — poza zakresem.
+- Biblioteki (`email`, `password`, `voting`, …) mają `domain`/`config`/`usecase` (sekcja 1, pkt 1);
+  nie obsługują żądań, więc nie mają scenariuszy.
+
+**Werdykt B domknięty:** `account-closure` (`AtomicClosureParticipant`) i kontrakt hopu
+`meme-deletion` (`AtomicHopContractTest`) stoją na `Transactions`; uczestnicy memes/comments dostają
+ten sam silnik, na którym chodzą ich scenariusze (listenery nie składają już `TransactionTemplate`);
+świat `portal-specs` (`UnitsOfWork`, `ClosureEstate`) implementuje / podaje `Transactions`. Libka
+`unit-of-work` usunięta z kernela.
+
+**Na fazę transakcji (zebrać w jednym miejscu):**
+- Uczestnicy sag nie są scenariuszami runnera: `AtomicClosureParticipant` i
+  `CommentsDeletionParticipant` same otwierają transakcję na `Transactions`; dekoratory
+  `TransactionalPurgeUserContent` (memes) i `PurgeUserComments`/`DeleteThread` (comments) zostają.
+  Czy uczestnik ma być `AllOrNothing` (z `Inbox` przy redelivery z Kafki), czy zostać sagą — do
+  rozstrzygnięcia razem z `Estate`.
+- Konsumenci sagi i kaskady w collections (`PurgeCommandsConsumer`, `CascadeConsumer`) biorą pulę bez
+  transakcji (jedna instrukcja na krok, bez outboxu).
+- `PublishMeme` (memes): proces, który umrze między commitem claimu a commitem zapisu, zostawia claim
+  bez mema (portal `microservice-memes/todo.md`).
+- „Każdy scenariusz dwa razy” (9.S) — świat `account-closure-2` nadal nie otwiera transakcji.
 
 ---
 

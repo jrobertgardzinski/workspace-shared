@@ -170,9 +170,10 @@ After installing, **open a new terminal** so the updated `PATH` is picked up.
 
 This microservice depends on sibling modules that live in separate repositories: `test-starter`,
 `config`, `adjustable-clock`, `email`, `password`,
-`infrastructure-micronaut-clock`, `offline-jwt`, `user-id`, `unit-of-work` and `account-closure`
-(the last three arrived later — the identity of an author, and the closure vocabulary this service
-shares with the portal). The list first named five of them, then eight, and a build on a clean
+`infrastructure-micronaut-clock`, `offline-jwt`, `user-id`, `orchestration` and `account-closure`
+(the last three arrived later — the identity of an author, the kernel's scenario runner and its
+`Transactions` port, and the closure vocabulary this service shares with the portal; `orchestration`
+replaced `unit-of-work` on 2026-12-05). The list first named five of them, then eight, and a build on a clean
 `~/.m2` simply fails on the first missing one — so what follows is the same list, in the same
 order, that [CI](.github/workflows/ci.yml) checks out and installs. The easiest way to keep it
 honest is `shared/estate.sh clone`, which clones the whole estate from `estate/*.repos`.
@@ -188,13 +189,13 @@ on first run.
 mkdir security && cd security
 
 for repo in test-starter config adjustable-clock email password \
-            infrastructure-micronaut-clock offline-jwt user-id unit-of-work \
+            infrastructure-micronaut-clock offline-jwt user-id orchestration \
             account-closure microservice-security; do
   git clone "https://github.com/jrobertgardzinski/$repo.git"
 done
 
 for dir in test-starter config adjustable-clock email password \
-           infrastructure-micronaut-clock offline-jwt user-id unit-of-work \
+           infrastructure-micronaut-clock offline-jwt user-id orchestration \
            account-closure microservice-security; do
   ( cd "$dir" && ./mvnw clean install ) || break
 done
@@ -206,13 +207,13 @@ done
 mkdir security; cd security
 
 foreach ($repo in 'test-starter','config','adjustable-clock','email','password',
-                  'infrastructure-micronaut-clock','offline-jwt','user-id','unit-of-work',
+                  'infrastructure-micronaut-clock','offline-jwt','user-id','orchestration',
                   'account-closure','microservice-security') {
   git clone "https://github.com/jrobertgardzinski/$repo.git"
 }
 
 foreach ($dir in 'test-starter','config','adjustable-clock','email','password',
-                 'infrastructure-micronaut-clock','offline-jwt','user-id','unit-of-work',
+                 'infrastructure-micronaut-clock','offline-jwt','user-id','orchestration',
                  'account-closure','microservice-security') {
   Push-Location $dir
   .\mvnw.cmd clean install

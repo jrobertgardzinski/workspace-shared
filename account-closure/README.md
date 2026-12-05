@@ -34,14 +34,15 @@ one.
 
 ## Also here since 2026-09-26
 
-`UnitOfWork` (from the `unit-of-work` library) and `ClosureConfirmations`: the two ports a participant that confirms through an
-outbox needs — the mark and its confirmation in one unit of work. They were declared twice, once
-per such participant, word for word.
+`Transactions` (from the `orchestration` kernel library; until 2026-12-05 it was `UnitOfWork` from
+the retired `unit-of-work` library) and `ClosureConfirmations`: the two ports a participant that
+confirms through an outbox needs — the mark and its confirmation in one transaction. They were
+declared twice, once per such participant, word for word.
 
 And a test-jar: `ClosureParticipantContractTest` states what every participant owes the orchestrator
 (only the reversible step is confirmed, with the count it reserved; a command for nobody or for
 somebody else's axis is dropped without confirming). `AtomicParticipantContractTest` adds the
-inside-the-unit-of-work check for the outbox participants. Each participant's test extends one of
+inside-the-transaction check for the outbox participants. Each participant's test extends one of
 them and keeps only what is specific to its axis.
 
 ## What is deliberately NOT here

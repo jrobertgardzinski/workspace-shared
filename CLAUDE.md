@@ -32,7 +32,7 @@ it is the contract BETWEEN identity and the portal, and identity is shared with 
 This repository holds the kernel as directories: the
 shared libraries (`test-starter`, `config`,
 `email`, `password`, `adjustable-clock`, `infrastructure-micronaut-clock`,
-`infrastructure-spring-outbox`, `transactional-outbox`, `unit-of-work`,
+`infrastructure-spring-outbox`, `transactional-outbox`,
 `orchestration`, `orchestration-test`, `infrastructure-spring-transactions`,
 `infrastructure-micronaut-transactions`, `infrastructure-jdbc-transactions`,
 `envelope`, `observation`, `user-id`, `voting`, `offline-jwt`), the hexagonal

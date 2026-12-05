@@ -41,7 +41,6 @@
         <module>voting</module>
         <module>observation</module>
         <module>envelope</module>
-        <module>unit-of-work</module>
         <!-- the orchestration layer: the kinds, the Transactions port and the runner; its test
              doubles and contracts; the port on Spring and on Micronaut -->
         <module>orchestration</module>

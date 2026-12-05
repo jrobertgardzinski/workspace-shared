@@ -35,7 +35,7 @@
       service. Nor the conditions a closure may carry: what those WORDS mean is the portal's
       business and lives in portal-libs/purge-rule, which is why the skeleton hands the whole
       command to the participant and lets it read its own axis. Pure Java, only user-id,
-      unit-of-work and slf4j beside it, so Micronaut, Spring and Quarkus consumers can all hold it.
+      orchestration (for its Transactions port) and slf4j beside it, so Micronaut, Spring and Quarkus consumers can all hold it.
     -->
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
@@ -44,9 +44,10 @@
 
     <dependencies>
         <dependency>
-            <!-- the promise the mark and its confirmation commit together -->
+            <!-- the promise the mark and its confirmation commit together: the kernel's
+                 Transactions port, the one every scenario of the participant's service runs on -->
             <groupId>com.jrobertgardzinski</groupId>
-            <artifactId>unit-of-work</artifactId>
+            <artifactId>orchestration</artifactId>
             <version>1.0.0-SNAPSHOT</version>
         </dependency>
         <dependency>

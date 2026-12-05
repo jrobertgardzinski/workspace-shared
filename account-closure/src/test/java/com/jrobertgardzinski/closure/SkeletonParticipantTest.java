@@ -30,7 +30,7 @@ class SkeletonParticipantTest extends AtomicParticipantContractTest {
         private boolean reservedNothing;
 
         private OneNumberParticipant() {
-            super(confirmations, unitOfWork);
+            super(confirmations, transactions);
         }
 
         @Override
