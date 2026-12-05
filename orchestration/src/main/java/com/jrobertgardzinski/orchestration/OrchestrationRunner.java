@@ -1,11 +1,16 @@
 package com.jrobertgardzinski.orchestration;
 
+import com.jrobertgardzinski.orchestration.listener.OrchestrationListener;
+import com.jrobertgardzinski.orchestration.once.Inbox;
+import com.jrobertgardzinski.orchestration.once.Progress;
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
+
 /**
  * The one door to every scenario (Mediator). The application layer does not call a scenario; it
  * asks the runner to, and the runner hands the scenario's kind the {@link Transactions} engine, so
  * the kind keeps its promise ({@link AllOrNothing}: one transaction, again after a lost race;
- * {@link ReadOnly}: a read-only one; {@link StepByStep}: none, its steps open their own), and
- * tells the {@link OrchestrationListener} how the run ended.
+ * {@link ReadOnly}: a read-only one; {@link StepByStep} and {@link ResumableSteps}: none, their
+ * steps open their own), and tells the {@link OrchestrationListener} how the run ended.
  *
  * <p>A scenario does not run another scenario (the kinds would mix: a {@code ReadOnly} calling an
  * {@code AllOrNothing} would write in a read-only transaction). Scenarios are joined by events.
@@ -52,8 +57,8 @@ public final class OrchestrationRunner {
     /**
      * Runs a step a message asked for, once per message: a second delivery of the same
      * {@code messageId} is skipped. An {@link AllOrNothing} here, because only there does the
-     * note in the inbox commit with everything the step did; a {@link StepByStep} runs once as a
-     * {@link ResumableSteps}, through the overload below.
+     * note in the inbox commit with everything the step did; steps that commit one by one run once
+     * as a {@link ResumableSteps}, through the overload below.
      */
     public <I, O> Delivery<O> runOnce(String messageId, AllOrNothing<I, O> orchestration, I input) {
         return metrics.around(

@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.security.infrastructure.persistence;
 
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
-import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.password.domain.HashAlgorithmPort;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;

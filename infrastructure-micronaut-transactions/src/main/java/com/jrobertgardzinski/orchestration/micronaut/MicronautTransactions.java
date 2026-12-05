@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.orchestration.micronaut;
 
-import com.jrobertgardzinski.orchestration.Transactions;
-import com.jrobertgardzinski.orchestration.VersionConflict;
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
+import com.jrobertgardzinski.orchestration.transaction.VersionConflict;
 import io.micronaut.data.exceptions.OptimisticLockException;
 import io.micronaut.transaction.TransactionOperations;
 

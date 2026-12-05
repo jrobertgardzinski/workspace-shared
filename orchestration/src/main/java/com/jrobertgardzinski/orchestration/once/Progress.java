@@ -1,4 +1,7 @@
-package com.jrobertgardzinski.orchestration;
+package com.jrobertgardzinski.orchestration.once;
+
+import com.jrobertgardzinski.orchestration.ResumableSteps;
+import com.jrobertgardzinski.orchestration.transaction.VersionConflict;
 
 /**
  * Where each process of a {@link ResumableSteps} stands (Memento): how many of its steps stand, and
@@ -6,8 +9,8 @@ package com.jrobertgardzinski.orchestration;
  * counts, so after a crash it says exactly how far the process got, and a step that committed is
  * never done again.
  *
- * <p>The twin of {@link Inbox} for a {@link StepByStep}: an inbox note commits with the whole of an
- * {@code AllOrNothing}, while here every step commits on its own, and its count with it.
+ * <p>The twin of {@link Inbox}: an inbox note commits with the whole of an {@code AllOrNothing},
+ * while here every step commits on its own, and its count with it.
  */
 public interface Progress {
 

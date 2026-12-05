@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.closure;
 
 import com.jrobertgardzinski.identity.UserId;
-import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
 
 /**
  * A {@link ClosureParticipant} that owes the orchestrator its own confirmation, and therefore has

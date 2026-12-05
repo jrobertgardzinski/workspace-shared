@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.orchestration.jdbc;
 
-import com.jrobertgardzinski.orchestration.Transactions;
-import com.jrobertgardzinski.orchestration.VersionConflict;
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
+import com.jrobertgardzinski.orchestration.transaction.VersionConflict;
 
 import javax.sql.DataSource;
 import java.lang.reflect.InvocationTargetException;

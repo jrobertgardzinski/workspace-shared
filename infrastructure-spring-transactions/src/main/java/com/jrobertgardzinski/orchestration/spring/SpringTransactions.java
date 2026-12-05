@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.orchestration.spring;
 
-import com.jrobertgardzinski.orchestration.Transactions;
-import com.jrobertgardzinski.orchestration.VersionConflict;
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
+import com.jrobertgardzinski.orchestration.transaction.VersionConflict;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;

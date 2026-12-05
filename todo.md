@@ -86,6 +86,28 @@ test sagi i czy obsługuje asynchroniczność (tak: zestaw `orchestration-test`,
   i `Progress` (230 linii, zero użyć); werdyktu o niej nie było.
 - Otwarte zostaje to, od czego zaczął się wieczór: właściciel nie czyta kodu libki swobodnie.
 
+### 0.3 Pakiety libki i `ResumableSteps` jako czwarty rodzaj (2026-12-05)
+
+Właściciel: „ogarnij pakiety w `orchestration`. Teraz jest za płasko.” W trakcie: „wolałbym
+`ResumableSteps` na równo w hierarchii dziedziczenia obok `StepByStep`, `AllOrNothing` i
+`ReadOnly`. Jak trzeba to użyj kompozycji dla wspólnych części”.
+
+```
+com.jrobertgardzinski.orchestration      Orchestration (sealed), AllOrNothing, StepByStep,
+                                         ResumableSteps, ReadOnly, OrchestrationRunner, Metrics
+├── transaction   Transactions, VersionConflict
+├── once          Inbox, Progress
+└── listener      OrchestrationListener
+```
+
+- Rodzaje i runner zostają w jednym pakiecie: `run` jest package-private (5.3 A: pilnuje
+  kompilator), a podklasy klasy `sealed` muszą leżeć w jej pakiecie (moduł nienazwany).
+- `ResumableSteps extends Orchestration` (było: `extends StepByStep`), `permits` ma cztery rodzaje.
+  Wspólna z `StepByStep` jest tylko jedna linia, `final run` bez transakcji wokół
+  (`return execute(input)`), więc kompozycji nie trzeba. Etykieta `kind` w metrykach takiego
+  scenariusza to teraz `ResumableSteps`, nie `StepByStep`.
+- Importy przepisane w całej posiadłości (`shared` i `portal`); `formula` libki nie używa.
+
 ## 1. Ustalenia
 
 1. Biblioteka (np. password) ma 3 warstwy: `domain` → `config` → `usecase`.

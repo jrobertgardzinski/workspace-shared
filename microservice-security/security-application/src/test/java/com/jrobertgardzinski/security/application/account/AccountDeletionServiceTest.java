@@ -2,7 +2,7 @@ package com.jrobertgardzinski.security.application.account;
 
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
-import com.jrobertgardzinski.orchestration.OrchestrationListener;
+import com.jrobertgardzinski.orchestration.listener.OrchestrationListener;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.orchestration.test.InMemoryInbox;

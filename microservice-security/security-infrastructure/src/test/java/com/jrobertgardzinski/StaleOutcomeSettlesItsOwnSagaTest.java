@@ -1,6 +1,6 @@
 package com.jrobertgardzinski;
 
-import com.jrobertgardzinski.orchestration.OrchestrationListener;
+import com.jrobertgardzinski.orchestration.listener.OrchestrationListener;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.orchestration.test.FakeTransactions;
 import com.jrobertgardzinski.email.domain.Email;

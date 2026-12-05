@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.orchestration.test;
 
-import com.jrobertgardzinski.orchestration.Progress;
-import com.jrobertgardzinski.orchestration.VersionConflict;
+import com.jrobertgardzinski.orchestration.once.Progress;
+import com.jrobertgardzinski.orchestration.transaction.VersionConflict;
 
 import java.util.HashMap;
 import java.util.Map;

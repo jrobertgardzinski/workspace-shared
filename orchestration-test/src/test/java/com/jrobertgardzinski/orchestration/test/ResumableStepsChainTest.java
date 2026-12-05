@@ -1,8 +1,8 @@
 package com.jrobertgardzinski.orchestration.test;
 
-import com.jrobertgardzinski.orchestration.OrchestrationListener;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.orchestration.ResumableSteps;
+import com.jrobertgardzinski.orchestration.listener.OrchestrationListener;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;

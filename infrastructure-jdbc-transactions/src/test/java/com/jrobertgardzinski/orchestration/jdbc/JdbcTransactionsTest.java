@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.orchestration.jdbc;
 
-import com.jrobertgardzinski.orchestration.VersionConflict;
+import com.jrobertgardzinski.orchestration.transaction.VersionConflict;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

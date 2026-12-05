@@ -1,10 +1,14 @@
 package com.jrobertgardzinski.orchestration;
 
+import com.jrobertgardzinski.orchestration.once.Progress;
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
+
 import java.util.List;
 
 /**
- * A {@link StepByStep} that knows its steps, so it can take them back and, run once per message,
- * go on where it stopped (todo.md 2.3: Command with undo, Memento, Template Method).
+ * Every step commits on its own, as in a {@link StepByStep}, but here the scenario lists its steps,
+ * so the kind can take them back and, run once per message, go on where it stopped (todo.md 2.3:
+ * Command with undo, Memento, Template Method).
  *
  * <p>Every step is a {@link Step}: done in a transaction of its own, taken back by its
  * compensation. A step that cannot go on throws {@link CannotContinue}; its own transaction rolls
@@ -12,12 +16,13 @@ import java.util.List;
  * own. Any other exception is a crash: it goes on to the caller unchanged, and nothing is taken back.
  *
  * <p>Run by {@link OrchestrationRunner#run}, the scenario has no memory: a crash between two steps
- * is left to the repair every {@code StepByStep} needs (a clean-up from the clock). Run by
+ * is left to a repair, as in a {@code StepByStep} (a clean-up from the clock). Run by
  * {@link OrchestrationRunner#runOnce(String, ResumableSteps, Object)}, the message is the process:
  * its {@link Progress} moves in each step's transaction, so the next delivery of the same message
  * goes on from the first step that did not commit, a taking-back goes on taking back, and a process
- * that finished either way is a {@code Duplicate}. That is what lets an asynchronous chain carry a
- * {@code StepByStep}: delivered at least once, and still every step's database work exactly once.
+ * that finished either way is a {@code Duplicate}. That is what lets an asynchronous chain carry
+ * steps that commit one by one: delivered at least once, and still every step's database work
+ * exactly once.
  * A step with an effect beyond the database (a request, an upload) may still run twice, when the
  * process dies after the effect and before the commit, so it has to be idempotent.
  *
@@ -26,7 +31,7 @@ import java.util.List;
  *
  * @param <I> what every step is given: for a process a message started, the message's payload
  */
-public abstract class ResumableSteps<I> extends StepByStep<I, ResumableSteps.Ending> {
+public abstract non-sealed class ResumableSteps<I> extends Orchestration<I, ResumableSteps.Ending> {
 
     private final Transactions transactions;
     private final Progress progress;
@@ -72,6 +77,12 @@ public abstract class ResumableSteps<I> extends StepByStep<I, ResumableSteps.End
 
     /** The steps, in order; the same list every time, because a resumed process counts against it. */
     protected abstract List<Step<I>> steps();
+
+    /** No transaction around: every step, and every compensation, opens its own. */
+    @Override
+    final Ending run(Transactions transactions, I input) {
+        return execute(input);
+    }
 
     /** Without memory: the steps in order, and the standing ones taken back when one cannot go on. */
     @Override

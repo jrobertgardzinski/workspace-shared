@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.orchestration.test;
 
-import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
 
 import java.util.ArrayList;
 import java.util.List;

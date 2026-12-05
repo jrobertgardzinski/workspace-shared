@@ -7,15 +7,33 @@ what commits together. The plan and its verdicts are in the workspace `todo.md`.
 domain → config → usecase → orchestration → application → infrastructure
 ```
 
-## Three kinds
+## Packages
+
+```
+com.jrobertgardzinski.orchestration      what a scenario extends, and the one door
+├── Orchestration                        sealed: the four kinds below, and no other
+├── AllOrNothing, StepByStep, ResumableSteps, ReadOnly
+├── OrchestrationRunner (+ Metrics)
+├── transaction   Transactions, VersionConflict   the engine; Spring, Micronaut, JDBC implement it
+├── once          Inbox, Progress                 what runOnce remembers about a message
+└── listener      OrchestrationListener           how every run ended, for logs and metrics
+```
+
+The kinds and the runner share one package on purpose: `run` is package-private, so only the
+runner calls it, and a sealed class's subclasses must sit in its own package. The sub-packages are
+the ports infrastructure implements; their code needs nothing from the kinds.
+
+## Four kinds
 
 | Kind | Promise | What the kind's `final run` does around `execute` |
 |---|---|---|
 | `AllOrNothing` | the whole scenario is one transaction | opens it; runs it again on a `VersionConflict`, three times at most |
 | `StepByStep` | every step commits alone; the scenario answers for its own consistency | nothing: the steps go through `Transactions` themselves |
+| `ResumableSteps` | every step commits alone, and the scenario lists them, each with its compensation | nothing; its own `execute` takes the standing steps back when one cannot go on |
 | `ReadOnly` | writes nothing | opens a read-only transaction |
 
-The kind keeps its promise itself: a scenario writes only `execute`, and `run` is `final`. `run` is
+The kind keeps its promise itself: a scenario writes only `execute` (a `ResumableSteps` only
+`steps()`), and `run` is `final`. `run` is
 package-private, so only `OrchestrationRunner` calls it, and the runner hands it the `Transactions`
 engine as an argument, so the scenario never holds the engine. `execute` is protected, so only the
 kind calls it (the compiler holds both lines).
@@ -52,11 +70,11 @@ kind the engine. `runOnce(messageId, …)` runs what a message asked for, once p
 
 - an `AllOrNothing`: the `Inbox` note is taken in the step's own transaction, so a second delivery
   of the message is skipped;
-- a `ResumableSteps` (a `StepByStep` that lists its steps, each with its compensation): the message
+- a `ResumableSteps` (steps that commit one by one, listed with their compensations): the message
   is the process, and its `Progress` moves in every step's own transaction, so a second delivery
   goes on from the first step that did not commit, and is skipped once the process finished.
 
-## StepByStep that resumes
+## ResumableSteps
 
 ```java
 final class PublishInSteps extends ResumableSteps<String> {

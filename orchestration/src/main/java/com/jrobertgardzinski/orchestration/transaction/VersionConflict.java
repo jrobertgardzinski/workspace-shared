@@ -1,4 +1,6 @@
-package com.jrobertgardzinski.orchestration;
+package com.jrobertgardzinski.orchestration.transaction;
+
+import com.jrobertgardzinski.orchestration.AllOrNothing;
 
 /**
  * Somebody changed the data between this transaction's read and its write (optimistic locking).

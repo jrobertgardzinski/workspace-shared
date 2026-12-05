@@ -1,8 +1,8 @@
 package com.jrobertgardzinski.orchestration.test;
 
 import com.jrobertgardzinski.orchestration.AllOrNothing;
-import com.jrobertgardzinski.orchestration.OrchestrationListener;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
+import com.jrobertgardzinski.orchestration.listener.OrchestrationListener;
 import com.jrobertgardzinski.orchestration.test.AnyBroker.Delivery;
 import com.jrobertgardzinski.orchestration.test.AnyBroker.Message;
 import com.jrobertgardzinski.orchestration.test.AnyBroker.Order;

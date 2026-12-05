@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.orchestration.test;
 
-import com.jrobertgardzinski.orchestration.OrchestrationListener;
+import com.jrobertgardzinski.orchestration.listener.OrchestrationListener;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.orchestration.test.Memes.Meme;
 import com.jrobertgardzinski.orchestration.test.Memes.MemeEvent;

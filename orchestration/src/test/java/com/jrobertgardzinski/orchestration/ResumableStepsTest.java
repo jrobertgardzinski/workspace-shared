@@ -3,6 +3,10 @@ package com.jrobertgardzinski.orchestration;
 import com.jrobertgardzinski.orchestration.ResumableSteps.CannotContinue;
 import com.jrobertgardzinski.orchestration.ResumableSteps.Ending;
 import com.jrobertgardzinski.orchestration.ResumableSteps.Step;
+import com.jrobertgardzinski.orchestration.listener.OrchestrationListener;
+import com.jrobertgardzinski.orchestration.once.Inbox;
+import com.jrobertgardzinski.orchestration.once.Progress;
+import com.jrobertgardzinski.orchestration.transaction.VersionConflict;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -68,8 +72,8 @@ class ResumableStepsTest {
         assertThat(done).isEmpty();
         assertThat(runs).extracting(OrchestrationListener.Run::kind, OrchestrationListener.Run::result)
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("StepByStep", "Completed"),
-                        org.assertj.core.groups.Tuple.tuple("StepByStep", "Duplicate"));
+                        org.assertj.core.groups.Tuple.tuple("ResumableSteps", "Completed"),
+                        org.assertj.core.groups.Tuple.tuple("ResumableSteps", "Duplicate"));
     }
 
     @Test

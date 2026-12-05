@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.orchestration.test;
 
-import com.jrobertgardzinski.orchestration.Inbox;
+import com.jrobertgardzinski.orchestration.once.Inbox;
 
 import java.util.HashSet;
 import java.util.Set;

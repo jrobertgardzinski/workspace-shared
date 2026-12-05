@@ -1,4 +1,6 @@
-package com.jrobertgardzinski.orchestration;
+package com.jrobertgardzinski.orchestration.listener;
+
+import com.jrobertgardzinski.orchestration.Orchestration;
 
 import java.time.Duration;
 
@@ -21,8 +23,8 @@ public interface OrchestrationListener {
      * One run, after it ended.
      *
      * @param orchestration the scenario's name ({@link Orchestration#name()})
-     * @param kind          the simple name of its kind: {@code AllOrNothing}, {@code StepByStep}
-     *                      or {@code ReadOnly}
+     * @param kind          the simple name of its kind: {@code AllOrNothing}, {@code StepByStep},
+     *                      {@code ResumableSteps} or {@code ReadOnly}
      * @param took          the whole run, the commit included
      * @param result        the simple name of what it answered (a {@code Result} variant such as
      *                      {@code Sent} or {@code Throttled}; {@code void} for none, {@code Duplicate}

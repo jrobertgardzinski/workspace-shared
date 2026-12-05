@@ -1,6 +1,6 @@
 package com.jrobertgardzinski.orchestration.micronaut;
 
-import com.jrobertgardzinski.orchestration.VersionConflict;
+import com.jrobertgardzinski.orchestration.transaction.VersionConflict;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.core.type.Argument;
 import io.micronaut.data.exceptions.OptimisticLockException;

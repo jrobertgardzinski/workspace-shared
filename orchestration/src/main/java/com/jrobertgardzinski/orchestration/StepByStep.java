@@ -1,5 +1,7 @@
 package com.jrobertgardzinski.orchestration;
 
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
+
 /**
  * Every step commits on its own, so the scenario answers for its own consistency: retries,
  * compensations or a clean-up job.
@@ -16,8 +18,8 @@ package com.jrobertgardzinski.orchestration;
  * infrastructure.
  *
  * <p>A scenario whose steps can be listed, each with its compensation, extends
- * {@link ResumableSteps}: then it takes itself back when a step cannot go on, and a message can
- * start it once, going on where it stopped after a crash.
+ * {@link ResumableSteps} instead: then it takes itself back when a step cannot go on, and a message
+ * can start it once, going on where it stopped after a crash.
  */
 public abstract non-sealed class StepByStep<I, O> extends Orchestration<I, O> {
 

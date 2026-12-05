@@ -2,7 +2,7 @@ package com.jrobertgardzinski.orchestration.test;
 
 import com.jrobertgardzinski.orchestration.AllOrNothing;
 import com.jrobertgardzinski.orchestration.StepByStep;
-import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
 
 /** A tiny portal for the tests: memes, their events, and one scenario of each kind that writes. */
 final class Memes {

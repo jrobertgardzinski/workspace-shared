@@ -3,7 +3,7 @@ package com.jrobertgardzinski.persistence;
 import com.jrobertgardzinski.TokenHashing;
 import com.jrobertgardzinski.TotpSecretCipher;
 import com.jrobertgardzinski.email.domain.Email;
-import com.jrobertgardzinski.orchestration.Transactions;
+import com.jrobertgardzinski.orchestration.transaction.Transactions;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
 import com.jrobertgardzinski.security.domain.repository.EnrolledFactorRepository;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
