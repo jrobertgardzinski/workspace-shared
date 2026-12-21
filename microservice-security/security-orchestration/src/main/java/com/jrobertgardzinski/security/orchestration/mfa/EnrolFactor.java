@@ -42,7 +42,7 @@ public final class EnrolFactor
             Supplier<Caller> callerCandidate,
             Supplier<AccessToken> accessTokenCandidate,
             Supplier<FactorType> typeCandidate,
-            String target) {
+            Optional<String> target) {
     }
 
     public sealed interface Result {
@@ -64,8 +64,8 @@ public final class EnrolFactor
 
     /**
      * An enrolment as a signed-in person asks for it. {@code accessToken} is the bearer token as
-     * sent, or null when there was none; {@code target} is where a code factor should send its
-     * codes, or null for the caller's own address. What passes the gate goes on to
+     * sent; building it throws when there was none. {@code target} is where a code factor should
+     * send its codes; none is the caller's own address. What passes the gate goes on to
      * {@link #execute(Caller, FactorType, String)}.
      */
     @Override
@@ -107,9 +107,9 @@ public final class EnrolFactor
         // the e-mail factor's code always goes to the caller's OWN, already verified address, never
         // to a target the request names: a thief would point the codes at their own inbox
         String destination =
-                FactorType.EMAIL_CODE.equals(type) || input.target() == null
+                FactorType.EMAIL_CODE.equals(type)
                         ? caller.email().value()
-                        : input.target();
+                        : input.target().orElse(caller.email().value());
 
         return execute(caller, type, destination);
     }

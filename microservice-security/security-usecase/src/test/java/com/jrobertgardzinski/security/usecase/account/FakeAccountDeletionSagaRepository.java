@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -40,12 +41,12 @@ public final class FakeAccountDeletionSagaRepository implements AccountDeletionS
     }
 
     @Override
-    public boolean complete(UUID sagaId, String email, Instant at) {
+    public boolean complete(Optional<UUID> sagaId, String email, Instant at) {
         return settle(sagaId, email, "COMPLETED");
     }
 
     @Override
-    public boolean compensate(UUID sagaId, String email, Instant at) {
+    public boolean compensate(Optional<UUID> sagaId, String email, Instant at) {
         return settle(sagaId, email, "COMPENSATED");
     }
 
@@ -78,10 +79,10 @@ public final class FakeAccountDeletionSagaRepository implements AccountDeletionS
                 .anyMatch(saga -> saga.email().equals(email) && saga.state().equals("STARTED"));
     }
 
-    private boolean settle(UUID sagaId, String email, String to) {
+    private boolean settle(Optional<UUID> sagaId, String email, String to) {
         for (Map.Entry<UUID, Saga> entry : sagas.snapshot().entrySet()) {
             Saga saga = entry.getValue();
-            if ((sagaId == null || entry.getKey().equals(sagaId))
+            if ((sagaId.isEmpty() || entry.getKey().equals(sagaId.get()))
                     && saga.email().equals(email) && saga.state().equals("STARTED")) {
                 sagas.put(entry.getKey(), new Saga(saga.email(), to, saga.createdAt()));
                 return true;

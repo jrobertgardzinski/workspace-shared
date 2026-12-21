@@ -20,6 +20,7 @@ import io.micronaut.runtime.server.EmbeddedServer;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -204,14 +205,14 @@ public class HttpDeleteAccountSteps {
     public void thePortalConfirmsTheContentPurge() {
         // the service method the Kafka listener calls on a PORTAL_CONTENT_PURGED outcome
         server.getApplicationContext().getBean(AccountDeletionService.class)
-                .completePurgeOnce(UUID.randomUUID().toString(), announcedSagaId(), email);
+                .completePurgeOnce(UUID.randomUUID().toString(), Optional.of(announcedSagaId()), Optional.of(email));
     }
 
     @When("the portal reports the content purge failed")
     public void thePortalReportsTheContentPurgeFailed() {
         // ...and on a PORTAL_PURGE_FAILED outcome
         server.getApplicationContext().getBean(AccountDeletionService.class)
-                .compensateOnce(UUID.randomUUID().toString(), announcedSagaId(), email);
+                .compensateOnce(UUID.randomUUID().toString(), Optional.of(announcedSagaId()), Optional.of(email));
     }
 
     /** The saga of the fact just announced — the handle the portal echoes back on its outcome. */

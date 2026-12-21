@@ -37,8 +37,8 @@ public final class ContinueStepUp
 
     public record Input(
             Supplier<Caller> callerCandidate,
-            String ticket,
-            String proof) {
+            Optional<String> ticket,
+            Optional<String> proof) {
     }
 
     public sealed interface Result {
@@ -83,22 +83,23 @@ public final class ContinueStepUp
                     decision.retryAfterSeconds());
         }
 
+        Optional<String> ticket = input.ticket().filter(text -> !text.isBlank());
+        Optional<String> proof = input.proof().filter(text -> !text.isBlank());
+
         if (
-                input.ticket() == null ||
-                input.ticket().isBlank() ||
-                input.proof() == null ||
-                input.proof().isBlank()
+                ticket.isEmpty() ||
+                proof.isEmpty()
         ) {
             return new Result.MissingTicketOrProof();
         }
 
         // the session and the action the ticket was opened for, read BEFORE the proof is judged:
         // a chain that completes closes its ticket
-        Optional<StepUpRepository.StepUpPending> stepUpPending = store.find(input.ticket());
+        Optional<StepUpRepository.StepUpPending> stepUpPending = store.find(ticket.get());
 
         PresentProof.Passed passed;
         try {
-            passed = presentProof.present(input.ticket(), input.proof());
+            passed = presentProof.present(ticket.get(), proof.get());
         } catch (PresentProof.InvalidTicket invalidTicket) {
             return new Result.InvalidTicket();
         } catch (PresentProof.TooManyAttempts tooManyAttempts) {
@@ -126,7 +127,7 @@ public final class ContinueStepUp
         }
 
         return new Result.FactorRequired(
-                input.ticket(),
+                ticket.get(),
                 passed.chain().currentType(),
                 passed.chain().challengeData());
     }

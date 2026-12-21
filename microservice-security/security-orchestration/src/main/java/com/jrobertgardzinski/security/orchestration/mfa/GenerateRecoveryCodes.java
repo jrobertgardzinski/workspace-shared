@@ -45,7 +45,7 @@ public final class GenerateRecoveryCodes
         record UnreadableCaller() implements Result {}
     }
 
-    /** {@code accessToken} is the bearer token as sent, or null when there was none. */
+    /** {@code accessToken} is the bearer token as sent; building it throws when there was none. */
     @Override
     protected Result execute(Input input) {
 

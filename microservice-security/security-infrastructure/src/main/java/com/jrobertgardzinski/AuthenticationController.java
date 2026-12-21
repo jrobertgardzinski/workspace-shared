@@ -62,8 +62,8 @@ public class AuthenticationController {
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     public HttpResponse<Map<String, Object>> authenticate(@Body Map<String, String> body, HttpRequest<?> request) {
         Authentication.Result result = authenticationService.authenticate(
-                body.get("email"),
-                body.get("password"),
+                JsonBody.text(body, "email"),
+                JsonBody.text(body, "password"),
                 ipResolver.resolve(request).value(),
                 request.getHeaders().findFirst("User-Agent").orElse(""));
 

@@ -35,6 +35,7 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -108,14 +109,14 @@ class AdminServiceTest {
 
         assertInstanceOf(
                 ResetFactors.Result.NotAnAdmin.class,
-                service.resetFactors(SOMEBODY, ACCESS_TOKEN, LOCKED_OUT));
+                service.resetFactors(SOMEBODY, Optional.of(ACCESS_TOKEN), LOCKED_OUT));
         // not even that the address they named is no address, or that the role they named is no role
         assertInstanceOf(
                 ResetFactors.Result.NotAnAdmin.class,
-                service.resetFactors(SOMEBODY, ACCESS_TOKEN, "not-an-address"));
+                service.resetFactors(SOMEBODY, Optional.of(ACCESS_TOKEN), "not-an-address"));
         assertInstanceOf(
                 SetUserRoles.Result.NotAnAdmin.class,
-                service.setRoles(SOMEBODY, ACCESS_TOKEN, "not-an-address", List.of("EMPEROR")));
+                service.setRoles(SOMEBODY, Optional.of(ACCESS_TOKEN), "not-an-address", Optional.of(List.of("EMPEROR"))));
         assertInstanceOf(
                 ListSettings.Result.NotAnAdmin.class,
                 service.settings(SOMEBODY));
@@ -124,10 +125,10 @@ class AdminServiceTest {
                 service.passwordPolicy(SOMEBODY));
         assertInstanceOf(
                 SetSetting.Result.NotAnAdmin.class,
-                service.setSetting(SOMEBODY, ACCESS_TOKEN, MinLength.KEY, null));
+                service.setSetting(SOMEBODY, Optional.of(ACCESS_TOKEN), MinLength.KEY, Optional.empty()));
         assertInstanceOf(
                 SetPasswordMinLength.Result.NotAnAdmin.class,
-                service.setPasswordMinLength(SOMEBODY, ACCESS_TOKEN, "not-a-number"));
+                service.setPasswordMinLength(SOMEBODY, Optional.of(ACCESS_TOKEN), Optional.of("not-a-number")));
 
         assertEquals(1, enrolledFactors.findByUser(Email.of(LOCKED_OUT)).size());
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.ADMIN_RESET));
@@ -140,20 +141,20 @@ class AdminServiceTest {
 
         ResetFactors.Result.StepUpRequired refused = assertInstanceOf(
                 ResetFactors.Result.StepUpRequired.class,
-                service.resetFactors(ADMIN, ACCESS_TOKEN, LOCKED_OUT));
+                service.resetFactors(ADMIN, Optional.of(ACCESS_TOKEN), LOCKED_OUT));
         assertEquals(StepUpAction.ADMIN_RESET, refused.action());
         assertEquals(1, enrolledFactors.findByUser(Email.of(LOCKED_OUT)).size());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_RESET);
         assertInstanceOf(
                 ResetFactors.Result.FactorsReset.class,
-                service.resetFactors(ADMIN, ACCESS_TOKEN, LOCKED_OUT));
+                service.resetFactors(ADMIN, Optional.of(ACCESS_TOKEN), LOCKED_OUT));
         assertEquals(List.of(), enrolledFactors.findByUser(Email.of(LOCKED_OUT)));
 
         // one-shot: the same token does not pull the lever twice
         assertInstanceOf(
                 ResetFactors.Result.StepUpRequired.class,
-                service.resetFactors(ADMIN, ACCESS_TOKEN, LOCKED_OUT));
+                service.resetFactors(ADMIN, Optional.of(ACCESS_TOKEN), LOCKED_OUT));
     }
 
     @Test
@@ -164,16 +165,16 @@ class AdminServiceTest {
 
         assertInstanceOf(
                 ResetFactors.Result.StepUpRequired.class,
-                service.resetFactors(ADMIN, null, LOCKED_OUT));
+                service.resetFactors(ADMIN, Optional.empty(), LOCKED_OUT));
         assertInstanceOf(
                 SetUserRoles.Result.StepUpRequired.class,
-                service.setRoles(ADMIN, null, SOMEBODY, List.of("MODERATOR")));
+                service.setRoles(ADMIN, Optional.empty(), SOMEBODY, Optional.of(List.of("MODERATOR"))));
         assertInstanceOf(
                 SetSetting.Result.StepUpRequired.class,
-                service.setSetting(ADMIN, null, MinLength.KEY, "12"));
+                service.setSetting(ADMIN, Optional.empty(), MinLength.KEY, Optional.of("12")));
         assertInstanceOf(
                 SetPasswordMinLength.Result.StepUpRequired.class,
-                service.setPasswordMinLength(ADMIN, null, "12"));
+                service.setPasswordMinLength(ADMIN, Optional.empty(), Optional.of("12")));
     }
 
     @Test
@@ -183,7 +184,7 @@ class AdminServiceTest {
 
         assertInstanceOf(
                 ResetFactors.Result.InvalidEmail.class,
-                service.resetFactors(ADMIN, ACCESS_TOKEN, "not-an-address"));
+                service.resetFactors(ADMIN, Optional.of(ACCESS_TOKEN), "not-an-address"));
 
         // the elevation is still there for the corrected attempt
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.ADMIN_RESET));
@@ -198,13 +199,13 @@ class AdminServiceTest {
 
         SetUserRoles.Result.StepUpRequired refused = assertInstanceOf(
                 SetUserRoles.Result.StepUpRequired.class,
-                service.setRoles(ADMIN, ACCESS_TOKEN, SOMEBODY, List.of("MODERATOR")));
+                service.setRoles(ADMIN, Optional.of(ACCESS_TOKEN), SOMEBODY, Optional.of(List.of("MODERATOR"))));
         assertEquals(StepUpAction.ADMIN_ROLES, refused.action());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_ROLES);
         SetUserRoles.Result.Updated updated = assertInstanceOf(
                 SetUserRoles.Result.Updated.class,
-                service.setRoles(ADMIN, ACCESS_TOKEN, SOMEBODY, List.of(" moderator ")));
+                service.setRoles(ADMIN, Optional.of(ACCESS_TOKEN), SOMEBODY, Optional.of(List.of(" moderator "))));
 
         // USER is what "signed in" means: it cannot be taken away
         assertEquals(Set.of(Role.MODERATOR, Role.USER), updated.roles());
@@ -219,16 +220,16 @@ class AdminServiceTest {
 
         assertInstanceOf(
                 SetUserRoles.Result.InvalidEmail.class,
-                service.setRoles(ADMIN, ACCESS_TOKEN, "not-an-address", List.of("MODERATOR")));
+                service.setRoles(ADMIN, Optional.of(ACCESS_TOKEN), "not-an-address", Optional.of(List.of("MODERATOR"))));
 
         assertInstanceOf(
                 SetUserRoles.Result.UnknownRole.class,
-                service.setRoles(ADMIN, ACCESS_TOKEN, SOMEBODY, List.of("EMPEROR")));
+                service.setRoles(ADMIN, Optional.of(ACCESS_TOKEN), SOMEBODY, Optional.of(List.of("EMPEROR"))));
 
         // a request that carried no list at all names no role either
         assertInstanceOf(
                 SetUserRoles.Result.UnknownRole.class,
-                service.setRoles(ADMIN, ACCESS_TOKEN, SOMEBODY, null));
+                service.setRoles(ADMIN, Optional.of(ACCESS_TOKEN), SOMEBODY, Optional.empty()));
 
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.ADMIN_ROLES));
     }
@@ -240,7 +241,7 @@ class AdminServiceTest {
 
         assertInstanceOf(
                 SetUserRoles.Result.NoSuchUser.class,
-                service.setRoles(ADMIN, ACCESS_TOKEN, "nobody@example.com", List.of("MODERATOR")));
+                service.setRoles(ADMIN, Optional.of(ACCESS_TOKEN), "nobody@example.com", Optional.of(List.of("MODERATOR"))));
     }
 
     @Test
@@ -253,7 +254,7 @@ class AdminServiceTest {
 
         SetUserRoles.Result.WouldLeaveNoAdmin refused = assertInstanceOf(
                 SetUserRoles.Result.WouldLeaveNoAdmin.class,
-                withoutBootstrap.setRoles(ADMIN, ACCESS_TOKEN, ADMIN, List.of("USER")));
+                withoutBootstrap.setRoles(ADMIN, Optional.of(ACCESS_TOKEN), ADMIN, Optional.of(List.of("USER"))));
 
         assertEquals(Set.of(Role.ADMIN, Role.USER), refused.roles());
     }
@@ -299,13 +300,13 @@ class AdminServiceTest {
 
         SetSetting.Result.StepUpRequired refused = assertInstanceOf(
                 SetSetting.Result.StepUpRequired.class,
-                service.setSetting(ADMIN, ACCESS_TOKEN, MinLength.KEY, "12"));
+                service.setSetting(ADMIN, Optional.of(ACCESS_TOKEN), MinLength.KEY, Optional.of("12")));
         assertEquals(StepUpAction.ADMIN_SETTINGS, refused.action());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_SETTINGS);
         SetSetting.Result.Accepted accepted = assertInstanceOf(
                 SetSetting.Result.Accepted.class,
-                service.setSetting(ADMIN, ACCESS_TOKEN, MinLength.KEY, "12"));
+                service.setSetting(ADMIN, Optional.of(ACCESS_TOKEN), MinLength.KEY, Optional.of("12")));
         assertEquals(12, accepted.value());
 
         ListSettings.Result.Settings settings = assertInstanceOf(
@@ -322,13 +323,13 @@ class AdminServiceTest {
 
         assertInstanceOf(
                 SetSetting.Result.NoValue.class,
-                service.setSetting(ADMIN, ACCESS_TOKEN, MinLength.KEY, null));
+                service.setSetting(ADMIN, Optional.of(ACCESS_TOKEN), MinLength.KEY, Optional.empty()));
         assertInstanceOf(
                 SetPasswordMinLength.Result.NotANumber.class,
-                service.setPasswordMinLength(ADMIN, ACCESS_TOKEN, null));
+                service.setPasswordMinLength(ADMIN, Optional.of(ACCESS_TOKEN), Optional.empty()));
         assertInstanceOf(
                 SetPasswordMinLength.Result.NotANumber.class,
-                service.setPasswordMinLength(ADMIN, ACCESS_TOKEN, "twelve"));
+                service.setPasswordMinLength(ADMIN, Optional.of(ACCESS_TOKEN), Optional.of("twelve")));
 
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.ADMIN_SETTINGS));
     }
@@ -341,13 +342,13 @@ class AdminServiceTest {
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_SETTINGS);
         SetSetting.Result.Refused refused = assertInstanceOf(
                 SetSetting.Result.Refused.class,
-                service.setSetting(ADMIN, ACCESS_TOKEN, MinLength.KEY, Integer.toString(MinLength.BOUNDARY - 1)));
+                service.setSetting(ADMIN, Optional.of(ACCESS_TOKEN), MinLength.KEY, Optional.of(Integer.toString(MinLength.BOUNDARY - 1))));
         assertEquals("minLength must be at least " + MinLength.BOUNDARY, refused.reason());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_SETTINGS);
         assertInstanceOf(
                 SetSetting.Result.UnknownKey.class,
-                service.setSetting(ADMIN, ACCESS_TOKEN, "security.nobody.declared.this", "1"));
+                service.setSetting(ADMIN, Optional.of(ACCESS_TOKEN), "security.nobody.declared.this", Optional.of("1")));
 
         assertTrue(rows.isEmpty());
     }
@@ -359,20 +360,20 @@ class AdminServiceTest {
 
         SetPasswordMinLength.Result.StepUpRequired refused = assertInstanceOf(
                 SetPasswordMinLength.Result.StepUpRequired.class,
-                service.setPasswordMinLength(ADMIN, ACCESS_TOKEN, "12"));
+                service.setPasswordMinLength(ADMIN, Optional.of(ACCESS_TOKEN), Optional.of("12")));
         assertEquals(StepUpAction.ADMIN_SETTINGS, refused.action());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_SETTINGS);
         SetPasswordMinLength.Result.Accepted accepted = assertInstanceOf(
                 SetPasswordMinLength.Result.Accepted.class,
-                service.setPasswordMinLength(ADMIN, ACCESS_TOKEN, " 12 "));
+                service.setPasswordMinLength(ADMIN, Optional.of(ACCESS_TOKEN), Optional.of(" 12 ")));
         assertEquals(12, accepted.value());
         assertEquals("12", rows.get(MinLength.KEY));
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_SETTINGS);
         assertInstanceOf(
                 SetPasswordMinLength.Result.Refused.class,
-                service.setPasswordMinLength(ADMIN, ACCESS_TOKEN, Integer.toString(MinLength.BOUNDARY - 1)));
+                service.setPasswordMinLength(ADMIN, Optional.of(ACCESS_TOKEN), Optional.of(Integer.toString(MinLength.BOUNDARY - 1))));
         assertEquals("12", rows.get(MinLength.KEY));
     }
 }

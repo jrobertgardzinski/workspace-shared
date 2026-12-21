@@ -37,12 +37,11 @@ public record PurgeChoices(Map<String, String> rules) {
     }
 
     /**
-     * The choices a request carried, built like an address: no map, or an empty one, leaves every
-     * axis to its service's default, and a map too wide or too long to travel is not a set of
-     * choices at all.
+     * The choices a request carried, built like an address: an empty map leaves every axis to its
+     * service's default, and a map too wide or too long to travel is not a set of choices at all.
      */
     public static PurgeChoices of(Map<String, String> rules) {
-        if (rules == null || rules.isEmpty()) {
+        if (rules.isEmpty()) {
             return serviceDefaults();
         }
         return new PurgeChoices(rules);

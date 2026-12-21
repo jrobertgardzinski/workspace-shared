@@ -65,8 +65,8 @@ public class SecurityController {
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     public HttpResponse<Map<String, Object>> register(HttpRequest<?> request, @Body Map<String, String> body) {
         Register.Result result = registrationService.register(
-                body.get("email"),
-                body.get("password"),
+                JsonBody.text(body, "email"),
+                JsonBody.text(body, "password"),
                 clientIpResolver.resolve(request).value());
 
         return switch (result) {

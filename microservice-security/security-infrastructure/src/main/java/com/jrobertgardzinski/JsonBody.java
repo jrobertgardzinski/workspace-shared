@@ -1,6 +1,7 @@
 package com.jrobertgardzinski;
 
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Reads one text field out of a JSON body without trusting its type.
@@ -11,17 +12,18 @@ import java.util.Map;
  * field got an NPE from the value object — two internal errors for two ordinary client mistakes.
  *
  * A field the caller sent as something other than text is, to the domain, a field they did not
- * send: this returns null, and the value object's own rule ("must not be blank", "cannot be null
- * or blank") decides the answer. The endpoint then refuses in its own vocabulary instead of
+ * send, and so is a blank one: this answers with an empty Optional, and the application layer says
+ * what a missing value means there. The endpoint then refuses in its own vocabulary instead of
  * leaking a stack trace.
  */
 final class JsonBody {
 
     private JsonBody() {}
 
-    static String text(Map<String, ?> body, String field) {
-        Object value = body == null ? null : body.get(field);
-        return value instanceof String text ? text : null;
+    static Optional<String> text(Map<String, ?> body, String field) {
+        return body != null && body.get(field) instanceof String text && !text.isBlank()
+                ? Optional.of(text)
+                : Optional.empty();
     }
 
     /**
@@ -30,7 +32,6 @@ final class JsonBody {
      * value object's own rule, each answering 500 with the internal sentence.
      */
     static boolean missing(Map<String, ?> body, String field) {
-        String value = text(body, field);
-        return value == null || value.isBlank();
+        return text(body, field).isEmpty();
     }
 }

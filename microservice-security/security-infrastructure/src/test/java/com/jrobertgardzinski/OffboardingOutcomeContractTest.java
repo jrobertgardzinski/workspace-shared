@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -93,14 +94,14 @@ class OffboardingOutcomeContractTest {
         // null: the pact states only the fields this consumer REQUIRES, and the saga id is not one
         // of them — the portal writes it only when the fact it answers carried one. This is the
         // fallback an uncorrelated outcome takes, driven by the contract's own payload.
-        verify(accountDeletionService).completePurgeOnce(PURGED_ID, null, "leaver@example.com");
+        verify(accountDeletionService).completePurgeOnce(PURGED_ID, Optional.empty(), Optional.of("leaver@example.com"));
     }
 
     @Test
     @PactTestFor(pactMethod = "portalPurgeFailed")
     void theFailureAnnouncementRollsTheDeletionBack(List<Message> messages) {
         listener.handle(messages.get(0).contentsAsString());
-        verify(accountDeletionService).compensateOnce(FAILED_ID, null, "leaver@example.com");
+        verify(accountDeletionService).compensateOnce(FAILED_ID, Optional.empty(), Optional.of("leaver@example.com"));
     }
 
     @Test
@@ -114,7 +115,7 @@ class OffboardingOutcomeContractTest {
         listener.handle(messages.get(0).contentsAsString());
 
         verify(accountDeletionService, org.mockito.Mockito.times(2))
-                .completePurgeOnce(PURGED_ID, null, "leaver@example.com");
+                .completePurgeOnce(PURGED_ID, Optional.empty(), Optional.of("leaver@example.com"));
         verify(accountDeletionService, org.mockito.Mockito.never()).completePurge(any(), any());
     }
 }

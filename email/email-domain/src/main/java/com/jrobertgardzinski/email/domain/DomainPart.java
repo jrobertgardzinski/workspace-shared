@@ -14,7 +14,7 @@ public final class DomainPart {
     }
 
     public static DomainPart of(String value) {
-        if (value == null || value.isEmpty()) {
+        if (value.isEmpty()) {
             throw new InvalidEmailException(EmailError.DOMAIN_EMPTY, "Email domain must not be empty");
         }
         String lower = value.toLowerCase();

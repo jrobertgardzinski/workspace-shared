@@ -12,7 +12,7 @@ public final class LocalPart {
     }
 
     public static LocalPart of(String value) {
-        if (value == null || value.isEmpty()) {
+        if (value.isEmpty()) {
             throw new InvalidEmailException(EmailError.LOCAL_PART_EMPTY, "Email local part must not be empty");
         }
         if (value.startsWith(".") || value.endsWith(".")) {

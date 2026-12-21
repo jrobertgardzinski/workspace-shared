@@ -122,7 +122,7 @@ class StepUpServiceTest {
 
         assertInstanceOf(
                 StepUp.Result.Elevated.class,
-                service.start(OWNER, ACCESS_TOKEN, "delete-account", PASSWORD));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("delete-account"), Optional.of(PASSWORD)));
 
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT));
         assertFalse(elevations.holds(ACCESS_TOKEN, StepUpAction.CHANGE_EMAIL));
@@ -135,7 +135,7 @@ class StepUpServiceTest {
         for (String password : new String[] {"WrongButStrongPassword1!", null, "   "}) {
             assertInstanceOf(
                     StepUp.Result.WrongPassword.class,
-                    service.start(OWNER, ACCESS_TOKEN, "delete-account", password));
+                    service.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("delete-account"), Optional.ofNullable(password)));
         }
 
         assertFalse(elevations.holds(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT));
@@ -147,17 +147,17 @@ class StepUpServiceTest {
 
         assertInstanceOf(
                 StepUp.Result.UnknownAction.class,
-                service.start(OWNER, ACCESS_TOKEN, "make-me-admin", PASSWORD));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("make-me-admin"), Optional.of(PASSWORD)));
         assertInstanceOf(
                 StepUp.Result.UnknownAction.class,
-                service.start(OWNER, ACCESS_TOKEN, null, PASSWORD));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.empty(), Optional.of(PASSWORD)));
     }
 
     @Test
     void an_account_gone_from_under_a_live_token_is_not_a_wrong_password() {
         assertInstanceOf(
                 StepUp.Result.AccountGone.class,
-                service.start("gone@example.com", ACCESS_TOKEN, "delete-account", PASSWORD));
+                service.start("gone@example.com", Optional.of(ACCESS_TOKEN), Optional.of("delete-account"), Optional.of(PASSWORD)));
     }
 
     @Test
@@ -167,7 +167,7 @@ class StepUpServiceTest {
 
         assertInstanceOf(
                 StepUp.Result.NothingToProveWith.class,
-                service.start(OWNER, ACCESS_TOKEN, "delete-account", null));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("delete-account"), Optional.empty()));
     }
 
     @Test
@@ -177,18 +177,18 @@ class StepUpServiceTest {
 
         StepUp.Result.FactorRequired factorRequired = assertInstanceOf(
                 StepUp.Result.FactorRequired.class,
-                service.start(OWNER, ACCESS_TOKEN, "delete-account", PASSWORD));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("delete-account"), Optional.of(PASSWORD)));
         assertEquals("EMAIL_CODE", factorRequired.nextFactor().value());
         assertFalse(elevations.holds(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT));
 
         ContinueStepUp.Result.WrongProof wrongProof = assertInstanceOf(
                 ContinueStepUp.Result.WrongProof.class,
-                service.presentFactor(OWNER, factorRequired.ticket(), "not-the-code"));
+                service.presentFactor(OWNER, Optional.of(factorRequired.ticket()), Optional.of("not-the-code")));
         assertEquals(ChallengeCodeConfig.withDefaults().maxAttempts().value() - 1, wrongProof.attemptsLeft());
 
         assertInstanceOf(
                 ContinueStepUp.Result.Elevated.class,
-                service.presentFactor(OWNER, factorRequired.ticket(), mailbox.lastCodeFor(OWNER)));
+                service.presentFactor(OWNER, Optional.of(factorRequired.ticket()), Optional.of(mailbox.lastCodeFor(OWNER))));
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT));
     }
 
@@ -198,13 +198,13 @@ class StepUpServiceTest {
 
         assertInstanceOf(
                 ContinueStepUp.Result.MissingTicketOrProof.class,
-                service.presentFactor(OWNER, null, "000000"));
+                service.presentFactor(OWNER, Optional.empty(), Optional.of("000000")));
         assertInstanceOf(
                 ContinueStepUp.Result.MissingTicketOrProof.class,
-                service.presentFactor(OWNER, "a-ticket", "  "));
+                service.presentFactor(OWNER, Optional.of("a-ticket"), Optional.of("  ")));
         assertInstanceOf(
                 ContinueStepUp.Result.InvalidTicket.class,
-                service.presentFactor(OWNER, "a-ticket-nobody-opened", "000000"));
+                service.presentFactor(OWNER, Optional.of("a-ticket-nobody-opened"), Optional.of("000000")));
     }
 
     @Test
@@ -213,21 +213,21 @@ class StepUpServiceTest {
         anAccountOf("colleague@example.com");
         StepUpService throttled = service(1);
 
-        throttled.start(OWNER, ACCESS_TOKEN, "delete-account", "WrongButStrongPassword1!");
+        throttled.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("delete-account"), Optional.of("WrongButStrongPassword1!"));
 
         // the right password is not even looked at, on either step
         StepUp.Result.Throttled refusal = assertInstanceOf(
                 StepUp.Result.Throttled.class,
-                throttled.start(OWNER, ACCESS_TOKEN, "delete-account", PASSWORD));
+                throttled.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("delete-account"), Optional.of(PASSWORD)));
         assertTrue(refusal.retryAfterSeconds() > 0);
         assertInstanceOf(
                 ContinueStepUp.Result.Throttled.class,
-                throttled.presentFactor(OWNER, "a-ticket", "000000"));
+                throttled.presentFactor(OWNER, Optional.of("a-ticket"), Optional.of("000000")));
 
         // somebody else's spent window does not answer for this caller
         assertInstanceOf(
                 StepUp.Result.Elevated.class,
-                throttled.start("colleague@example.com", "another-token", "delete-account", PASSWORD));
+                throttled.start("colleague@example.com", Optional.of("another-token"), Optional.of("delete-account"), Optional.of(PASSWORD)));
     }
 
     @Test
@@ -235,14 +235,14 @@ class StepUpServiceTest {
         anAccountOf(OWNER);
         StepUpService twoPerWindow = service(2);
 
-        twoPerWindow.start(OWNER, ACCESS_TOKEN, "delete-account", "WrongButStrongPassword1!");
+        twoPerWindow.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("delete-account"), Optional.of("WrongButStrongPassword1!"));
         assertInstanceOf(
                 StepUp.Result.Elevated.class,
-                twoPerWindow.start(OWNER, ACCESS_TOKEN, "delete-account", PASSWORD));
+                twoPerWindow.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("delete-account"), Optional.of(PASSWORD)));
 
         // a third attempt in the same window: charged, it would be refused before it is judged
         assertInstanceOf(
                 StepUp.Result.WrongPassword.class,
-                twoPerWindow.start(OWNER, ACCESS_TOKEN, "delete-account", "WrongButStrongPassword1!"));
+                twoPerWindow.start(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("delete-account"), Optional.of("WrongButStrongPassword1!")));
     }
 }

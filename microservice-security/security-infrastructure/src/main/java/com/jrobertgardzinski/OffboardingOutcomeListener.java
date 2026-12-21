@@ -21,8 +21,8 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
 import java.util.Map;
+import java.util.Optional;
 
-import static com.jrobertgardzinski.MaskedEmail.masked;
 
 /**
  * The saga's ear, after the extraction: identity no longer hears three content participants —
@@ -117,9 +117,9 @@ class OffboardingOutcomeListener {
                 && !ClosureMessages.PORTAL_PURGE_FAILED.equals(type)) {
             return;
         }
-        String email = String.valueOf(event.get("email"));
-        String outcomeId = String.valueOf(event.get("id"));
-        java.util.UUID sagaId = sagaOf(event, type, email);
+        Optional<String> email = stated(event, "email");
+        Optional<String> outcomeId = stated(event, "id");
+        Optional<java.util.UUID> sagaId = sagaOf(event, type, email);
         // the partial-purge disclosure the portal has always sent and nobody read
         Object confirmed = event.get("confirmed");
         java.util.List<String> alreadyPurged = confirmed instanceof java.util.List<?> participants
@@ -139,7 +139,7 @@ class OffboardingOutcomeListener {
         // belongs to. An outcome of a saga this service already gave up on arrives as a first
         // announcement and is claimed like any other — which is why the saga it names is what
         // settles it.
-        if ("null".equals(outcomeId) || outcomeId.isBlank()) {
+        if (outcomeId.isEmpty()) {
             // pre-ADR-0004 events and anything hand-published: fall through rather than drop, but
             // say so — an outcome without an id cannot be deduplicated by anyone
             LOG.warn("offboarding outcome {} for {} carries no id; acting on it without"
@@ -153,20 +153,32 @@ class OffboardingOutcomeListener {
         }
 
         if (ClosureMessages.PORTAL_CONTENT_PURGED.equals(type)) {
-            switch (accountDeletionService.completePurgeOnce(outcomeId, sagaId, email)) {
+            switch (accountDeletionService.completePurgeOnce(outcomeId.get(), sagaId, email)) {
                 case OrchestrationRunner.Delivery.Handled<CompletePurge.Result> handled ->
                         report(email, handled.answer());
                 case OrchestrationRunner.Delivery.Duplicate<CompletePurge.Result> _ ->
-                        alreadyActedOn(outcomeId, type);
+                        alreadyActedOn(outcomeId.get(), type);
             }
         } else {
-            switch (accountDeletionService.compensateOnce(outcomeId, sagaId, email)) {
+            switch (accountDeletionService.compensateOnce(outcomeId.get(), sagaId, email)) {
                 case OrchestrationRunner.Delivery.Handled<CompensatePurge.Result> handled ->
                         report(email, handled.answer(), alreadyPurged);
                 case OrchestrationRunner.Delivery.Duplicate<CompensatePurge.Result> _ ->
-                        alreadyActedOn(outcomeId, type);
+                        alreadyActedOn(outcomeId.get(), type);
             }
         }
+    }
+
+    /** A field as its text; empty when the event carries none, or a blank one. */
+    private static Optional<String> stated(Map<?, ?> event, String field) {
+        return Optional.ofNullable(event.get(field))
+                .map(String::valueOf)
+                .filter(text -> !text.isBlank());
+    }
+
+    /** The address as a log line may show it. */
+    private static String masked(Optional<String> email) {
+        return email.map(MaskedEmail::masked).orElse("nobody named");
     }
 
     private static void alreadyActedOn(String outcomeId, String type) {
@@ -175,7 +187,7 @@ class OffboardingOutcomeListener {
     }
 
     /** What an operator reads about a PORTAL_CONTENT_PURGED outcome, by what it led to. */
-    private static void report(String email, CompletePurge.Result completion) {
+    private static void report(Optional<String> email, CompletePurge.Result completion) {
         switch (completion) {
             case CompletePurge.Result.Completed _ ->
                     LOG.info("account deletion completed for {}", masked(email));
@@ -212,7 +224,7 @@ class OffboardingOutcomeListener {
      * cheap half of the fix and closes the operator's blind spot; putting it in front of the USER
      * means a new field on the mail request and a wider pact, which belongs with that decision.
      */
-    private static void report(String email, CompensatePurge.Result compensation,
+    private static void report(Optional<String> email, CompensatePurge.Result compensation,
                                java.util.List<String> alreadyPurged) {
         switch (compensation) {
             case CompensatePurge.Result.Compensated _ -> {
@@ -255,19 +267,19 @@ class OffboardingOutcomeListener {
      * correlation existed names none. Same call as a missing id — fall through to the address-only
      * match rather than drop an outcome nobody else will resend, and say so.
      */
-    private java.util.UUID sagaOf(Map<?, ?> event, String type, String email) {
+    private Optional<java.util.UUID> sagaOf(Map<?, ?> event, String type, Optional<String> email) {
         Object sagaId = event.get("sagaId");
         if (sagaId != null) {
             try {
-                return java.util.UUID.fromString(String.valueOf(sagaId));
+                return Optional.of(java.util.UUID.fromString(String.valueOf(sagaId)));
             } catch (IllegalArgumentException notASagaId) {
                 LOG.warn("offboarding outcome {} for {} names a saga that is not an id ({});"
                         + " settling by address instead", type, masked(email), sagaId);
-                return null;
+                return Optional.empty();
             }
         }
         LOG.warn("offboarding outcome {} for {} names no saga; settling whichever deletion is"
                 + " running for that address", type, masked(email));
-        return null;
+        return Optional.empty();
     }
 }

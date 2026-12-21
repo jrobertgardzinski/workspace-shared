@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -51,16 +52,16 @@ class VerificationServiceTest {
 
     @Test
     void the_mailed_token_verifies_the_address_once() {
-        assertInstanceOf(RequestEmailVerification.Result.LinkSent.class, service.requestLink(ADDRESS, SOURCE));
+        assertInstanceOf(RequestEmailVerification.Result.LinkSent.class, service.requestLink(Optional.of(ADDRESS), SOURCE));
         String token = mailedTokens.get(0);
 
         VerifyEmail.Result.Verified verified = assertInstanceOf(
                 VerifyEmail.Result.Verified.class,
-                service.verify(token));
+                service.verify(Optional.ofNullable(token)));
         assertEquals(ADDRESS, verified.email().value());
         assertTrue(users.isVerified(Email.of(ADDRESS)));
 
-        assertInstanceOf(VerifyEmail.Result.TokenNotFound.class, service.verify(token));
+        assertInstanceOf(VerifyEmail.Result.TokenNotFound.class, service.verify(Optional.ofNullable(token)));
     }
 
     @Test
@@ -69,13 +70,13 @@ class VerificationServiceTest {
 
         assertInstanceOf(
                 RequestEmailVerification.Result.AlreadyVerified.class,
-                service.requestLink(ADDRESS, SOURCE));
+                service.requestLink(Optional.of(ADDRESS), SOURCE));
         assertInstanceOf(
                 RequestEmailVerification.Result.UnreadableEmail.class,
-                service.requestLink("not-an-address", SOURCE));
+                service.requestLink(Optional.of("not-an-address"), SOURCE));
         assertInstanceOf(
                 RequestEmailVerification.Result.UnreadableEmail.class,
-                service.requestLink(null, SOURCE));
+                service.requestLink(Optional.empty(), SOURCE));
 
         assertTrue(mailedTokens.isEmpty());
     }
@@ -83,11 +84,11 @@ class VerificationServiceTest {
     @Test
     void a_source_that_spent_its_window_is_throttled_and_nothing_is_mailed() {
         VerificationService throttled = service(1);
-        throttled.requestLink(ADDRESS, SOURCE);
+        throttled.requestLink(Optional.of(ADDRESS), SOURCE);
 
         assertInstanceOf(
                 RequestEmailVerification.Result.Throttled.class,
-                throttled.requestLink("another@example.com", SOURCE));
+                throttled.requestLink(Optional.of("another@example.com"), SOURCE));
 
         assertEquals(1, mailedTokens.size());
     }
@@ -96,14 +97,14 @@ class VerificationServiceTest {
     void a_source_that_is_not_an_address_is_a_refusal_not_an_exception() {
         assertInstanceOf(
                 RequestEmailVerification.Result.UnreadableIpAddress.class,
-                service.requestLink(ADDRESS, "not-an-address"));
+                service.requestLink(Optional.of(ADDRESS), "not-an-address"));
 
         assertTrue(mailedTokens.isEmpty());
     }
 
     @Test
     void a_token_that_cannot_be_constructed_is_unreadable_not_an_exception() {
-        assertInstanceOf(VerifyEmail.Result.UnreadableToken.class, service.verify(null));
-        assertInstanceOf(VerifyEmail.Result.UnreadableToken.class, service.verify(" "));
+        assertInstanceOf(VerifyEmail.Result.UnreadableToken.class, service.verify(Optional.empty()));
+        assertInstanceOf(VerifyEmail.Result.UnreadableToken.class, service.verify(Optional.of(" ")));
     }
 }

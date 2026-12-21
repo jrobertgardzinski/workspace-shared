@@ -109,7 +109,7 @@ class RequestEmailChangeTest {
                 requestEmailChange.execute(new RequestEmailChange.Input(() -> CURRENT, () -> new AccessToken("a-token-that-did-not-step-up"), () -> NEW)));
         RequestEmailChange.Result.StepUpRequired noToken = assertInstanceOf(
                 RequestEmailChange.Result.StepUpRequired.class,
-                requestEmailChange.execute(new RequestEmailChange.Input(() -> CURRENT, () -> new AccessToken(null), () -> NEW)));
+                requestEmailChange.execute(new RequestEmailChange.Input(() -> CURRENT, () -> new AccessToken(""), () -> NEW)));
 
         assertEquals(StepUpAction.CHANGE_EMAIL, noElevation.action());
         assertEquals(StepUpAction.CHANGE_EMAIL, noToken.action());

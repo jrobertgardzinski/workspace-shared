@@ -38,6 +38,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -110,7 +111,7 @@ class AuthenticationServiceTest {
     private String theTicketOf(AuthenticationService service) {
         return assertInstanceOf(
                 Authentication.Result.MfaRequired.class,
-                service.authenticate(EMAIL, PASSWORD, SOURCE, "")).ticket();
+                service.authenticate(Optional.of(EMAIL), Optional.of(PASSWORD), SOURCE, "")).ticket();
     }
 
     private void aVerifiedUser() {
@@ -126,7 +127,7 @@ class AuthenticationServiceTest {
     void the_right_credentials_answer_with_both_tokens_as_strings() {
         aVerifiedUser();
 
-        Authentication.Result outcome = service.authenticate(EMAIL, PASSWORD, SOURCE, "a browser");
+        Authentication.Result outcome = service.authenticate(Optional.of(EMAIL), Optional.of(PASSWORD), SOURCE, "a browser");
 
         Authentication.Result.Authenticated authenticated =
                 assertInstanceOf(Authentication.Result.Authenticated.class, outcome);
@@ -138,7 +139,7 @@ class AuthenticationServiceTest {
     void a_wrong_password_is_rejected() {
         aVerifiedUser();
 
-        Authentication.Result outcome = service.authenticate(EMAIL, "WrongButStrongPassword1!", SOURCE, "");
+        Authentication.Result outcome = service.authenticate(Optional.of(EMAIL), Optional.of("WrongButStrongPassword1!"), SOURCE, "");
 
         assertInstanceOf(Authentication.Result.Rejected.class, outcome);
     }
@@ -150,30 +151,30 @@ class AuthenticationServiceTest {
         for (int attempt = 0; attempt < MAX_FAILURES + 1; attempt++) {
             assertInstanceOf(
                     Authentication.Result.UnreadableCredentials.class,
-                    service.authenticate("not-an-address", PASSWORD, SOURCE, ""));
+                    service.authenticate(Optional.of("not-an-address"), Optional.of(PASSWORD), SOURCE, ""));
         }
 
         // nothing was charged: the real account still signs in from the same source
         assertInstanceOf(
                 Authentication.Result.Authenticated.class,
-                service.authenticate(EMAIL, PASSWORD, SOURCE, ""));
+                service.authenticate(Optional.of(EMAIL), Optional.of(PASSWORD), SOURCE, ""));
     }
 
     @Test
     void a_missing_address_or_password_is_unreadable_not_an_exception() {
         assertInstanceOf(
                 Authentication.Result.UnreadableCredentials.class,
-                service.authenticate(null, PASSWORD, SOURCE, ""));
+                service.authenticate(Optional.empty(), Optional.of(PASSWORD), SOURCE, ""));
         assertInstanceOf(
                 Authentication.Result.UnreadableCredentials.class,
-                service.authenticate(EMAIL, null, SOURCE, ""));
+                service.authenticate(Optional.of(EMAIL), Optional.empty(), SOURCE, ""));
     }
 
     @Test
     void the_right_credentials_of_an_unverified_address_are_not_a_session() {
         anUnverifiedUser();
 
-        Authentication.Result outcome = service.authenticate(EMAIL, PASSWORD, SOURCE, "");
+        Authentication.Result outcome = service.authenticate(Optional.of(EMAIL), Optional.of(PASSWORD), SOURCE, "");
 
         assertInstanceOf(Authentication.Result.EmailNotVerified.class, outcome);
     }
@@ -182,10 +183,10 @@ class AuthenticationServiceTest {
     void the_failure_limit_blocks_and_says_until_when() {
         aVerifiedUser();
         for (int attempt = 0; attempt < MAX_FAILURES; attempt++) {
-            service.authenticate(EMAIL, "WrongButStrongPassword1!", SOURCE, "");
+            service.authenticate(Optional.of(EMAIL), Optional.of("WrongButStrongPassword1!"), SOURCE, "");
         }
 
-        Authentication.Result outcome = service.authenticate(EMAIL, PASSWORD, SOURCE, "");
+        Authentication.Result outcome = service.authenticate(Optional.of(EMAIL), Optional.of(PASSWORD), SOURCE, "");
 
         Authentication.Result.Blocked blocked =
                 assertInstanceOf(Authentication.Result.Blocked.class, outcome);
@@ -196,9 +197,9 @@ class AuthenticationServiceTest {
     void a_source_that_spent_its_window_is_throttled_before_any_credential_is_looked_at() {
         aVerifiedUser();
         AuthenticationService throttled = service(1);
-        throttled.authenticate(EMAIL, PASSWORD, SOURCE, "");
+        throttled.authenticate(Optional.of(EMAIL), Optional.of(PASSWORD), SOURCE, "");
 
-        Authentication.Result outcome = throttled.authenticate(EMAIL, PASSWORD, SOURCE, "");
+        Authentication.Result outcome = throttled.authenticate(Optional.of(EMAIL), Optional.of(PASSWORD), SOURCE, "");
 
         Authentication.Result.Throttled refusal =
                 assertInstanceOf(Authentication.Result.Throttled.class, outcome);
@@ -211,12 +212,12 @@ class AuthenticationServiceTest {
 
         Authentication.Result.MfaRequired mfaRequired = assertInstanceOf(
                 Authentication.Result.MfaRequired.class,
-                service.authenticate(EMAIL, PASSWORD, SOURCE, ""));
+                service.authenticate(Optional.of(EMAIL), Optional.of(PASSWORD), SOURCE, ""));
         assertEquals("EMAIL_CODE", mfaRequired.nextFactor().value());
 
         ContinueAuthentication.Result.Completed authenticated = assertInstanceOf(
                 ContinueAuthentication.Result.Completed.class,
-                service.presentFactor(mfaRequired.ticket(), mailbox.lastCodeFor(EMAIL), SOURCE));
+                service.presentFactor(Optional.of(mfaRequired.ticket()), Optional.of(mailbox.lastCodeFor(EMAIL)), SOURCE));
         assertFalse(authenticated.session().plainAccessToken().isBlank());
         assertFalse(authenticated.session().plainRefreshToken().isBlank());
     }
@@ -228,7 +229,7 @@ class AuthenticationServiceTest {
 
         ContinueAuthentication.Result.WrongProof wrongProof = assertInstanceOf(
                 ContinueAuthentication.Result.WrongProof.class,
-                service.presentFactor(ticket, "not-the-code", SOURCE));
+                service.presentFactor(Optional.of(ticket), Optional.of("not-the-code"), SOURCE));
 
         assertEquals(ChallengeCodeConfig.withDefaults().maxAttempts().value() - 1, wrongProof.attemptsLeft());
     }
@@ -237,7 +238,7 @@ class AuthenticationServiceTest {
     void a_ticket_nobody_opened_is_invalid() {
         assertInstanceOf(
                 ContinueAuthentication.Result.InvalidTicket.class,
-                service.presentFactor("a-ticket-nobody-opened", "000000", SOURCE));
+                service.presentFactor(Optional.of("a-ticket-nobody-opened"), Optional.of("000000"), SOURCE));
     }
 
     @Test
@@ -247,15 +248,15 @@ class AuthenticationServiceTest {
 
         assertInstanceOf(
                 ContinueAuthentication.Result.MissingTicketOrProof.class,
-                service.presentFactor(null, "000000", SOURCE));
+                service.presentFactor(Optional.empty(), Optional.of("000000"), SOURCE));
         assertInstanceOf(
                 ContinueAuthentication.Result.MissingTicketOrProof.class,
-                service.presentFactor(ticket, "   ", SOURCE));
+                service.presentFactor(Optional.of(ticket), Optional.of("   "), SOURCE));
 
         // neither cost the ticket a try: the right code still completes it
         assertInstanceOf(
                 ContinueAuthentication.Result.Completed.class,
-                service.presentFactor(ticket, mailbox.lastCodeFor(EMAIL), SOURCE));
+                service.presentFactor(Optional.of(ticket), Optional.of(mailbox.lastCodeFor(EMAIL)), SOURCE));
     }
 
     @Test
@@ -263,15 +264,15 @@ class AuthenticationServiceTest {
         aVerifiedUserWithTheEmailFactor();
         AuthenticationService throttled = service(2);
         String ticket = theTicketOf(throttled);
-        throttled.presentFactor(ticket, "not-the-code", SOURCE);
+        throttled.presentFactor(Optional.of(ticket), Optional.of("not-the-code"), SOURCE);
 
         // two attempts were the whole window, one of each kind: the right code is not even looked at
         ContinueAuthentication.Result.Throttled refusal = assertInstanceOf(
                 ContinueAuthentication.Result.Throttled.class,
-                throttled.presentFactor(ticket, mailbox.lastCodeFor(EMAIL), SOURCE));
+                throttled.presentFactor(Optional.of(ticket), Optional.of(mailbox.lastCodeFor(EMAIL)), SOURCE));
         assertTrue(refusal.retryAfterSeconds() > 0);
         assertInstanceOf(
                 Authentication.Result.Throttled.class,
-                throttled.authenticate(EMAIL, PASSWORD, SOURCE, ""));
+                throttled.authenticate(Optional.of(EMAIL), Optional.of(PASSWORD), SOURCE, ""));
     }
 }

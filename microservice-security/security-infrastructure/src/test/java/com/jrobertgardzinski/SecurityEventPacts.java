@@ -150,7 +150,7 @@ public class SecurityEventPacts {
         void completePurge(java.util.UUID sagaId, java.util.function.Supplier<Email> email) {
             runner.run(
                     new CompletePurge(sagas, mock(DeleteAccount.class), announcer, Clock.systemUTC()),
-                    new CompletePurge.Input(sagaId, email));
+                    new CompletePurge.Input(Optional.of(sagaId), email));
         }
 
         void compensateOverdue() {

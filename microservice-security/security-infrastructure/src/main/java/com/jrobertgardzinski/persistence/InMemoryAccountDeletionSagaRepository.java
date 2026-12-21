@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -49,12 +50,12 @@ class InMemoryAccountDeletionSagaRepository implements AccountDeletionSagaReposi
     }
 
     @Override
-    public synchronized boolean complete(UUID sagaId, String email, Instant at) {
+    public synchronized boolean complete(Optional<UUID> sagaId, String email, Instant at) {
         return transition(sagaId, email, "COMPLETED", at);
     }
 
     @Override
-    public synchronized boolean compensate(UUID sagaId, String email, Instant at) {
+    public synchronized boolean compensate(Optional<UUID> sagaId, String email, Instant at) {
         return transition(sagaId, email, "COMPENSATED", at);
     }
 
@@ -96,10 +97,10 @@ class InMemoryAccountDeletionSagaRepository implements AccountDeletionSagaReposi
         return emails;
     }
 
-    /** A null {@code sagaId} matches by address alone, as the table's uncorrelated latch does. */
-    private boolean transition(UUID sagaId, String email, String to, Instant at) {
+    /** An empty {@code sagaId} matches by address alone, as the table's uncorrelated latch does. */
+    private boolean transition(Optional<UUID> sagaId, String email, String to, Instant at) {
         for (Saga saga : sagas.values()) {
-            if ((sagaId == null || saga.id().equals(sagaId))
+            if ((sagaId.isEmpty() || saga.id().equals(sagaId.get()))
                     && saga.email().equals(email) && saga.state().equals("STARTED")) {
                 sagas.put(saga.id(), new Saga(saga.id(), saga.email(), to, saga.createdAt(), at));
                 return true;

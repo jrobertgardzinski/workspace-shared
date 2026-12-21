@@ -31,6 +31,11 @@ public final class InvalidEmailException extends IllegalArgumentException {
         this.error = error;
     }
 
+    /** No address was given at all: the same refusal as a blank one. */
+    public static InvalidEmailException missing() {
+        return new InvalidEmailException(EmailError.EMAIL_BLANK, "Email is missing");
+    }
+
     /** Which invariant the address broke — what a client branches on and a UI translates. */
     public EmailError error() {
         return error;

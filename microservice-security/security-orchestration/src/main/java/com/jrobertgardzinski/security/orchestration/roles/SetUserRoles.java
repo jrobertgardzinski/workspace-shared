@@ -81,7 +81,7 @@ public final class SetUserRoles
 
     /**
      * A grant or a revocation as an administrator asks for it. {@code accessToken} is the bearer
-     * token as sent, or null when there was none. What passes both gates goes on to the change.
+     * token as sent; building it throws when there was none. What passes both gates goes on to the change.
      */
     @Override
     protected Result execute(Input input) {

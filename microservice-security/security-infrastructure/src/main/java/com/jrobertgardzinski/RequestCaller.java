@@ -2,6 +2,8 @@ package com.jrobertgardzinski;
 
 import io.micronaut.http.HttpRequest;
 
+import java.util.Optional;
+
 /**
  * The authenticated caller of a protected request: the authorization filter publishes the address
  * under {@link #ATTRIBUTE} once the bearer token is accepted, and every resource reads it here.
@@ -30,12 +32,11 @@ public final class RequestCaller {
                 .orElseThrow(NotAuthenticatedException::new);
     }
 
-    /** The bearer token as sent, or null when the header is missing or empty. */
-    public static String bearerToken(HttpRequest<?> request) {
+    /** The bearer token as sent; none when the header is missing or empty. */
+    public static Optional<String> bearerToken(HttpRequest<?> request) {
         return request.getHeaders().getAuthorization()
                 .filter(header -> header.startsWith("Bearer "))
                 .map(header -> header.substring("Bearer ".length()).trim())
-                .filter(token -> !token.isEmpty())
-                .orElse(null);
+                .filter(token -> !token.isEmpty());
     }
 }

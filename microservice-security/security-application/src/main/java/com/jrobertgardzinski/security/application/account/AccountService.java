@@ -3,6 +3,7 @@ package com.jrobertgardzinski.security.application.account;
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
@@ -10,6 +11,8 @@ import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;
 import com.jrobertgardzinski.security.orchestration.account.ChangePassword;
 import com.jrobertgardzinski.security.orchestration.account.ConfirmEmailChange;
 import com.jrobertgardzinski.security.orchestration.account.RequestEmailChange;
+
+import java.util.Optional;
 
 /**
  * The bridge for what a signed-in person changes about their own account: the password and the
@@ -35,36 +38,39 @@ public final class AccountService {
 
     public ChangePassword.Result changePassword(
                     String callerEmail,
-                    String currentPassword,
-                    String newPassword,
+                    Optional<String> currentPassword,
+                    Optional<String> newPassword,
                     String ipAddress) {
 
         return runner.run(
                 changePassword,
                 new ChangePassword.Input(
                         () -> new Caller(Email.of(callerEmail)),
-                        () -> PlaintextPassword.of(currentPassword),
-                        () -> PlaintextPassword.of(newPassword),
+                        () -> currentPassword.map(PlaintextPassword::of).orElseThrow(IllegalArgumentException::new),
+                        () -> newPassword.map(PlaintextPassword::of).orElseThrow(IllegalArgumentException::new),
                         () -> IpAddress.of(ipAddress)));
     }
 
-    /** {@code accessToken} is the bearer token as sent, or null when there was none. */
-    public RequestEmailChange.Result requestEmailChange(String callerEmail, String accessToken, String newEmail) {
+    /** {@code accessToken} is the bearer token as sent, when there was one. */
+    public RequestEmailChange.Result requestEmailChange(
+                    String callerEmail,
+                    Optional<String> accessToken,
+                    Optional<String> newEmail) {
 
         return runner.run(
                 requestEmailChange,
                 new RequestEmailChange.Input(
                         () -> new Caller(Email.of(callerEmail)),
-                        () -> new AccessToken(accessToken),
-                        () -> Email.of(newEmail)));
+                        () -> accessToken.map(AccessToken::new).orElseThrow(IllegalArgumentException::new),
+                        () -> newEmail.map(Email::of).orElseThrow(InvalidEmailException::missing)));
     }
 
-    public ConfirmEmailChange.Result confirmEmailChange(String token) {
+    public ConfirmEmailChange.Result confirmEmailChange(Optional<String> token) {
 
         return runner.run(
                 confirmEmailChange,
                 new ConfirmEmailChange.Input(
-                        () -> new VerificationToken(token)));
+                        () -> token.map(VerificationToken::new).orElseThrow(IllegalArgumentException::new)));
     }
 
 }

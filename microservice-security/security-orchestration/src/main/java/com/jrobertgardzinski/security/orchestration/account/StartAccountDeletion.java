@@ -102,8 +102,8 @@ public final class StartAccountDeletion
      *       house rules, so the caller MAY state a rule per content axis, and it rides the saga.</li>
      * </ul>
      *
-     * <p>{@code accessToken} is the bearer token as sent, or null when there was none. The choices
-     * are an administrator's decision per content axis; both the axis names and the rules stay
+     * <p>{@code accessToken} is the bearer token as sent; building it throws when there was none. The
+     * choices are an administrator's decision per content axis; both the axis names and the rules stay
      * opaque here: their vocabulary belongs to the content services, and identity only ferries
      * them.
      */

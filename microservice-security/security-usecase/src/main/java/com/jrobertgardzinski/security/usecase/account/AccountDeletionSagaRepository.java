@@ -2,6 +2,7 @@ package com.jrobertgardzinski.security.usecase.account;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -16,7 +17,7 @@ import java.util.UUID;
  * a person can ask twice. A late outcome of a deletion this service had already given up on used to
  * settle whatever deletion was running for that person next — a FIRST announcement, so no amount of
  * deduplicating on the outcome id stopped it. The portal echoes security's saga id back for exactly
- * this, but only when the fact it answers carried one, so a null {@code sagaId} still means the old
+ * this, but only when the fact it answers carried one, so an empty {@code sagaId} still means the old
  * address-only match: an outcome nobody can correlate is worth acting on, and dropping it would
  * leave the account locked until the safety net fires.
  */
@@ -39,13 +40,13 @@ public interface AccountDeletionSagaRepository {
     /**
      * STARTED → COMPLETED for the saga the outcome NAMES; true only for the call that did it.
      *
-     * <p>A null {@code sagaId} settles this email's running saga instead, which is what both of
+     * <p>An empty {@code sagaId} settles this email's running saga instead, which is what both of
      * these did for every caller — see the note above.
      */
-    boolean complete(UUID sagaId, String email, Instant at);
+    boolean complete(Optional<UUID> sagaId, String email, Instant at);
 
     /** STARTED → COMPENSATED for the saga the outcome names; true only for the call that did it. */
-    boolean compensate(UUID sagaId, String email, Instant at);
+    boolean compensate(Optional<UUID> sagaId, String email, Instant at);
 
     /** STARTED older than the cutoff → COMPENSATED; returns the affected emails. */
     List<String> compensateOverdue(Instant cutoff, Instant at);

@@ -124,14 +124,14 @@ class AccountDeletionServiceTest {
 
         StartAccountDeletion.Result.StepUpRequired refused = assertInstanceOf(
                 StartAccountDeletion.Result.StepUpRequired.class,
-                service.start(OWNER, ACCESS_TOKEN, OWNER, null));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), OWNER, Optional.empty()));
         assertEquals(StepUpAction.DELETE_ACCOUNT, refused.action());
         assertFalse(users.isPendingDeletion(Email.of(OWNER)));
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.DELETE_ACCOUNT);
         assertInstanceOf(
                 StartAccountDeletion.Result.OwnAccountClosing.class,
-                service.start(OWNER, ACCESS_TOKEN, OWNER, null));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), OWNER, Optional.empty()));
 
         assertTrue(users.isPendingDeletion(Email.of(OWNER)));
         assertEquals(DeletionInitiator.SELF, begun.get(0).requestedBy());
@@ -145,7 +145,7 @@ class AccountDeletionServiceTest {
         // not even an over-wide map is looked at: nothing in it could change the outcome
         assertInstanceOf(
                 StartAccountDeletion.Result.OwnAccountClosing.class,
-                service.start(OWNER, ACCESS_TOKEN, OWNER, anOverWidePurgeMap()));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), OWNER, Optional.of(anOverWidePurgeMap())));
 
         assertEquals(PurgeChoices.serviceDefaults(), begun.get(0).choices());
     }
@@ -157,7 +157,7 @@ class AccountDeletionServiceTest {
 
         assertInstanceOf(
                 StartAccountDeletion.Result.OwnAccountClosing.class,
-                service.start(OWNER, ACCESS_TOKEN, "OWNER@EXAMPLE.COM", null));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), "OWNER@EXAMPLE.COM", Optional.empty()));
 
         assertEquals(OWNER, begun.get(0).target().value());
     }
@@ -171,11 +171,11 @@ class AccountDeletionServiceTest {
 
         assertInstanceOf(
                 StartAccountDeletion.Result.NotAnAdmin.class,
-                service.start(OWNER, ACCESS_TOKEN, "stranger@example.com", null));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), "stranger@example.com", Optional.empty()));
         // not even whether the address they named exists
         assertInstanceOf(
                 StartAccountDeletion.Result.NotAnAdmin.class,
-                service.start(OWNER, ACCESS_TOKEN, "nobody@example.com", null));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), "nobody@example.com", Optional.empty()));
 
         assertTrue(begun.isEmpty());
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.ADMIN_DELETE_ACCOUNT));
@@ -190,13 +190,13 @@ class AccountDeletionServiceTest {
 
         StartAccountDeletion.Result.StepUpRequired refused = assertInstanceOf(
                 StartAccountDeletion.Result.StepUpRequired.class,
-                service.start(ADMIN, ACCESS_TOKEN, OWNER, null));
+                service.start(ADMIN, Optional.of(ACCESS_TOKEN), OWNER, Optional.empty()));
         assertEquals(StepUpAction.ADMIN_DELETE_ACCOUNT, refused.action());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ADMIN_DELETE_ACCOUNT);
         StartAccountDeletion.Result.SomebodyElsesClosing closing = assertInstanceOf(
                 StartAccountDeletion.Result.SomebodyElsesClosing.class,
-                service.start(ADMIN, ACCESS_TOKEN, OWNER, Map.of("memes", "KEEP_POPULAR_ANONYMIZED:100")));
+                service.start(ADMIN, Optional.of(ACCESS_TOKEN), OWNER, Optional.of(Map.of("memes", "KEEP_POPULAR_ANONYMIZED:100"))));
 
         assertEquals(OWNER, closing.user().value());
         assertEquals(ADMIN, closing.administrator().value());
@@ -213,7 +213,7 @@ class AccountDeletionServiceTest {
 
         assertInstanceOf(
                 StartAccountDeletion.Result.InvalidPurgeChoices.class,
-                service.start(ADMIN, ACCESS_TOKEN, OWNER, anOverWidePurgeMap()));
+                service.start(ADMIN, Optional.of(ACCESS_TOKEN), OWNER, Optional.of(anOverWidePurgeMap())));
 
         assertTrue(begun.isEmpty());
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.ADMIN_DELETE_ACCOUNT));
@@ -226,7 +226,7 @@ class AccountDeletionServiceTest {
 
         assertInstanceOf(
                 StartAccountDeletion.Result.NoSuchUser.class,
-                service.start(ADMIN, ACCESS_TOKEN, "nobody@example.com", null));
+                service.start(ADMIN, Optional.of(ACCESS_TOKEN), "nobody@example.com", Optional.empty()));
 
         assertTrue(begun.isEmpty());
     }
@@ -237,7 +237,7 @@ class AccountDeletionServiceTest {
 
         assertInstanceOf(
                 StartAccountDeletion.Result.InvalidEmail.class,
-                service.start(OWNER, ACCESS_TOKEN, "not-an-address", null));
+                service.start(OWNER, Optional.of(ACCESS_TOKEN), "not-an-address", Optional.empty()));
     }
 
     /** The account is locked and its deletion announced, as a start leaves it. */
@@ -253,10 +253,10 @@ class AccountDeletionServiceTest {
 
         assertInstanceOf(
                 CompletePurge.Result.Completed.class,
-                service.completePurge(null, OWNER));
+                service.completePurge(Optional.empty(), Optional.of(OWNER)));
         assertInstanceOf(
                 CompletePurge.Result.NoRunningDeletion.class,
-                service.completePurge(null, OWNER));
+                service.completePurge(Optional.empty(), Optional.of(OWNER)));
 
         assertTrue(users.findBy(Email.of(OWNER)).isEmpty());
         assertEquals(List.of(OWNER), goodbyes);
@@ -268,10 +268,10 @@ class AccountDeletionServiceTest {
 
         assertEquals(
                 new OrchestrationRunner.Delivery.Handled<>(new CompletePurge.Result.Completed()),
-                service.completePurgeOnce("outcome-1", null, OWNER));
+                service.completePurgeOnce("outcome-1", Optional.empty(), Optional.of(OWNER)));
         assertEquals(
                 new OrchestrationRunner.Delivery.Duplicate<>(),
-                service.completePurgeOnce("outcome-1", null, OWNER));
+                service.completePurgeOnce("outcome-1", Optional.empty(), Optional.of(OWNER)));
 
         assertEquals(List.of(OWNER), goodbyes, "one goodbye for one outcome");
     }
@@ -282,7 +282,7 @@ class AccountDeletionServiceTest {
 
         assertInstanceOf(
                 CompensatePurge.Result.Compensated.class,
-                service.compensate(null, OWNER));
+                service.compensate(Optional.empty(), Optional.of(OWNER)));
 
         assertFalse(users.isPendingDeletion(Email.of(OWNER)));
         assertEquals(List.of(OWNER), apologies);
@@ -295,10 +295,10 @@ class AccountDeletionServiceTest {
         // "null" is what a missing field becomes on its way out of the listener
         assertInstanceOf(
                 CompletePurge.Result.UnreadableEmail.class,
-                service.completePurge(null, "null"));
+                service.completePurge(Optional.empty(), Optional.of("null")));
         assertInstanceOf(
                 CompensatePurge.Result.UnreadableEmail.class,
-                service.compensate(null, "null"));
+                service.compensate(Optional.empty(), Optional.of("null")));
 
         assertTrue(users.isPendingDeletion(Email.of(OWNER)), "nothing was settled");
     }

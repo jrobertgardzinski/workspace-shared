@@ -3,6 +3,8 @@ package com.jrobertgardzinski.persistence;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
+
 /** The database-less store answers the same questions as Postgres — see the contract's javadoc. */
 class InMemoryAccountDeletionSagaRepositoryTest {
 
@@ -24,13 +26,13 @@ class InMemoryAccountDeletionSagaRepositoryTest {
         String slow = "slow@example.com";
         java.util.UUID slowSaga = java.util.UUID.randomUUID();
         store.start(slowSaga, slow, now.minus(java.time.Duration.ofDays(30)));
-        store.compensate(slowSaga, slow, now.minusSeconds(60));
+        store.compensate(Optional.of(slowSaga), slow, now.minusSeconds(60));
 
         // and one that was settled three weeks ago: history, and nothing more
         String old = "old@example.com";
         java.util.UUID oldSaga = java.util.UUID.randomUUID();
         store.start(oldSaga, old, now.minus(java.time.Duration.ofDays(30)));
-        store.compensate(oldSaga, old, now.minus(java.time.Duration.ofDays(21)));
+        store.compensate(Optional.of(oldSaga), old, now.minus(java.time.Duration.ofDays(21)));
 
         store.evictSettled();
 

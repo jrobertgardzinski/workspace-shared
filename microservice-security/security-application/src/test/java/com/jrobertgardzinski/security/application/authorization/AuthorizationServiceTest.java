@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -80,7 +81,7 @@ class AuthorizationServiceTest {
 
         Authorize.Result.Authorized authorized = assertInstanceOf(
                 Authorize.Result.Authorized.class,
-                service.authorize(theOwnersAccessToken()));
+                service.authorize(Optional.of(theOwnersAccessToken())));
 
         assertEquals(OWNER, authorized.email().value());
     }
@@ -90,12 +91,12 @@ class AuthorizationServiceTest {
         for (String token : new String[] {null, "   "}) {
             assertInstanceOf(
                     Authorize.Result.UnreadableToken.class,
-                    service.authorize(token));
+                    service.authorize(Optional.ofNullable(token)));
         }
 
         assertInstanceOf(
                 Authorize.Result.Unauthorized.class,
-                service.authorize("a-token-nobody-was-issued"));
+                service.authorize(Optional.of("a-token-nobody-was-issued")));
     }
 
     @Test
@@ -107,7 +108,7 @@ class AuthorizationServiceTest {
 
         assertInstanceOf(
                 Authorize.Result.Unauthorized.class,
-                service.authorize(token));
+                service.authorize(Optional.ofNullable(token)));
     }
 
     @Test

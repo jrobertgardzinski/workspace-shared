@@ -19,8 +19,8 @@ public record UserId(UUID value) {
     public static UserId of(String raw) {
         try {
             return new UserId(UUID.fromString(raw.trim()));
-        } catch (IllegalArgumentException | NullPointerException notAUuid) {
-            throw new IllegalArgumentException("not a user id: " + (raw == null ? "null" : raw.length() + " chars"));
+        } catch (IllegalArgumentException notAUuid) {
+            throw new IllegalArgumentException("not a user id: " + raw.length() + " chars");
         }
     }
 

@@ -3,6 +3,7 @@ package com.jrobertgardzinski.persistence;
 import com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,20 +39,20 @@ final class AccountDeletionSagaRepositoryContract {
         assertTrue(store.start(others, other, t0.plusSeconds(30)),
                 "another person's deletion is none of this address's business");
 
-        assertTrue(store.complete(first, leaver, t0.plusSeconds(60)),
+        assertTrue(store.complete(Optional.of(first), leaver, t0.plusSeconds(60)),
                 "the portal's outcome settles the running saga");
-        assertFalse(store.complete(first, leaver, t0.plusSeconds(61)),
+        assertFalse(store.complete(Optional.of(first), leaver, t0.plusSeconds(61)),
                 "and settles it exactly once — a duplicate outcome latches nothing");
-        assertTrue(store.compensate(others, other, t0.plusSeconds(62)),
+        assertTrue(store.compensate(Optional.of(others), other, t0.plusSeconds(62)),
                 "the other person's saga was still running: one address's outcome settled only its own");
 
         UUID second = UUID.randomUUID();
         assertTrue(store.start(second, leaver, t0.plusSeconds(90)),
                 "a settled saga releases the address, so a later deletion can be requested again");
-        assertFalse(store.complete(first, leaver, t0.plusSeconds(120)),
+        assertFalse(store.complete(Optional.of(first), leaver, t0.plusSeconds(120)),
                 "the outcome of the SETTLED saga names that saga; settling the one running now on it"
                         + " deletes an account while the portal is still purging for the newer case");
-        assertTrue(store.complete(second, leaver, t0.plusSeconds(150)),
+        assertTrue(store.complete(Optional.of(second), leaver, t0.plusSeconds(150)),
                 "and the running saga's own outcome still settles it");
     }
 }

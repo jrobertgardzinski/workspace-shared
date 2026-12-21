@@ -16,7 +16,7 @@ public final class PlaintextPassword {
     }
 
     public static PlaintextPassword of(String value) {
-        if (value == null || value.isBlank()) {
+        if (value.isBlank()) {
             throw new IllegalArgumentException("Password must not be blank");
         }
         return new PlaintextPassword(value);

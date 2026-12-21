@@ -22,7 +22,6 @@ class UserIdTest {
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
                 () -> UserId.of("alice@example.com"));
         assertEquals("not a user id: 17 chars", refused.getMessage());
-        assertThrows(IllegalArgumentException.class, () -> UserId.of(null));
         assertThrows(IllegalArgumentException.class, () -> new UserId(null));
     }
 

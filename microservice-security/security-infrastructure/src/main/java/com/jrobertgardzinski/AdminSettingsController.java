@@ -21,6 +21,7 @@ import io.micronaut.scheduling.annotation.ExecuteOn;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Admin-only: every rule declared live, by its key. GET lists the catalogue with what is in force
@@ -60,12 +61,11 @@ final class AdminSettingsController {
 
     @Put(value = "/{key}", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> set(HttpRequest<?> request, @PathVariable String key, @Body Map<String, Object> body) {
-        Object told = body.get("value");
         SetSetting.Result result = adminService.setSetting(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 key,
-                told == null ? null : String.valueOf(told));
+                Optional.ofNullable(body.get("value")).map(String::valueOf));
         return switch (result) {
             case SetSetting.Result.Accepted accepted ->
                     HttpResponse.ok(Map.of("status", "ACCEPTED", "key", key, "value", accepted.value()));

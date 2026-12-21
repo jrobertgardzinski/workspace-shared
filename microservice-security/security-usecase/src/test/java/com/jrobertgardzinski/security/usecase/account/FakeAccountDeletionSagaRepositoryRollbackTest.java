@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,7 +30,7 @@ class FakeAccountDeletionSagaRepositoryRollbackTest {
         sagas.start(sagaId, LEAVER, STARTED);
 
         assertThatThrownBy(() -> database.inTransaction(() -> {
-            assertThat(sagas.compensate(sagaId, LEAVER, STARTED.plusSeconds(60))).isTrue();
+            assertThat(sagas.compensate(Optional.of(sagaId), LEAVER, STARTED.plusSeconds(60))).isTrue();
             throw new IllegalStateException("the step after it failed");
         })).isInstanceOf(IllegalStateException.class);
 

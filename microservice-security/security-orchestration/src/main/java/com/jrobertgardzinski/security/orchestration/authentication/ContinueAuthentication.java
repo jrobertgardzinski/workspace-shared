@@ -11,6 +11,7 @@ import com.jrobertgardzinski.security.usecase.mfa.PendingAuthentication;
 import com.jrobertgardzinski.security.usecase.mfa.PresentProof;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -44,8 +45,8 @@ public final class ContinueAuthentication
     }
 
     public record Input(
-            String ticket,
-            String proof,
+            Optional<String> ticket,
+            Optional<String> proof,
             Supplier<IpAddress> sourceCandidate) {
     }
 
@@ -99,16 +100,17 @@ public final class ContinueAuthentication
                     decision.retryAfterSeconds());
         }
 
+        Optional<String> ticket = input.ticket().filter(text -> !text.isBlank());
+        Optional<String> proof = input.proof().filter(text -> !text.isBlank());
+
         if (
-                input.ticket() == null ||
-                input.ticket().isBlank() ||
-                input.proof() == null ||
-                input.proof().isBlank()
+                ticket.isEmpty() ||
+                proof.isEmpty()
         ) {
             return new Result.MissingTicketOrProof();
         }
 
-        return execute(input.ticket(), input.proof());
+        return execute(ticket.get(), proof.get());
     }
 
     Result execute(String ticket, String proof) {

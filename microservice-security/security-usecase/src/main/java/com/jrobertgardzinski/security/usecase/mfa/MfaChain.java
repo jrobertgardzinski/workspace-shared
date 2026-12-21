@@ -69,7 +69,7 @@ public class MfaChain {
             return true;
         }
         // not the factor's proof — maybe a recovery code standing in for this link (spent if so)
-        return proof != null && !proof.isBlank() && enrolledFactorRepository.consumeRecoveryCode(pending.email(),
+        return !proof.isBlank() && enrolledFactorRepository.consumeRecoveryCode(pending.email(),
                 recoveryCodeHasher.hash(MintRecoveryCodes.normalise(proof)));
     }
 }

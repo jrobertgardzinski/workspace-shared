@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -85,7 +86,7 @@ class AccountServiceTest {
         theOwnerExists();
 
         ChangePassword.Result result =
-                service.changePassword(OWNER, PASSWORD, "AnotherStrongPassword2!", SOURCE);
+                service.changePassword(OWNER, Optional.of(PASSWORD), Optional.of("AnotherStrongPassword2!"), SOURCE);
 
         assertInstanceOf(ChangePassword.Result.Changed.class, result);
     }
@@ -96,10 +97,10 @@ class AccountServiceTest {
 
         assertInstanceOf(
                 ChangePassword.Result.WrongPassword.class,
-                service.changePassword(OWNER, "WrongButStrongPassword1!", "AnotherStrongPassword2!", SOURCE));
+                service.changePassword(OWNER, Optional.of("WrongButStrongPassword1!"), Optional.of("AnotherStrongPassword2!"), SOURCE));
         assertInstanceOf(
                 ChangePassword.Result.AccountGone.class,
-                service.changePassword("gone@example.com", PASSWORD, "AnotherStrongPassword2!", SOURCE));
+                service.changePassword("gone@example.com", Optional.of(PASSWORD), Optional.of("AnotherStrongPassword2!"), SOURCE));
     }
 
     @Test
@@ -111,10 +112,10 @@ class AccountServiceTest {
         // one, and a blank new password is a broken rule
         assertInstanceOf(
                 ChangePassword.Result.WrongPassword.class,
-                service.changePassword(OWNER, null, "AnotherStrongPassword2!", SOURCE));
+                service.changePassword(OWNER, Optional.empty(), Optional.of("AnotherStrongPassword2!"), SOURCE));
         assertInstanceOf(
                 ChangePassword.Result.Rejected.class,
-                service.changePassword(OWNER, PASSWORD, "   ", SOURCE));
+                service.changePassword(OWNER, Optional.of(PASSWORD), Optional.of("   "), SOURCE));
     }
 
     @Test
@@ -123,7 +124,7 @@ class AccountServiceTest {
 
         ChangePassword.Result.Rejected rejected = assertInstanceOf(
                 ChangePassword.Result.Rejected.class,
-                service.changePassword(OWNER, PASSWORD, "weak", SOURCE));
+                service.changePassword(OWNER, Optional.of(PASSWORD), Optional.of("weak"), SOURCE));
 
         assertFalse(rejected.passwordErrors().isEmpty());
     }
@@ -132,12 +133,12 @@ class AccountServiceTest {
     void a_source_that_spent_its_window_is_throttled_even_with_a_missing_password() {
         theOwnerExists();
         AccountService throttled = service(1);
-        throttled.changePassword(OWNER, PASSWORD, "AnotherStrongPassword2!", SOURCE);
+        throttled.changePassword(OWNER, Optional.of(PASSWORD), Optional.of("AnotherStrongPassword2!"), SOURCE);
 
         // the window is counted first: an attempt with nothing in it would still find it spent
         assertInstanceOf(
                 ChangePassword.Result.Throttled.class,
-                throttled.changePassword(OWNER, null, null, SOURCE));
+                throttled.changePassword(OWNER, Optional.empty(), Optional.empty(), SOURCE));
     }
 
     @Test
@@ -146,19 +147,19 @@ class AccountServiceTest {
 
         RequestEmailChange.Result.StepUpRequired refused = assertInstanceOf(
                 RequestEmailChange.Result.StepUpRequired.class,
-                service.requestEmailChange(OWNER, ACCESS_TOKEN, "new@example.com"));
+                service.requestEmailChange(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("new@example.com")));
         assertEquals(StepUpAction.CHANGE_EMAIL, refused.action());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.CHANGE_EMAIL);
         assertInstanceOf(
                 RequestEmailChange.Result.Requested.class,
-                service.requestEmailChange(OWNER, ACCESS_TOKEN, "new@example.com"));
+                service.requestEmailChange(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("new@example.com")));
         assertEquals(List.of("new@example.com"), changeLinks);
 
         // one-shot: the same token does not open the door twice
         assertInstanceOf(
                 RequestEmailChange.Result.StepUpRequired.class,
-                service.requestEmailChange(OWNER, ACCESS_TOKEN, "other@example.com"));
+                service.requestEmailChange(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("other@example.com")));
     }
 
     @Test
@@ -167,7 +168,7 @@ class AccountServiceTest {
 
         assertInstanceOf(
                 RequestEmailChange.Result.StepUpRequired.class,
-                service.requestEmailChange(OWNER, null, "new@example.com"));
+                service.requestEmailChange(OWNER, Optional.empty(), Optional.of("new@example.com")));
     }
 
     @Test
@@ -177,12 +178,12 @@ class AccountServiceTest {
 
         assertInstanceOf(
                 RequestEmailChange.Result.InvalidEmail.class,
-                service.requestEmailChange(OWNER, ACCESS_TOKEN, "not-an-address"));
+                service.requestEmailChange(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("not-an-address")));
 
         // the elevation is still there for the corrected attempt
         assertInstanceOf(
                 RequestEmailChange.Result.Requested.class,
-                service.requestEmailChange(OWNER, ACCESS_TOKEN, "new@example.com"));
+                service.requestEmailChange(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("new@example.com")));
     }
 
     @Test
@@ -193,7 +194,7 @@ class AccountServiceTest {
 
         assertInstanceOf(
                 RequestEmailChange.Result.EmailTaken.class,
-                service.requestEmailChange(OWNER, ACCESS_TOKEN, "taken@example.com"));
+                service.requestEmailChange(OWNER, Optional.of(ACCESS_TOKEN), Optional.of("taken@example.com")));
 
         assertEquals(List.of("taken@example.com"), alreadyRegisteredNotices);
         assertTrue(changeLinks.isEmpty());
@@ -203,9 +204,9 @@ class AccountServiceTest {
     void a_token_that_cannot_be_constructed_is_unreadable_not_an_exception() {
         assertInstanceOf(
                 ConfirmEmailChange.Result.UnreadableToken.class,
-                service.confirmEmailChange(null));
+                service.confirmEmailChange(Optional.empty()));
         assertInstanceOf(
                 ConfirmEmailChange.Result.TokenNotFound.class,
-                service.confirmEmailChange("nobody-was-sent-this"));
+                service.confirmEmailChange(Optional.of("nobody-was-sent-this")));
     }
 }

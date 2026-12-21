@@ -13,9 +13,10 @@ public final class Email extends AbstractEmail {
         this.domain = domain;
     }
 
+    /** The shape of an address that was given; one that was not is {@link InvalidEmailException#missing()}. */
     public static Email of(String raw) {
-        if (raw == null || raw.isBlank()) {
-            throw new InvalidEmailException(EmailError.EMAIL_BLANK, "Email cannot be null or blank");
+        if (raw.isBlank()) {
+            throw new InvalidEmailException(EmailError.EMAIL_BLANK, "Email cannot be blank");
         }
 
         int atIndex = raw.indexOf('@');

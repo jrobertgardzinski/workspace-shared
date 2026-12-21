@@ -22,6 +22,7 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
 import java.time.Clock;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -82,10 +83,10 @@ public class FederatedSignInSteps {
         elevations.elevate("seed", com.jrobertgardzinski.security.domain.vo.StepUpAction.ENROL_FACTOR);
         runner.run(enrolFactor, new com.jrobertgardzinski.security.orchestration.mfa.EnrolFactor.Input(
                 () -> new Caller(Email.of(email)), () -> new AccessToken("seed"),
-                () -> com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE, email));
+                () -> com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE, Optional.of(email)));
         runner.run(confirmEnrolment, new com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Input(
                 () -> new Caller(Email.of(email)), () -> com.jrobertgardzinski.security.domain.vo.FactorType.EMAIL_CODE,
-                emailChannel.lastCodeFor(email)));
+                Optional.of(emailChannel.lastCodeFor(email))));
     }
 
     @io.cucumber.java.en.Then("the SIGN IN needs a further FACTOR")

@@ -1,12 +1,15 @@
 package com.jrobertgardzinski.security.application.passwordreset;
 
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
 import com.jrobertgardzinski.security.orchestration.passwordreset.RequestPasswordReset;
 import com.jrobertgardzinski.security.orchestration.passwordreset.ResetPassword;
+
+import java.util.Optional;
 
 /**
  * The bridge for a forgotten password: asking for the link, and setting a new password with the
@@ -33,21 +36,22 @@ public final class PasswordResetService {
         this.resetPassword = resetPassword;
     }
 
-    public RequestPasswordReset.Result requestLink(String email, String ipAddress) {
+    // state of the ART
+    public RequestPasswordReset.Result requestLink(Optional<String> email, String ipAddress) {
 
         return runner.run(
                 requestPasswordReset,
                 new RequestPasswordReset.Input(
-                        () -> Email.of(email),
+                        () -> email.map(Email::of).orElseThrow(InvalidEmailException::missing),
                         () -> IpAddress.of(ipAddress)));
     }
 
-    public ResetPassword.Result reset(String token, String newPassword) {
+    public ResetPassword.Result reset(Optional<String> token, Optional<String> newPassword) {
 
         return runner.run(
                 resetPassword,
                 new ResetPassword.Input(
-                        () -> new PasswordResetToken(token),
-                        () -> PlaintextPassword.of(newPassword)));
+                        () -> token.map(PasswordResetToken::new).orElseThrow(IllegalArgumentException::new),
+                        () -> newPassword.map(PlaintextPassword::of).orElseThrow(IllegalArgumentException::new)));
     }
 }

@@ -9,6 +9,8 @@ import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.security.orchestration.mfa.ContinueStepUp;
 import com.jrobertgardzinski.security.orchestration.mfa.StepUp;
 
+import java.util.Optional;
+
 /**
  * The bridge for step-up authentication: re-proving yourself for a sensitive action. Starting it
  * decides, per action, whether a password and/or factors are needed; the factor step walks the
@@ -36,21 +38,25 @@ public final class StepUpService {
 
     /**
      * {@code accessToken} is the bearer token as sent. The password is handed over as a candidate:
-     * one that does not construct (absent, blank) is the use case's to judge, and it answers like
+     * one that was not given or does not construct is the use case's to judge, and it answers like
      * a wrong one.
      */
-    public StepUp.Result start(String callerEmail, String accessToken, String action, String password) {
+    public StepUp.Result start(
+                    String callerEmail,
+                    Optional<String> accessToken,
+                    Optional<String> action,
+                    Optional<String> password) {
 
         return runner.run(
                 stepUp,
                 new StepUp.Input(
                         () -> new Caller(Email.of(callerEmail)),
-                        () -> StepUpAction.of(action),
-                        () -> new AccessToken(accessToken),
-                        () -> PlaintextPassword.of(password)));
+                        () -> action.map(StepUpAction::of).orElseThrow(IllegalArgumentException::new),
+                        () -> accessToken.map(AccessToken::new).orElseThrow(IllegalArgumentException::new),
+                        () -> password.map(PlaintextPassword::of).orElseThrow(IllegalArgumentException::new)));
     }
 
-    public ContinueStepUp.Result presentFactor(String callerEmail, String ticket, String proof) {
+    public ContinueStepUp.Result presentFactor(String callerEmail, Optional<String> ticket, Optional<String> proof) {
 
         return runner.run(
                 continueStepUp,

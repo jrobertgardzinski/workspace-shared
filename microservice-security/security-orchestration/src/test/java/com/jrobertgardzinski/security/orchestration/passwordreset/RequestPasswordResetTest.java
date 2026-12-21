@@ -1,6 +1,7 @@
 package com.jrobertgardzinski.security.orchestration.passwordreset;
 
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.password.domain.HashedPassword;
 import com.jrobertgardzinski.security.domain.entity.User;
 import com.jrobertgardzinski.security.domain.repository.FakeMailedLinkRepository;
@@ -86,7 +87,7 @@ class RequestPasswordResetTest {
                 requestPasswordReset.execute(new RequestPasswordReset.Input(() -> Email.of("not-an-address"), () -> SOURCE)));
         assertInstanceOf(
                 RequestPasswordReset.Result.UnreadableEmail.class,
-                requestPasswordReset.execute(new RequestPasswordReset.Input(() -> Email.of(null), () -> SOURCE)));
+                requestPasswordReset.execute(new RequestPasswordReset.Input(() -> { throw InvalidEmailException.missing(); }, () -> SOURCE)));
         assertTrue(mailed.isEmpty());
     }
 

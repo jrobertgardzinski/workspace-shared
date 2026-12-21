@@ -67,7 +67,7 @@ public class TotpFactor implements AuthenticationFactor {
 
     @Override
     public boolean verify(EnrolledFactor enrolment, Optional<Challenge> challenge, String proof) {
-        String normalised = proof == null ? "" : proof.strip();
+        String normalised = proof.strip();
         if (!normalised.matches("\\d{" + DIGITS + "}")) {
             return false;
         }

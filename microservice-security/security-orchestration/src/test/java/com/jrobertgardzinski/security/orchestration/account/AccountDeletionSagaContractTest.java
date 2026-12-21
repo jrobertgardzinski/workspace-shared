@@ -117,7 +117,7 @@ class AccountDeletionSagaContractTest extends StepByStepContract<AccountClosure,
                 return;
             }
             UUID saga = announcer.announced.getLast();
-            runner.runOnce(OUTCOME_ID, completePurge, new CompletePurge.Input(saga, () -> LEAVER));
+            runner.runOnce(OUTCOME_ID, completePurge, new CompletePurge.Input(Optional.of(saga), () -> LEAVER));
         }
 
         @Override

@@ -25,6 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -164,7 +165,7 @@ class BruteForceCountingTest {
 
         ContinueAuthentication chain = context.getBean(ContinueAuthentication.class);
         context.getBean(OrchestrationRunner.class).run(
-                chain, new ContinueAuthentication.Input(ticket, "000000", () -> source.ipAddress()));
+                chain, new ContinueAuthentication.Input(Optional.of(ticket), Optional.of("000000"), () -> source.ipAddress()));
 
         assertThat(context.getBean(RejectedAuthenticationRepository.class)
                 .countFailuresOnAccount(new LockoutSubject(source, AttemptedAccount.of(victim)),

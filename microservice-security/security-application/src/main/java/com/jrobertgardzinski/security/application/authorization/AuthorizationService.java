@@ -7,6 +7,8 @@ import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.security.orchestration.authorization.Authorize;
 import com.jrobertgardzinski.security.orchestration.authorization.CheckMfaFloor;
 
+import java.util.Optional;
+
 /**
  * The bridge for the question in front of every protected resource: whose request is this, and
  * may that person go everywhere yet. Strings in; what comes back is what was decided.
@@ -26,13 +28,13 @@ public final class AuthorizationService {
         this.checkMfaFloor = checkMfaFloor;
     }
 
-    /** {@code accessToken} is the bearer token as sent, or null when there was none. */
-    public Authorize.Result authorize(String accessToken) {
+    /** {@code accessToken} is the bearer token as sent, when there was one. */
+    public Authorize.Result authorize(Optional<String> accessToken) {
 
         return runner.run(
                 authorize,
                 new Authorize.Input(
-                        () -> new AccessToken(accessToken)));
+                        () -> accessToken.map(AccessToken::new).orElseThrow(IllegalArgumentException::new)));
     }
 
     /** Whether the account carries as many factors as its roles demand. */

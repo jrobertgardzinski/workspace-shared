@@ -9,6 +9,7 @@ import com.jrobertgardzinski.security.domain.vo.StepUpAction;
 import com.jrobertgardzinski.security.domain.vo.Role;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
@@ -39,7 +40,7 @@ public final class SetSetting
             Supplier<Caller> callerCandidate,
             Supplier<AccessToken> accessTokenCandidate,
             String key,
-            String text) {
+            Optional<String> text) {
     }
 
     public sealed interface Result {
@@ -66,8 +67,8 @@ public final class SetSetting
 
     /**
      * A rule told a value by an administrator, by its key. {@code text} is the text of what the
-     * request carried, or null when it carried none; {@code accessToken} is the bearer token as
-     * sent, or null when there was none. What passes both gates goes on to the rule itself
+     * request carried, when it carried any; {@code accessToken} is the bearer token as sent;
+     * building it throws when there was none. What passes both gates goes on to the rule itself
      * ({@link StoreSetting}).
      */
     @Override
@@ -88,7 +89,7 @@ public final class SetSetting
 
         // said BEFORE the elevation is spent: a request with nothing in it must not cost it
         if (
-                input.text() == null
+                input.text().isEmpty()
         ) {
             return new Result.NoValue();
         }
@@ -103,7 +104,7 @@ public final class SetSetting
 
         Object held;
         try {
-            held = storeSetting.execute(input.key(), input.text());
+            held = storeSetting.execute(input.key(), input.text().get());
         } catch (StoreSetting.UnknownKey unknownKey) {
             return new Result.UnknownKey(
                     unknownKey.reason());

@@ -2,11 +2,14 @@ package com.jrobertgardzinski.security.application.authentication;
 
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
 import com.jrobertgardzinski.security.domain.vo.Source;
 import com.jrobertgardzinski.security.orchestration.authentication.Authentication;
 import com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication;
+
+import java.util.Optional;
 
 /**
  * The bridge for signing in: the password step, and the factor steps a sign-in with enrolled
@@ -34,7 +37,11 @@ public final class AuthenticationService {
         this.continueAuthentication = continueAuthentication;
     }
 
-    public Authentication.Result authenticate(String email, String password, String ipAddress, String userAgent) {
+    public Authentication.Result authenticate(
+                    Optional<String> email,
+                    Optional<String> password,
+                    String ipAddress,
+                    String userAgent) {
 
         return runner.run(
                 authentication,
@@ -42,11 +49,14 @@ public final class AuthenticationService {
                         () -> new Source(
                                 IpAddress.of(ipAddress),
                                 userAgent),
-                        () -> Email.of(email),
-                        () -> PlaintextPassword.of(password)));
+                        () -> email.map(Email::of).orElseThrow(InvalidEmailException::missing),
+                        () -> password.map(PlaintextPassword::of).orElseThrow(IllegalArgumentException::new)));
     }
 
-    public ContinueAuthentication.Result presentFactor(String ticket, String proof, String ipAddress) {
+    public ContinueAuthentication.Result presentFactor(
+                    Optional<String> ticket,
+                    Optional<String> proof,
+                    String ipAddress) {
 
         return runner.run(
                 continueAuthentication,

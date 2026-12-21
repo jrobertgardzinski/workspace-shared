@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Admin-only: grant or revoke another user's roles. {@link AuthorizationFilter} has already
@@ -81,11 +82,10 @@ final class AdminRolesController {
                 .toList();
     }
 
-    /** The names as the JSON carried them, each read as its text; null when it carried no list. */
-    private static List<String> names(Object raw) {
-        if (!(raw instanceof List<?> list)) {
-            return null;
-        }
-        return list.stream().map(String::valueOf).toList();
+    /** The names as the JSON carried them, each read as its text; none when it carried no list. */
+    private static Optional<List<String>> names(Object raw) {
+        return raw instanceof List<?> list
+                ? Optional.of(list.stream().map(String::valueOf).toList())
+                : Optional.empty();
     }
 }

@@ -10,6 +10,7 @@ import io.micronaut.http.annotation.ServerFilter;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Optional;
 
 /**
  * Guards {@code /prometheus} with a token the scraper carries.
@@ -42,11 +43,11 @@ final class MetricsAccessFilter {
     @RequestFilter
     @Nullable
     HttpResponse<?> guard(HttpRequest<?> request) {
-        String presented = RequestCaller.bearerToken(request);
-        if (presented == null
+        Optional<String> presented = RequestCaller.bearerToken(request);
+        if (presented.isEmpty()
                 // constant time: this is a fixed secret compared on every scrape, so a timing
                 // difference here is measurable in a way a per-user one is not
-                || !MessageDigest.isEqual(presented.getBytes(StandardCharsets.UTF_8), expected)) {
+                || !MessageDigest.isEqual(presented.get().getBytes(StandardCharsets.UTF_8), expected)) {
             return HttpResponse.unauthorized().body(Refusal.of("NOT_AUTHENTICATED"));
         }
         return null;   // proceed to the endpoint

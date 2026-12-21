@@ -15,6 +15,7 @@ import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.scheduling.annotation.ExecuteOn;
 
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Admin-only: the password policy in force and the minimum length as a live decision. GET reports
@@ -54,11 +55,10 @@ final class AdminPasswordPolicyController {
 
     @Post(value = "/min-length", consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> set(HttpRequest<?> request, @Body Map<String, Object> body) {
-        Object told = body.get("value");
         SetPasswordMinLength.Result result = adminService.setPasswordMinLength(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
-                told == null ? null : String.valueOf(told));
+                Optional.ofNullable(body.get("value")).map(String::valueOf));
         return switch (result) {
             case SetPasswordMinLength.Result.Accepted accepted ->
                     HttpResponse.ok(Map.of("status", "ACCEPTED", "value", accepted.value()));

@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -108,7 +109,7 @@ class StaleOutcomeSettlesItsOwnSagaTest {
             assertTrue(outbox.appended().stream()
                             .noneMatch(event -> event.payload().contains("\"type\":\"ACCOUNT_DELETED\"")),
                     "a goodbye mail went out on an outcome belonging to a closed case");
-            assertTrue(sagas.complete(sagaB, EMAIL, clock.instant()),
+            assertTrue(sagas.complete(Optional.of(sagaB), EMAIL, clock.instant()),
                     "saga B must still be STARTED: settling it on saga A's outcome deletes the"
                             + " account while the portal is still purging for B, and B's own"
                             + " outcome then finds nothing left to settle");

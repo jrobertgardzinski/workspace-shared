@@ -66,7 +66,7 @@ class FactorsController {
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 type,
-                body == null ? null : body.get("target"));
+                JsonBody.text(body, "target"));
         return switch (started) {
             // a code factor sent a code (no display); a possession factor returns what to show (TOTP URI)
             case EnrolFactor.Result.Started setup -> setup.display() == null
@@ -93,7 +93,7 @@ class FactorsController {
         ConfirmEnrolment.Result confirmed = mfaService.confirmEnrolment(
                 RequestCaller.email(request),
                 type,
-                body.get("code"));
+                JsonBody.text(body, "code"));
         return switch (confirmed) {
             case ConfirmEnrolment.Result.Enrolled enrolled ->
                     HttpResponse.ok(Map.of("status", "ENROLLED", "type", enrolled.type().value()));

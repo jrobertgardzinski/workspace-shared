@@ -22,6 +22,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -68,16 +69,16 @@ class PasswordResetServiceTest {
     void the_strings_become_an_address_the_use_case_can_tell_apart() {
         theOwnerExists();
 
-        assertInstanceOf(RequestPasswordReset.Result.LinkSent.class, service.requestLink(OWNER, SOURCE));
+        assertInstanceOf(RequestPasswordReset.Result.LinkSent.class, service.requestLink(Optional.of(OWNER), SOURCE));
         assertInstanceOf(
                 RequestPasswordReset.Result.UserNotFound.class,
-                service.requestLink("stranger@example.com", SOURCE));
+                service.requestLink(Optional.of("stranger@example.com"), SOURCE));
         assertInstanceOf(
                 RequestPasswordReset.Result.UnreadableEmail.class,
-                service.requestLink("not-an-address", SOURCE));
+                service.requestLink(Optional.of("not-an-address"), SOURCE));
         assertInstanceOf(
                 RequestPasswordReset.Result.UnreadableEmail.class,
-                service.requestLink(null, SOURCE));
+                service.requestLink(Optional.empty(), SOURCE));
 
         assertEquals(1, mailedTokens.size(), "only the known address was mailed");
     }
@@ -88,7 +89,7 @@ class PasswordResetServiceTest {
 
         assertInstanceOf(
                 RequestPasswordReset.Result.UnreadableIpAddress.class,
-                service.requestLink(OWNER, "not-an-address"));
+                service.requestLink(Optional.of(OWNER), "not-an-address"));
 
         assertEquals(0, mailedTokens.size());
     }
@@ -97,41 +98,41 @@ class PasswordResetServiceTest {
     void the_source_string_is_the_one_the_window_counts() {
         theOwnerExists();
         PasswordResetService throttled = service(1);
-        throttled.requestLink(OWNER, SOURCE);
+        throttled.requestLink(Optional.of(OWNER), SOURCE);
 
         assertInstanceOf(
                 RequestPasswordReset.Result.Throttled.class,
-                throttled.requestLink(OWNER, SOURCE));
+                throttled.requestLink(Optional.of(OWNER), SOURCE));
         assertInstanceOf(
                 RequestPasswordReset.Result.LinkSent.class,
-                throttled.requestLink(OWNER, "192.168.0.2"),
+                throttled.requestLink(Optional.of(OWNER), "192.168.0.2"),
                 "another source has a window of its own");
     }
 
     @Test
     void the_mailed_token_sets_a_new_password_once() {
         theOwnerExists();
-        service.requestLink(OWNER, SOURCE);
+        service.requestLink(Optional.of(OWNER), SOURCE);
         String token = mailedTokens.get(0);
 
         ResetPassword.Result.PasswordReset reset = assertInstanceOf(
                 ResetPassword.Result.PasswordReset.class,
-                service.reset(token, "AnotherStrongPassword2!"));
+                service.reset(Optional.ofNullable(token), Optional.of("AnotherStrongPassword2!")));
         assertEquals(OWNER, reset.email().value());
 
         assertInstanceOf(
                 ResetPassword.Result.TokenNotFound.class,
-                service.reset(token, "YetAnotherStrongPassword3!"));
+                service.reset(Optional.ofNullable(token), Optional.of("YetAnotherStrongPassword3!")));
     }
 
     @Test
     void a_weak_password_comes_back_as_broken_rules() {
         theOwnerExists();
-        service.requestLink(OWNER, SOURCE);
+        service.requestLink(Optional.of(OWNER), SOURCE);
 
         ResetPassword.Result.Rejected rejected = assertInstanceOf(
                 ResetPassword.Result.Rejected.class,
-                service.reset(mailedTokens.get(0), "weak"));
+                service.reset(Optional.of(mailedTokens.get(0)), Optional.of("weak")));
 
         assertFalse(rejected.passwordErrors().isEmpty());
     }
@@ -140,9 +141,9 @@ class PasswordResetServiceTest {
     void a_token_that_cannot_be_constructed_is_unreadable_not_an_exception() {
         assertInstanceOf(
                 ResetPassword.Result.UnreadableToken.class,
-                service.reset(null, "AnotherStrongPassword2!"));
+                service.reset(Optional.empty(), Optional.of("AnotherStrongPassword2!")));
         assertInstanceOf(
                 ResetPassword.Result.UnreadableToken.class,
-                service.reset("  ", "AnotherStrongPassword2!"));
+                service.reset(Optional.of("  "), Optional.of("AnotherStrongPassword2!")));
     }
 }

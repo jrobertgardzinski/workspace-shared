@@ -9,6 +9,7 @@ import com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -38,9 +39,9 @@ public final class CompensatePurge
         this.clock = clock;
     }
 
-    /** @param sagaId the deletion the outcome names, or null when the address alone has to find it */
+    /** @param sagaId the deletion the outcome names; when it names none, the address alone has to find it */
     public record Input(
-            UUID sagaId,
+            Optional<UUID> sagaId,
             Supplier<Email> emailCandidate) {
     }
 

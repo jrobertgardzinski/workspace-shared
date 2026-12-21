@@ -192,7 +192,7 @@ class ResetPasswordTest {
         assertAll(
                 () -> assertInstanceOf(
                         ResetPassword.Result.UnreadableToken.class,
-                        resetPassword.execute(new ResetPassword.Input(() -> new PasswordResetToken(null), STRONG))),
+                        resetPassword.execute(new ResetPassword.Input(() -> new PasswordResetToken(""), STRONG))),
                 () -> assertInstanceOf(
                         ResetPassword.Result.UnreadableToken.class,
                         resetPassword.execute(new ResetPassword.Input(() -> new PasswordResetToken("  "), STRONG))));

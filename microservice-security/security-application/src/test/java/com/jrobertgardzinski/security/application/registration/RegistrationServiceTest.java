@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -61,7 +62,7 @@ class RegistrationServiceTest {
 
     @Test
     void a_fresh_address_is_registered_and_mailed_a_verification_link() {
-        Register.Result outcome = service.register("user@example.com", STRONG_PASSWORD, SOURCE);
+        Register.Result outcome = service.register(Optional.of("user@example.com"), Optional.of(STRONG_PASSWORD), SOURCE);
 
         assertInstanceOf(Register.Result.Registered.class, outcome);
         assertTrue(users.findBy(Email.of("user@example.com")).isPresent());
@@ -75,7 +76,7 @@ class RegistrationServiceTest {
         users.save(new User(taken, new HashedPassword("seed-hash")));
         users.markVerified(taken);
 
-        Register.Result outcome = service.register("user@example.com", STRONG_PASSWORD, SOURCE);
+        Register.Result outcome = service.register(Optional.of("user@example.com"), Optional.of(STRONG_PASSWORD), SOURCE);
 
         assertInstanceOf(Register.Result.EmailAlreadyTaken.class, outcome);
         assertEquals(List.of("user@example.com"), alreadyRegisteredNotices);
@@ -86,7 +87,7 @@ class RegistrationServiceTest {
     void a_taken_but_unverified_address_gets_a_fresh_link_and_no_notice() {
         users.save(new User(Email.of("user@example.com"), new HashedPassword("seed-hash")));
 
-        Register.Result outcome = service.register("user@example.com", STRONG_PASSWORD, SOURCE);
+        Register.Result outcome = service.register(Optional.of("user@example.com"), Optional.of(STRONG_PASSWORD), SOURCE);
 
         assertInstanceOf(Register.Result.EmailAlreadyTaken.class, outcome);
         assertEquals(List.of("user@example.com"), verificationLinks);
@@ -95,7 +96,7 @@ class RegistrationServiceTest {
 
     @Test
     void strings_the_domain_cannot_construct_come_back_as_broken_rules_of_both_channels() {
-        Register.Result outcome = service.register("not-an-address", "weak", SOURCE);
+        Register.Result outcome = service.register(Optional.of("not-an-address"), Optional.of("weak"), SOURCE);
 
         Register.Result.BothRejected rejected =
                 assertInstanceOf(Register.Result.BothRejected.class, outcome);
@@ -111,7 +112,7 @@ class RegistrationServiceTest {
 
     @Test
     void a_missing_address_and_password_are_broken_rules_not_exceptions() {
-        Register.Result outcome = service.register(null, null, SOURCE);
+        Register.Result outcome = service.register(Optional.empty(), Optional.empty(), SOURCE);
 
         Register.Result.BothRejected rejected =
                 assertInstanceOf(Register.Result.BothRejected.class, outcome);
@@ -121,7 +122,7 @@ class RegistrationServiceTest {
 
     @Test
     void a_channel_that_passed_is_not_in_the_refusal() {
-        Register.Result outcome = service.register("user@example.com", "weak", SOURCE);
+        Register.Result outcome = service.register(Optional.of("user@example.com"), Optional.of("weak"), SOURCE);
 
         Register.Result.PasswordRejected rejected =
                 assertInstanceOf(Register.Result.PasswordRejected.class, outcome);
@@ -131,9 +132,9 @@ class RegistrationServiceTest {
     @Test
     void a_source_that_spent_its_window_is_throttled_before_anything_is_judged() {
         RegistrationService throttled = service(1);
-        throttled.register("first@example.com", STRONG_PASSWORD, SOURCE);
+        throttled.register(Optional.of("first@example.com"), Optional.of(STRONG_PASSWORD), SOURCE);
 
-        Register.Result outcome = throttled.register("second@example.com", STRONG_PASSWORD, SOURCE);
+        Register.Result outcome = throttled.register(Optional.of("second@example.com"), Optional.of(STRONG_PASSWORD), SOURCE);
 
         Register.Result.Throttled refusal =
                 assertInstanceOf(Register.Result.Throttled.class, outcome);
@@ -144,9 +145,9 @@ class RegistrationServiceTest {
     @Test
     void another_source_has_a_window_of_its_own() {
         RegistrationService throttled = service(1);
-        throttled.register("first@example.com", STRONG_PASSWORD, SOURCE);
+        throttled.register(Optional.of("first@example.com"), Optional.of(STRONG_PASSWORD), SOURCE);
 
-        Register.Result outcome = throttled.register("second@example.com", STRONG_PASSWORD, "192.168.0.2");
+        Register.Result outcome = throttled.register(Optional.of("second@example.com"), Optional.of(STRONG_PASSWORD), "192.168.0.2");
 
         assertInstanceOf(Register.Result.Registered.class, outcome);
     }

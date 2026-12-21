@@ -117,11 +117,11 @@ class PurgeOutcomesTest {
     }
 
     private CompletePurge.Result completePurge(UUID sagaId, Email email) {
-        return completePurge.execute(new CompletePurge.Input(sagaId, () -> email));
+        return completePurge.execute(new CompletePurge.Input(Optional.of(sagaId), () -> email));
     }
 
     private CompensatePurge.Result compensatePurge(UUID sagaId, Email email) {
-        return compensatePurge.execute(new CompensatePurge.Input(sagaId, () -> email));
+        return compensatePurge.execute(new CompensatePurge.Input(Optional.of(sagaId), () -> email));
     }
 
     @Example
@@ -146,7 +146,7 @@ class PurgeOutcomesTest {
 
         assertInstanceOf(
                 CompletePurge.Result.Completed.class,
-                completePurge(null, LEAVER));
+                completePurge.execute(new CompletePurge.Input(Optional.empty(), () -> LEAVER)));
     }
 
     @Example
@@ -223,10 +223,10 @@ class PurgeOutcomesTest {
 
         assertInstanceOf(
                 CompletePurge.Result.UnreadableEmail.class,
-                completePurge.execute(new CompletePurge.Input(null, () -> Email.of("null"))));
+                completePurge.execute(new CompletePurge.Input(Optional.empty(), () -> Email.of("null"))));
         assertInstanceOf(
                 CompensatePurge.Result.UnreadableEmail.class,
-                compensatePurge.execute(new CompensatePurge.Input(null, () -> Email.of("null"))));
+                compensatePurge.execute(new CompensatePurge.Input(Optional.empty(), () -> Email.of("null"))));
         assertTrue(sagaRepository.isRunning(LEAVER.value()));
     }
 }

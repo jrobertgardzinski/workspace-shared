@@ -102,9 +102,6 @@ class AddressAndTokenRulesTest {
         @Test
         @DisplayName("a token that carries nothing is not a token")
         void a_blank_token_is_refused() {
-            assertThatThrownBy(() -> new VerificationToken(null))
-                    .as("an omitted field used to reach String.isBlank() and escape as a 500")
-                    .isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> new VerificationToken(""))
                     .isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> new VerificationToken("   "))

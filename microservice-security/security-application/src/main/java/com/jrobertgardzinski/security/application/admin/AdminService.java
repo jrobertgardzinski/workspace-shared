@@ -14,6 +14,7 @@ import com.jrobertgardzinski.security.orchestration.settings.SetSetting;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -23,7 +24,7 @@ import java.util.stream.Collectors;
  *
  * <p>Every lever has the same two gates, in the same order, and both are the use case's: the
  * caller must be an ADMIN, and must have just stepped up for this very action. So each lever that
- * writes takes the bearer token as sent, or null when there was none.
+ * writes takes the bearer token as sent, when there was one.
  */
 public final class AdminService {
 
@@ -52,26 +53,30 @@ public final class AdminService {
         this.setPasswordMinLength = setPasswordMinLength;
     }
 
-    public ResetFactors.Result resetFactors(String callerEmail, String accessToken, String userEmail) {
+    public ResetFactors.Result resetFactors(String callerEmail, Optional<String> accessToken, String userEmail) {
 
         return runner.run(
                 resetFactors,
                 new ResetFactors.Input(
                         () -> new Caller(Email.of(callerEmail)),
-                        () -> new AccessToken(accessToken),
+                        () -> accessToken.map(AccessToken::new).orElseThrow(IllegalArgumentException::new),
                         () -> Email.of(userEmail)));
     }
 
-    /** {@code roles} are the names as the request carried them, or null when it carried no list. */
-    public SetUserRoles.Result setRoles(String callerEmail, String accessToken, String userEmail, List<String> roles) {
+    /** {@code roles} are the names as the request carried them, when it carried a list. */
+    public SetUserRoles.Result setRoles(
+                    String callerEmail,
+                    Optional<String> accessToken,
+                    String userEmail,
+                    Optional<List<String>> roles) {
 
         return runner.run(
                 setUserRoles,
                 new SetUserRoles.Input(
                         () -> new Caller(Email.of(callerEmail)),
-                        () -> new AccessToken(accessToken),
+                        () -> accessToken.map(AccessToken::new).orElseThrow(IllegalArgumentException::new),
                         () -> Email.of(userEmail),
-                        () -> rolesOf(roles)));
+                        () -> roles.map(AdminService::rolesOf).orElseThrow(IllegalArgumentException::new)));
     }
 
     public ListSettings.Result settings(String callerEmail) {
@@ -90,36 +95,38 @@ public final class AdminService {
                         () -> new Caller(Email.of(callerEmail))));
     }
 
-    /** {@code value} is the text of what the request carried, or null when it carried none. */
-    public SetSetting.Result setSetting(String callerEmail, String accessToken, String key, String value) {
+    /** {@code value} is the text of what the request carried, when it carried any. */
+    public SetSetting.Result setSetting(
+                    String callerEmail,
+                    Optional<String> accessToken,
+                    String key,
+                    Optional<String> value) {
 
         return runner.run(
                 setSetting,
                 new SetSetting.Input(
                         () -> new Caller(Email.of(callerEmail)),
-                        () -> new AccessToken(accessToken),
+                        () -> accessToken.map(AccessToken::new).orElseThrow(IllegalArgumentException::new),
                         key,
                         value));
     }
 
-    /** {@code value} is the text of what the request carried, or null when it carried none. */
-    public SetPasswordMinLength.Result setPasswordMinLength(String callerEmail, String accessToken, String value) {
+    /** {@code value} is the text of what the request carried, when it carried any. */
+    public SetPasswordMinLength.Result setPasswordMinLength(
+                    String callerEmail,
+                    Optional<String> accessToken,
+                    Optional<String> value) {
 
         return runner.run(
                 setPasswordMinLength,
                 new SetPasswordMinLength.Input(
                         () -> new Caller(Email.of(callerEmail)),
-                        () -> new AccessToken(accessToken),
-                        () -> Integer.parseInt(String.valueOf(value).trim())));
+                        () -> accessToken.map(AccessToken::new).orElseThrow(IllegalArgumentException::new),
+                        () -> value.map(String::trim).map(Integer::parseInt).orElseThrow(IllegalArgumentException::new)));
     }
 
-    /** The roles the names stand for; no list, or a name that is not a role, is not a set of roles. */
+    /** The roles the names stand for; a name that is not a role makes no set of roles. */
     private static Set<Role> rolesOf(List<String> names) {
-        if (
-                names == null
-        ) {
-            throw new IllegalArgumentException("roles must be a list");
-        }
 
         return names.stream()
                 .map(name -> Role.valueOf(name.trim().toUpperCase(Locale.ROOT)))

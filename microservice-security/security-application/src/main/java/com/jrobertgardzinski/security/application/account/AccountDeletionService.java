@@ -2,6 +2,7 @@ package com.jrobertgardzinski.security.application.account;
 
 import com.jrobertgardzinski.security.domain.vo.token.AccessToken;
 import com.jrobertgardzinski.email.domain.Email;
+import com.jrobertgardzinski.email.domain.InvalidEmailException;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.security.domain.vo.Caller;
 import com.jrobertgardzinski.security.domain.vo.PurgeChoices;
@@ -12,6 +13,7 @@ import com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedA
 import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -50,75 +52,76 @@ public final class AccountDeletionService {
     }
 
     /**
-     * {@code accessToken} is the bearer token as sent, or null when there was none. {@code purge}
-     * is an administrator's decision per content axis ({@code memes -> KEEP_POPULAR_ANONYMIZED:100}),
-     * or null or empty for each service's default.
+     * {@code accessToken} is the bearer token as sent, when there was one. {@code purge} is an
+     * administrator's decision per content axis ({@code memes -> KEEP_POPULAR_ANONYMIZED:100}); none,
+     * or an empty one, is each service's default.
      */
+    // what kind of shit this is? I WANT SUPPLIER PARAMS EVERYWHERE!
     public StartAccountDeletion.Result start(
                     String callerEmail,
-                    String accessToken,
+                    Optional<String> accessToken,
                     String userEmail,
-                    Map<String, String> purge) {
+                    Optional<Map<String, String>> purge) {
 
         return runner.run(
                 startAccountDeletion,
                 new StartAccountDeletion.Input(
                         () -> new Caller(Email.of(callerEmail)),
-                        () -> new AccessToken(accessToken),
+                        () -> accessToken.map(AccessToken::new).orElseThrow(IllegalArgumentException::new),
                         () -> Email.of(userEmail),
-                        () -> PurgeChoices.of(purge)));
+                        () -> purge.map(PurgeChoices::of).orElseGet(PurgeChoices::serviceDefaults)));
     }
 
     /**
      * The content services announced their purge done, in the outcome message {@code outcomeId}: a
-     * second delivery of it is a {@code Duplicate}. {@code sagaId} is the deletion the outcome names,
-     * or null when it names none and the address alone has to find it.
+     * second delivery of it is a {@code Duplicate}. {@code sagaId} is the deletion the outcome names;
+     * when it names none, the address alone has to find it.
      */
     public OrchestrationRunner.Delivery<CompletePurge.Result> completePurgeOnce(
                     String outcomeId,
-                    UUID sagaId,
-                    String email) {
+                    Optional<UUID> sagaId,
+                    Optional<String> email) {
 
         return runner.runOnce(
                 outcomeId,
                 completePurge,
                 new CompletePurge.Input(
                         sagaId,
-                        () -> Email.of(email)));
+                        () -> email.map(Email::of).orElseThrow(InvalidEmailException::missing)));
     }
 
     /** The same, for an outcome with no id to remember it by: no duplicate is caught. */
-    public CompletePurge.Result completePurge(UUID sagaId, String email) {
+    public CompletePurge.Result completePurge(Optional<UUID> sagaId, Optional<String> email) {
 
         return runner.run(
                 completePurge,
                 new CompletePurge.Input(
                         sagaId,
-                        () -> Email.of(email)));
+                        () -> email.map(Email::of).orElseThrow(InvalidEmailException::missing)));
     }
 
     /** The content services announced their purge FAILED, in the outcome message {@code outcomeId}. */
     public OrchestrationRunner.Delivery<CompensatePurge.Result> compensateOnce(
                     String outcomeId,
-                    UUID sagaId,
-                    String email) {
+                    Optional<UUID> sagaId,
+                    Optional<String> email) {
 
         return runner.runOnce(
                 outcomeId,
                 compensatePurge,
                 new CompensatePurge.Input(
                         sagaId,
-                        () -> Email.of(email)));
+                        () -> email.map(Email::of).orElseThrow(InvalidEmailException::missing)));
     }
 
     /** The same, for an outcome with no id to remember it by: no duplicate is caught. */
-    public CompensatePurge.Result compensate(UUID sagaId, String email) {
+    public CompensatePurge.Result compensate(Optional<UUID> sagaId, Optional<String> email) {
 
         return runner.run(
                 compensatePurge,
                 new CompensatePurge.Input(
                         sagaId,
-                        () -> Email.of(email)));
+                        () -> email.map(Email::of).orElseThrow(InvalidEmailException::missing)));
     }
 
     /** The clock's turn: answers with the accounts whose deletion nobody answered for in time. */

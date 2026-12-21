@@ -113,7 +113,7 @@ public class WebauthnFactor implements AuthenticationFactor {
 
     @Override
     public boolean verify(EnrolledFactor enrolment, Optional<Challenge> challenge, String proof) {
-        if (proof == null || challenge.isEmpty()) {
+        if (challenge.isEmpty()) {
             return false;
         }
         // the challenge carries an expiry and nothing read it: the TTL property was configurable,

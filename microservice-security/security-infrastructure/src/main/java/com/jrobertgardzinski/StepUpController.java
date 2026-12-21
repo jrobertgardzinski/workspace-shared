@@ -37,8 +37,8 @@ final class StepUpController {
         StepUp.Result result = stepUpService.start(
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
-                body.get("action"),
-                body.get("password"));
+                JsonBody.text(body, "action"),
+                JsonBody.text(body, "password"));
         return switch (result) {
             case StepUp.Result.Elevated elevated ->
                     HttpResponse.ok(Map.of("status", "ELEVATED"));

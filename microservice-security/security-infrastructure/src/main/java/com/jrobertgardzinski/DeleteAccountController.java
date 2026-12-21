@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Map;
+import java.util.Optional;
 
 import static com.jrobertgardzinski.MaskedEmail.masked;
 
@@ -55,7 +56,7 @@ class DeleteAccountController {
                 RequestCaller.email(request),
                 RequestCaller.bearerToken(request),
                 email,
-                body == null ? null : body.get("purge"));
+                Optional.ofNullable(body).map(stated -> stated.get("purge")));
         return switch (result) {
             case StartAccountDeletion.Result.OwnAccountClosing own ->
                     HttpResponse.<Map<String, Object>>accepted().body(Map.of("status", "ACCOUNT_DELETION_STARTED"));

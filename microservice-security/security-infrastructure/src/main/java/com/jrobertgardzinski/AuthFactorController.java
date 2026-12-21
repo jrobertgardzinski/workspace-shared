@@ -13,6 +13,7 @@ import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.scheduling.annotation.ExecuteOn;
 
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The second (and further) steps of a multi-factor sign-in: the client presents a proof against the
@@ -40,7 +41,7 @@ class AuthFactorController {
 
     @Post(consumes = MediaType.APPLICATION_JSON, produces = MediaType.APPLICATION_JSON)
     HttpResponse<Map<String, Object>> submit(HttpRequest<?> request, @Body Map<String, String> body) {
-        String ticket = JsonBody.text(body, "mfaTicket");
+        Optional<String> ticket = JsonBody.text(body, "mfaTicket");
         ContinueAuthentication.Result result = authenticationService.presentFactor(
                 ticket,
                 JsonBody.text(body, "proof"),
@@ -52,7 +53,7 @@ class AuthFactorController {
                             .cookie(refreshCookies.issue(completed.session().plainRefreshToken()));
             case ContinueAuthentication.Result.NextFactor next ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.ACCEPTED)
-                            .body(MfaBody.of(ticket, next.type().value(), next.challengeData()));
+                            .body(MfaBody.of(ticket.get(), next.type().value(), next.challengeData()));
             case ContinueAuthentication.Result.WrongProof wrong ->
                     HttpResponse.<Map<String, Object>>status(HttpStatus.UNAUTHORIZED)
                             .body(Map.of("status", "WRONG_CODE", "attemptsLeft", wrong.attemptsLeft()));

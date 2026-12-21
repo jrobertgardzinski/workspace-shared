@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -87,10 +88,10 @@ class MfaServiceTest {
 
     private void theOwnerHasEnrolledTheEmailFactor() {
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ENROL_FACTOR);
-        service.startEnrolment(OWNER, ACCESS_TOKEN, "EMAIL_CODE", null);
+        service.startEnrolment(OWNER, Optional.of(ACCESS_TOKEN), "EMAIL_CODE", Optional.empty());
         assertInstanceOf(
                 ConfirmEnrolment.Result.Enrolled.class,
-                service.confirmEnrolment(OWNER, "EMAIL_CODE", mailbox.lastCodeFor(OWNER)));
+                service.confirmEnrolment(OWNER, "EMAIL_CODE", Optional.of(mailbox.lastCodeFor(OWNER))));
     }
 
     @Test
@@ -112,19 +113,19 @@ class MfaServiceTest {
 
         EnrolFactor.Result.StepUpRequired refused = assertInstanceOf(
                 EnrolFactor.Result.StepUpRequired.class,
-                service.startEnrolment(OWNER, ACCESS_TOKEN, "EMAIL_CODE", null));
+                service.startEnrolment(OWNER, Optional.of(ACCESS_TOKEN), "EMAIL_CODE", Optional.empty()));
         assertEquals(StepUpAction.ENROL_FACTOR, refused.action());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ENROL_FACTOR);
         EnrolFactor.Result.Started codeSent = assertInstanceOf(
                 EnrolFactor.Result.Started.class,
-                service.startEnrolment(OWNER, ACCESS_TOKEN, "EMAIL_CODE", null));
+                service.startEnrolment(OWNER, Optional.of(ACCESS_TOKEN), "EMAIL_CODE", Optional.empty()));
         assertNull(codeSent.display(), "a code factor shows nothing: the code went by mail");
 
         // one-shot: the same token does not open the door twice
         assertInstanceOf(
                 EnrolFactor.Result.StepUpRequired.class,
-                service.startEnrolment(OWNER, ACCESS_TOKEN, "EMAIL_CODE", null));
+                service.startEnrolment(OWNER, Optional.of(ACCESS_TOKEN), "EMAIL_CODE", Optional.empty()));
     }
 
     @Test
@@ -134,13 +135,13 @@ class MfaServiceTest {
 
         assertInstanceOf(
                 EnrolFactor.Result.StepUpRequired.class,
-                service.startEnrolment(OWNER, null, "EMAIL_CODE", null));
+                service.startEnrolment(OWNER, Optional.empty(), "EMAIL_CODE", Optional.empty()));
         assertInstanceOf(
                 RemoveFactor.Result.StepUpRequired.class,
-                service.removeFactor(OWNER, null, "EMAIL_CODE"));
+                service.removeFactor(OWNER, Optional.empty(), "EMAIL_CODE"));
         assertInstanceOf(
                 GenerateRecoveryCodes.Result.StepUpRequired.class,
-                service.generateRecoveryCodes(OWNER, null));
+                service.generateRecoveryCodes(OWNER, Optional.empty()));
     }
 
     @Test
@@ -148,7 +149,7 @@ class MfaServiceTest {
         theOwnerExists();
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ENROL_FACTOR);
 
-        service.startEnrolment(OWNER, ACCESS_TOKEN, "EMAIL_CODE", "attacker@evil.com");
+        service.startEnrolment(OWNER, Optional.of(ACCESS_TOKEN), "EMAIL_CODE", Optional.of("attacker@evil.com"));
 
         assertNotNull(mailbox.lastCodeFor(OWNER));
         assertNull(mailbox.lastCodeFor("attacker@evil.com"));
@@ -161,7 +162,7 @@ class MfaServiceTest {
 
         EnrolFactor.Result.Started ready = assertInstanceOf(
                 EnrolFactor.Result.Started.class,
-                service.startEnrolment(OWNER, ACCESS_TOKEN, "TOTP", null));
+                service.startEnrolment(OWNER, Optional.of(ACCESS_TOKEN), "TOTP", Optional.empty()));
 
         assertTrue(ready.display().startsWith("otpauth://"), ready.display());
     }
@@ -173,10 +174,10 @@ class MfaServiceTest {
 
         assertInstanceOf(
                 EnrolFactor.Result.UnsupportedFactor.class,
-                service.startEnrolment(OWNER, ACCESS_TOKEN, "SMS_CODE", null));
+                service.startEnrolment(OWNER, Optional.of(ACCESS_TOKEN), "SMS_CODE", Optional.empty()));
         assertInstanceOf(
                 EnrolFactor.Result.UnreadableFactorType.class,
-                service.startEnrolment(OWNER, ACCESS_TOKEN, "  ", null));
+                service.startEnrolment(OWNER, Optional.of(ACCESS_TOKEN), "  ", Optional.empty()));
 
         // the elevation is still there for the corrected attempt
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.ENROL_FACTOR));
@@ -188,21 +189,21 @@ class MfaServiceTest {
 
         assertInstanceOf(
                 ConfirmEnrolment.Result.NoPendingEnrolment.class,
-                service.confirmEnrolment(OWNER, "EMAIL_CODE", "000000"));
+                service.confirmEnrolment(OWNER, "EMAIL_CODE", Optional.of("000000")));
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.ENROL_FACTOR);
-        service.startEnrolment(OWNER, ACCESS_TOKEN, "EMAIL_CODE", null);
+        service.startEnrolment(OWNER, Optional.of(ACCESS_TOKEN), "EMAIL_CODE", Optional.empty());
 
         assertInstanceOf(
                 ConfirmEnrolment.Result.WrongProof.class,
-                service.confirmEnrolment(OWNER, "EMAIL_CODE", "not-the-code"));
+                service.confirmEnrolment(OWNER, "EMAIL_CODE", Optional.of("not-the-code")));
         assertInstanceOf(
                 ConfirmEnrolment.Result.UnreadableFactorType.class,
-                service.confirmEnrolment(OWNER, " ", mailbox.lastCodeFor(OWNER)));
+                service.confirmEnrolment(OWNER, " ", Optional.of(mailbox.lastCodeFor(OWNER))));
 
         ConfirmEnrolment.Result.Enrolled enrolled = assertInstanceOf(
                 ConfirmEnrolment.Result.Enrolled.class,
-                service.confirmEnrolment(OWNER, "EMAIL_CODE", mailbox.lastCodeFor(OWNER)));
+                service.confirmEnrolment(OWNER, "EMAIL_CODE", Optional.of(mailbox.lastCodeFor(OWNER))));
         assertEquals(FactorType.EMAIL_CODE, enrolled.type());
     }
 
@@ -213,13 +214,13 @@ class MfaServiceTest {
 
         RemoveFactor.Result.StepUpRequired refused = assertInstanceOf(
                 RemoveFactor.Result.StepUpRequired.class,
-                service.removeFactor(OWNER, ACCESS_TOKEN, "EMAIL_CODE"));
+                service.removeFactor(OWNER, Optional.of(ACCESS_TOKEN), "EMAIL_CODE"));
         assertEquals(StepUpAction.REMOVE_FACTOR, refused.action());
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.REMOVE_FACTOR);
         assertInstanceOf(
                 RemoveFactor.Result.Removed.class,
-                service.removeFactor(OWNER, ACCESS_TOKEN, "EMAIL_CODE"));
+                service.removeFactor(OWNER, Optional.of(ACCESS_TOKEN), "EMAIL_CODE"));
 
         assertEquals(List.of(), factorsOf(OWNER).enrolled());
     }
@@ -234,7 +235,7 @@ class MfaServiceTest {
 
         assertInstanceOf(
                 RemoveFactor.Result.WouldBreakFloor.class,
-                service.removeFactor(OWNER, ACCESS_TOKEN, "EMAIL_CODE"));
+                service.removeFactor(OWNER, Optional.of(ACCESS_TOKEN), "EMAIL_CODE"));
 
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.REMOVE_FACTOR));
         assertEquals(1, factorsOf(OWNER).enrolled().size());
@@ -247,7 +248,7 @@ class MfaServiceTest {
 
         assertInstanceOf(
                 RemoveFactor.Result.UnreadableFactorType.class,
-                service.removeFactor(OWNER, ACCESS_TOKEN, " "));
+                service.removeFactor(OWNER, Optional.of(ACCESS_TOKEN), " "));
 
         assertTrue(elevations.holds(ACCESS_TOKEN, StepUpAction.REMOVE_FACTOR));
     }
@@ -258,14 +259,14 @@ class MfaServiceTest {
 
         GenerateRecoveryCodes.Result.StepUpRequired refused = assertInstanceOf(
                 GenerateRecoveryCodes.Result.StepUpRequired.class,
-                service.generateRecoveryCodes(OWNER, ACCESS_TOKEN));
+                service.generateRecoveryCodes(OWNER, Optional.of(ACCESS_TOKEN)));
         assertEquals(StepUpAction.GENERATE_RECOVERY_CODES, refused.action());
         assertEquals(new CountUnusedRecoveryCodes.Result.Unused(0), service.unusedRecoveryCodes(OWNER));
 
         elevations.elevate(ACCESS_TOKEN, StepUpAction.GENERATE_RECOVERY_CODES);
         GenerateRecoveryCodes.Result.Generated generated = assertInstanceOf(
                 GenerateRecoveryCodes.Result.Generated.class,
-                service.generateRecoveryCodes(OWNER, ACCESS_TOKEN));
+                service.generateRecoveryCodes(OWNER, Optional.of(ACCESS_TOKEN)));
 
         assertEquals(RecoveryCodeConfig.withDefaults().count().value(), generated.codes().size());
         assertEquals(new CountUnusedRecoveryCodes.Result.Unused(generated.codes().size()), service.unusedRecoveryCodes(OWNER));
@@ -273,5 +274,21 @@ class MfaServiceTest {
 
     private ListFactors.Result.Factors factorsOf(String callerEmail) {
         return assertInstanceOf(ListFactors.Result.Factors.class, service.factors(callerEmail));
+    }
+
+    @Test
+    void a_code_nobody_sent_is_a_wrong_one() {
+        theOwnerExists();
+        elevations.elevate(ACCESS_TOKEN, StepUpAction.ENROL_FACTOR);
+        service.startEnrolment(OWNER, Optional.of(ACCESS_TOKEN), "EMAIL_CODE", Optional.empty());
+
+        assertInstanceOf(
+                ConfirmEnrolment.Result.WrongProof.class,
+                service.confirmEnrolment(OWNER, "EMAIL_CODE", Optional.empty()));
+
+        // it cost an attempt, not the enrolment
+        assertInstanceOf(
+                ConfirmEnrolment.Result.Enrolled.class,
+                service.confirmEnrolment(OWNER, "EMAIL_CODE", Optional.of(mailbox.lastCodeFor(OWNER))));
     }
 }

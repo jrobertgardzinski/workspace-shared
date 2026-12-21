@@ -38,7 +38,7 @@ public final class ConfirmEnrolment
     public record Input(
             Supplier<Caller> callerCandidate,
             Supplier<FactorType> typeCandidate,
-            String proof) {
+            Optional<String> proof) {
     }
 
     public sealed interface Result {
@@ -74,7 +74,8 @@ public final class ConfirmEnrolment
             return new Result.UnreadableFactorType();
         }
 
-        return execute(caller, type, input.proof());
+        // a proof nobody sent is a wrong one: it costs an attempt like any other
+        return execute(caller, type, input.proof().orElse(""));
     }
 
     Result execute(Caller caller, FactorType type, String proof) {

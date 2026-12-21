@@ -41,6 +41,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
@@ -118,10 +119,10 @@ public class MfaSteps {
     public void enrolledEmailFactor() {
         elevations.elevate("seed", com.jrobertgardzinski.security.domain.vo.StepUpAction.ENROL_FACTOR);
         runner.run(enrolFactor, new EnrolFactor.Input(
-                () -> new Caller(Email.of(email)), () -> new AccessToken("seed"), () -> FactorType.EMAIL_CODE, email));
+                () -> new Caller(Email.of(email)), () -> new AccessToken("seed"), () -> FactorType.EMAIL_CODE, Optional.of(email)));
         com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Result result =
                 runner.run(confirmEnrolment, new com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Input(
-                        () -> new Caller(Email.of(email)), () -> FactorType.EMAIL_CODE, mailedCode()));
+                        () -> new Caller(Email.of(email)), () -> FactorType.EMAIL_CODE, Optional.of(mailedCode())));
         assertInstanceOf(com.jrobertgardzinski.security.orchestration.mfa.ConfirmEnrolment.Result.Enrolled.class, result,
                 "failed to seed the e-mail factor");
     }
@@ -140,12 +141,12 @@ public class MfaSteps {
 
     @When("the USER submits the mailed CODE")
     public void submitMailedCode() {
-        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(ticket(), mailedCode(), () -> SOURCE.ipAddress()));
+        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(Optional.of(ticket()), Optional.of(mailedCode()), () -> SOURCE.ipAddress()));
     }
 
     @When("the USER submits a wrong CODE")
     public void submitWrongCode() {
-        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(ticket(), "000000", () -> SOURCE.ipAddress()));
+        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(Optional.of(ticket()), Optional.of("000000"), () -> SOURCE.ipAddress()));
     }
 
     @Given("the USER has GENERATED RECOVERY CODES")
@@ -156,7 +157,7 @@ public class MfaSteps {
     @When("the USER submits a RECOVERY CODE instead of the mailed CODE")
     public void submitRecoveryCode() {
         spentRecoveryCode = generatedRecoveryCodes.get(0);
-        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(ticket(), spentRecoveryCode, () -> SOURCE.ipAddress()));
+        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(Optional.of(ticket()), Optional.of(spentRecoveryCode), () -> SOURCE.ipAddress()));
     }
 
     @Given("the USER has signed in with a RECOVERY CODE once already")
@@ -169,7 +170,7 @@ public class MfaSteps {
 
     @When("the USER submits the same RECOVERY CODE again")
     public void submitSameRecoveryCodeAgain() {
-        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(ticket(), spentRecoveryCode, () -> SOURCE.ipAddress()));
+        factorResult = runner.run(continueAuthentication, new ContinueAuthentication.Input(Optional.of(ticket()), Optional.of(spentRecoveryCode), () -> SOURCE.ipAddress()));
     }
 
     @Then("a FACTOR CODE is required, not a session")

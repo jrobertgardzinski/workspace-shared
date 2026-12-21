@@ -8,6 +8,7 @@ import javax.sql.DataSource;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Postgres-backed {@link AccountDeletionSagaRepository} (see V6/V17). */
@@ -33,17 +34,17 @@ class JdbcAccountDeletionSagaRepository implements AccountDeletionSagaRepository
     }
 
     @Override
-    public boolean complete(UUID sagaId, String email, Instant at) {
-        return (sagaId == null
-                ? repository.completeStarted(email, at)
-                : repository.completeStartedSaga(sagaId, email, at)) > 0;
+    public boolean complete(Optional<UUID> sagaId, String email, Instant at) {
+        return sagaId
+                .map(id -> repository.completeStartedSaga(id, email, at))
+                .orElseGet(() -> repository.completeStarted(email, at)) > 0;
     }
 
     @Override
-    public boolean compensate(UUID sagaId, String email, Instant at) {
-        return (sagaId == null
-                ? repository.compensateStarted(email, at)
-                : repository.compensateStartedSaga(sagaId, email, at)) > 0;
+    public boolean compensate(Optional<UUID> sagaId, String email, Instant at) {
+        return sagaId
+                .map(id -> repository.compensateStartedSaga(id, email, at))
+                .orElseGet(() -> repository.compensateStarted(email, at)) > 0;
     }
 
     @Override
