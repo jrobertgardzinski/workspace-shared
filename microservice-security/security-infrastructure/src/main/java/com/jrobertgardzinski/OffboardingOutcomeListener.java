@@ -27,8 +27,9 @@ import java.util.Optional;
 /**
  * The saga's ear, after the extraction: identity no longer hears three content participants —
  * the portal's orchestrator (microservice-offboarding) collects those and announces ONE outcome
- * on {@code offboarding-events}. PORTAL_CONTENT_PURGED finishes the deletion for good;
- * PORTAL_PURGE_FAILED rolls the lock back and apologises. Everything else on the topic is not
+ * on {@code offboarding-events}. PORTAL_CONTENT_PURGED says everything is hidden: the account is
+ * deleted for good, or kept when that fails, and the portal hears which, so it destroys the content
+ * or gives it back. PORTAL_PURGE_FAILED rolls the lock back and apologises. Everything else on the topic is not
  * ours. Idempotent by way of the claim on the outcome id: each outcome is a scenario the runner
  * starts once per message ({@code CompletePurge}, {@code CompensatePurge}), and its inbox holds the
  * claims.
@@ -42,12 +43,9 @@ import java.util.Optional;
  * sweeper stops re-announcing once ITS own outbox mark lands, which does not depend on this
  * service having heard anything.
  *
- * <p>The consequence was the worst-ordered one available. The portal has already erased every
- * meme, comment and collection by the time it announces PORTAL_CONTENT_PURGED. Lose that
- * announcement and the saga sits STARTED until {@code compensateOverdue} unlocks the account and
- * sends an apology — so the user keeps an account with nothing in it, {@code ACCOUNT_DELETED}
- * never goes out, and the {@code LOG.error} written for precisely this case
- * ("CONTENT ERASED AFTER COMPENSATION") never fires, because from this side nothing went wrong.
+ * <p>The portal waits for this service's answer with the leaver's content hidden. Lose its
+ * announcement and nobody answers: {@code compensateOverdue} unlocks the account and sends an apology,
+ * and the content stays hidden for good.
  *
  * <p>So: retry with a growing delay, and commit the offset ONLY after the record is through
  * ({@link OffsetStrategy#SYNC} — micronaut's retry strategies are inert while offsets
@@ -152,7 +150,20 @@ class OffboardingOutcomeListener {
             return;
         }
 
-        if (ClosureMessages.PORTAL_CONTENT_PURGED.equals(type)) {
+        Optional<java.util.UUID> portalCase = portalCaseOf(event);
+        if (ClosureMessages.PORTAL_CONTENT_PURGED.equals(type) && portalCase.isPresent()) {
+            switch (accountDeletionService.deleteOrKeep(outcomeId.get(), portalCase.get(), sagaId, email)) {
+                case OrchestrationRunner.Attempt.Succeeded<CompletePurge.Result>(
+                        OrchestrationRunner.Delivery.Handled<CompletePurge.Result> handled) ->
+                        report(email, handled.answer());
+                case OrchestrationRunner.Attempt.Succeeded<CompletePurge.Result>(
+                        OrchestrationRunner.Delivery.Duplicate<CompletePurge.Result> _) ->
+                        alreadyActedOn(outcomeId.get(), type);
+                case OrchestrationRunner.Attempt.FellBack<CompletePurge.Result>(RuntimeException failure) ->
+                        LOG.error("the account of {} could not be deleted; it stays, unlocked, and the portal"
+                                + " was told to give its content back", masked(email), failure);
+            }
+        } else if (ClosureMessages.PORTAL_CONTENT_PURGED.equals(type)) {
             switch (accountDeletionService.completePurgeOnce(outcomeId.get(), sagaId, email)) {
                 case OrchestrationRunner.Delivery.Handled<CompletePurge.Result> handled ->
                         report(email, handled.answer());
@@ -209,7 +220,7 @@ class OffboardingOutcomeListener {
             // an address nobody can read names no deletion either: the same line, the same shrug
             case CompletePurge.Result.NoRunningDeletion _,
                  CompletePurge.Result.UnreadableEmail _ ->
-                    LOG.info("portal-purged outcome for {} matched no running deletion; ignoring",
+                    LOG.info("portal-purged outcome for {} matched no running deletion; nothing to delete",
                             masked(email));
         }
     }
@@ -253,6 +264,18 @@ class OffboardingOutcomeListener {
                     LOG.info("purge-failed outcome for {} matched no running deletion; ignoring",
                             masked(email));
         }
+    }
+
+    /** The portal's handle on its case, when it waits for an answer; one that is no id gets none. */
+    private static Optional<java.util.UUID> portalCaseOf(Map<?, ?> event) {
+        return stated(event, ClosureMessages.Field.CASE_ID).flatMap(text -> {
+            try {
+                return Optional.of(java.util.UUID.fromString(text));
+            } catch (IllegalArgumentException notAnId) {
+                LOG.warn("the portal's case is not an id ({}); no answer will be sent", text);
+                return Optional.empty();
+            }
+        });
     }
 
     /**

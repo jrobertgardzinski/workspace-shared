@@ -96,6 +96,40 @@ class OrchestrationRunnerTest {
     }
 
     @Test
+    @DisplayName("a step that fails gives way to the fallback, in a transaction of its own")
+    void a_failed_step_gives_way_to_the_fallback() {
+        IllegalStateException failure = new IllegalStateException("cannot");
+        List<String> kept = new ArrayList<>();
+
+        OrchestrationRunner.Attempt<String> attempt = runner.runOnceOrElse("message-1",
+                Scenarios.<String, String>allOrNothing(input -> {
+                    noted.clear();   // what the rollback does to a real inbox
+                    throw failure;
+                }), "account",
+                Scenarios.<String, Boolean>allOrNothing(kept::add), "account");
+
+        assertThat(attempt).isEqualTo(new OrchestrationRunner.Attempt.FellBack<>(failure));
+        assertThat(kept).containsExactly("account");
+        assertThat(transactions.log).containsExactly(
+                "begin", "noted inside", "rollback",
+                "begin", "noted inside", "commit");
+    }
+
+    @Test
+    @DisplayName("a step that commits leaves the fallback alone")
+    void a_step_that_commits_needs_no_fallback() {
+        List<String> kept = new ArrayList<>();
+
+        OrchestrationRunner.Attempt<String> attempt = runner.runOnceOrElse("message-1",
+                Scenarios.<String, String>allOrNothing(input -> input + " deleted"), "account",
+                Scenarios.<String, Boolean>allOrNothing(kept::add), "account");
+
+        assertThat(attempt).isEqualTo(new OrchestrationRunner.Attempt.Succeeded<>(
+                new OrchestrationRunner.Delivery.Handled<>("account deleted")));
+        assertThat(kept).isEmpty();
+    }
+
+    @Test
     @DisplayName("a runner built without an inbox refuses to run a message's step once")
     void without_an_inbox_run_once_is_a_wiring_mistake() {
         OrchestrationRunner plain = new OrchestrationRunner(transactions);

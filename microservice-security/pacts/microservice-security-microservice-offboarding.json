@@ -5,6 +5,7 @@
   "messages": [
     {
       "contents": {
+        "caseId": "3f0c6d1e-52b7-4a86-9d0e-7c1b2a4e8f55",
         "email": "leaver@example.com",
         "id": "6b1f0e6a-2c1e-4f1a-9a3d-0f5a8c2b7e11",
         "type": "PORTAL_CONTENT_PURGED"
@@ -12,6 +13,15 @@
       "description": "a portal content purged announcement",
       "matchingRules": {
         "body": {
+          "$.caseId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+              }
+            ]
+          },
           "$.email": {
             "combine": "AND",
             "matchers": [

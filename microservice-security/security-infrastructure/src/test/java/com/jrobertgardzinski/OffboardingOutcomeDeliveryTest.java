@@ -102,7 +102,7 @@ class OffboardingOutcomeDeliveryTest {
                         mock(StartAccountDeletion.class),
                         new com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedAccount(mock(DeleteAccount.class)),
                         new OrchestrationRunner(unreachable, OrchestrationListener.NONE, messageId -> true),
-                        new CompletePurge(sagas, mock(DeleteAccount.class), announcer, clock),
+                        new CompletePurge(sagas, users, mock(DeleteAccount.class), announcer, clock),
                         new CompensatePurge(sagas, users, announcer, clock),
                         new CompensateOverduePurges(sagas, users, announcer,
                                 new AccountDeletionConfig(Duration.ofMinutes(12), true), clock)),

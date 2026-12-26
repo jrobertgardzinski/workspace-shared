@@ -48,6 +48,18 @@ public final class OrchestrationRunner {
         }
     }
 
+    /** What {@link #runOnceOrElse} answers. */
+    public sealed interface Attempt<O> {
+
+        /** The step committed, or the message had been handled before. */
+        record Succeeded<O>(Delivery<O> delivery) implements Attempt<O> {
+        }
+
+        /** The step failed with {@code failure} and left nothing; the fallback committed in its place. */
+        record FellBack<O>(RuntimeException failure) implements Attempt<O> {
+        }
+    }
+
     public <I, O> O run(Orchestration<I, O> orchestration, I input) {
         return metrics.around(
                 orchestration,
@@ -64,6 +76,27 @@ public final class OrchestrationRunner {
         return metrics.around(
                 orchestration,
                 () -> orchestration.runOnce(transactions, inbox, messageId, input));
+    }
+
+    /**
+     * Runs a step a message asked for and, when it fails, the step that settles the same message the
+     * other way. Two transactions: the first one's rollback takes the note in the inbox back too, so
+     * the fallback is the message's first handling. When the fallback fails as well, its exception
+     * leaves here and the broker delivers the message again.
+     *
+     * <p>For a message whose sender waits for an answer either way; a step that may simply be tried
+     * again wants {@link #runOnce} and the broker's retry.
+     */
+    public <I, O, J> Attempt<O> runOnceOrElse(
+                    String messageId,
+                    AllOrNothing<I, O> orchestration, I input,
+                    AllOrNothing<J, ?> fallback, J fallbackInput) {
+        try {
+            return new Attempt.Succeeded<>(runOnce(messageId, orchestration, input));
+        } catch (RuntimeException failure) {
+            runOnce(messageId, fallback, fallbackInput);
+            return new Attempt.FellBack<>(failure);
+        }
     }
 
     /**

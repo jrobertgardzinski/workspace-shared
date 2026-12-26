@@ -51,6 +51,16 @@ class BeginAccountDeletionTest {
         }
 
         @Override
+        public void accountGone(UUID portalCase, Email account) {
+            throw new AssertionError("nobody asked yet");
+        }
+
+        @Override
+        public void accountStays(UUID portalCase, Email account) {
+            throw new AssertionError("nobody asked yet");
+        }
+
+        @Override
         public void goodbye(Email to) {
             goodbyes.add(to);
         }

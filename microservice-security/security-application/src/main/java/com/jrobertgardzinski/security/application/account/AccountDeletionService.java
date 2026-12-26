@@ -15,6 +15,7 @@ import com.jrobertgardzinski.security.orchestration.account.StartAccountDeletion
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * The bridge for closing an account, from the request that starts it to the steps that finish it.
@@ -73,8 +74,27 @@ public final class AccountDeletionService {
     }
 
     /**
-     * The content services announced their purge done, in the outcome message {@code outcomeId}: a
-     * second delivery of it is a {@code Duplicate}. {@code sagaId} is the deletion the outcome names;
+     * The content services hid everything and wait, in {@code portalCase}, to hear what becomes of
+     * the account: it is deleted, or kept when it cannot be. A failure is not tried again first:
+     * until somebody answers, the account is locked and its content hidden. {@code sagaId} is the
+     * deletion the outcome message {@code outcomeId} names.
+     */
+    public OrchestrationRunner.Attempt<CompletePurge.Result> deleteOrKeep(
+                    String outcomeId,
+                    UUID portalCase,
+                    Optional<UUID> sagaId,
+                    Optional<String> email) {
+
+        Supplier<Email> emailCandidate = () -> email.map(Email::of).orElseThrow(InvalidEmailException::missing);
+        return runner.runOnceOrElse(
+                outcomeId,
+                completePurge, new CompletePurge.Input(sagaId, Optional.of(portalCase), emailCandidate),
+                compensatePurge, new CompensatePurge.Input(sagaId, Optional.of(portalCase), emailCandidate));
+    }
+
+    /**
+     * The content services announced their purge done, content destroyed and no answer awaited, in the
+     * outcome message {@code outcomeId}: a second delivery of it is a {@code Duplicate}. {@code sagaId} is the deletion the outcome names;
      * when it names none, the address alone has to find it.
      */
     public OrchestrationRunner.Delivery<CompletePurge.Result> completePurgeOnce(

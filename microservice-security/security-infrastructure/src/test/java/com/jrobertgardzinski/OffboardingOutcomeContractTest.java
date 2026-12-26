@@ -20,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -52,13 +53,15 @@ class OffboardingOutcomeContractTest {
     private final AccountDeletionService accountDeletionService = mock(AccountDeletionService.class);
 
     private static final String PURGED_ID = "6b1f0e6a-2c1e-4f1a-9a3d-0f5a8c2b7e11";
+    private static final UUID PORTAL_CASE = UUID.fromString("3f0c6d1e-52b7-4a86-9d0e-7c1b2a4e8f55");
     private static final String FAILED_ID = "9d2c4b8e-7a10-4c33-8e21-3b6f5d9a0c42";
 
     @org.junit.jupiter.api.BeforeEach
     void theSagaAnswers() {
         // the listener reports what each step led to, so the steps must answer with something
-        org.mockito.Mockito.when(accountDeletionService.completePurgeOnce(any(), any(), any()))
-                .thenReturn(new OrchestrationRunner.Delivery.Handled<>(new CompletePurge.Result.Completed()));
+        org.mockito.Mockito.when(accountDeletionService.deleteOrKeep(any(), any(), any(), any()))
+                .thenReturn(new OrchestrationRunner.Attempt.Succeeded<>(
+                        new OrchestrationRunner.Delivery.Handled<>(new CompletePurge.Result.Completed())));
         org.mockito.Mockito.when(accountDeletionService.compensateOnce(any(), any(), any()))
                 .thenReturn(new OrchestrationRunner.Delivery.Handled<>(new CompensatePurge.Result.Compensated()));
     }
@@ -73,6 +76,8 @@ class OffboardingOutcomeContractTest {
                 .withContent(new PactDslJsonBody()
                         .uuid("id", PURGED_ID)
                         .stringValue("type", "PORTAL_CONTENT_PURGED")
+                        // the portal's own handle: identity's answer, gone or stays, echoes it
+                        .uuid("caseId", PORTAL_CASE.toString())
                         .stringType("email", "leaver@example.com"))
                 .toPact();
     }
@@ -94,7 +99,8 @@ class OffboardingOutcomeContractTest {
         // null: the pact states only the fields this consumer REQUIRES, and the saga id is not one
         // of them — the portal writes it only when the fact it answers carried one. This is the
         // fallback an uncorrelated outcome takes, driven by the contract's own payload.
-        verify(accountDeletionService).completePurgeOnce(PURGED_ID, Optional.empty(), Optional.of("leaver@example.com"));
+        verify(accountDeletionService).deleteOrKeep(
+                PURGED_ID, PORTAL_CASE, Optional.empty(), Optional.of("leaver@example.com"));
     }
 
     @Test
@@ -115,7 +121,7 @@ class OffboardingOutcomeContractTest {
         listener.handle(messages.get(0).contentsAsString());
 
         verify(accountDeletionService, org.mockito.Mockito.times(2))
-                .completePurgeOnce(PURGED_ID, Optional.empty(), Optional.of("leaver@example.com"));
+                .deleteOrKeep(PURGED_ID, PORTAL_CASE, Optional.empty(), Optional.of("leaver@example.com"));
         verify(accountDeletionService, org.mockito.Mockito.never()).completePurge(any(), any());
     }
 }

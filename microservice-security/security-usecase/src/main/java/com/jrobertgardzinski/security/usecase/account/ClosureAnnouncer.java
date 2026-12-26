@@ -9,9 +9,10 @@ import java.util.UUID;
 
 /**
  * What the account-deletion saga says to the world outside this service: the fact that a deletion
- * was requested, to the content services, and one of two mails to the person it concerns.
+ * was requested, to the content services; whether the account went, once they have hidden everything; and one of two
+ * mails to the person it concerns.
  *
- * <p>All three must be DURABLE and must commit with the saga's own state: an announcement lost
+ * <p>All of it must be DURABLE and must commit with the saga's own state: an announcement lost
  * after the account locked leaves it locked with nobody working on it, and one sent for a lock
  * that rolled back has the content purged for an account that still exists. How that is achieved
  * (an outbox, in production) is the adapter's business, and so are the topics and the wire shape.
@@ -24,6 +25,15 @@ public interface ClosureAnnouncer {
      * only for an address this service holds no account under.
      */
     void announce(AccountClosure closure, UUID sagaId, Optional<UserId> leaver);
+
+    /**
+     * The content side hid everything and asked; the account is gone, so it may destroy what it hid.
+     * {@code portalCase} is the content side's own handle, echoed.
+     */
+    void accountGone(UUID portalCase, Email account);
+
+    /** The same question, the other answer: the account stays, so the content comes back. */
+    void accountStays(UUID portalCase, Email account);
 
     /** The account is gone for good. */
     void goodbye(Email to);

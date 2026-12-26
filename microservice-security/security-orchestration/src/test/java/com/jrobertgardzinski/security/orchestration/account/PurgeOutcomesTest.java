@@ -65,11 +65,22 @@ class PurgeOutcomesTest {
     private static final class RecordingAnnouncer implements ClosureAnnouncer {
         private final List<UUID> announcedSagas = new ArrayList<>();
         private final List<Email> goodbyes = new ArrayList<>();
+        private final List<String> answers = new ArrayList<>();
         private final List<Email> apologies = new ArrayList<>();
 
         @Override
         public void announce(AccountClosure closure, UUID sagaId, Optional<UserId> leaver) {
             announcedSagas.add(sagaId);
+        }
+
+        @Override
+        public void accountGone(UUID portalCase, Email account) {
+            answers.add("gone " + portalCase);
+        }
+
+        @Override
+        public void accountStays(UUID portalCase, Email account) {
+            answers.add("stays " + portalCase);
         }
 
         @Override
@@ -106,7 +117,7 @@ class PurgeOutcomesTest {
         AccountDeletionConfig config = new AccountDeletionConfig(PURGE_TIMEOUT, true);
         beginAccountDeletion = new BeginAccountDeletion(
                 sagaRepository, announcer, deleteAccount, userRepository, config, clock);
-        completePurge = new CompletePurge(sagaRepository, deleteAccount, announcer, clock);
+        completePurge = new CompletePurge(sagaRepository, userRepository, deleteAccount, announcer, clock);
         compensatePurge = new CompensatePurge(sagaRepository, userRepository, announcer, clock);
         compensateOverduePurges = new CompensateOverduePurges(
                 sagaRepository, userRepository, announcer, config, clock);

@@ -63,7 +63,8 @@ class AccountDeletionServiceTest {
     private static final String ACCESS_TOKEN = "the-access-token";
 
     private final AdjustableClock clock = new AdjustableClock(Instant.parse("2026-06-15T10:00:00Z"), ZoneOffset.UTC);
-    private final FakeUserRepository users = new FakeUserRepository(clock);
+    private final FakeTransactions transactions = new FakeTransactions();
+    private final FakeUserRepository users = new FakeUserRepository(transactions, clock);
     private final FakeHashAlgorithm hashAlgorithm = new FakeHashAlgorithm();
     private final OneShotElevations elevations = new OneShotElevations();
     /** What the content services were asked to purge. */
@@ -71,6 +72,9 @@ class AccountDeletionServiceTest {
     /** Who was told their account is gone, and who was apologised to. */
     private final List<String> goodbyes = new ArrayList<>();
     private final List<String> apologies = new ArrayList<>();
+    /** What the content services were told about the account. */
+    private final List<String> answers = new ArrayList<>();
+    private boolean deletionBreaks;
 
     private final DeleteAccount deleteAccount = new DeleteAccount(
             users,
@@ -78,7 +82,7 @@ class AccountDeletionServiceTest {
             new FakeEnrolledFactorRepository(),
             new FakeMailedLinkRepository(clock));
 
-    private final FakeAccountDeletionSagaRepository sagaRepository = new FakeAccountDeletionSagaRepository();
+    private final FakeAccountDeletionSagaRepository sagaRepository = new FakeAccountDeletionSagaRepository(transactions);
     private final AccountDeletionConfig config = new AccountDeletionConfig(Duration.ofMinutes(12), true);
     private final ClosureAnnouncer announcer = new ClosureAnnouncer() {
         @Override
@@ -86,7 +90,20 @@ class AccountDeletionServiceTest {
         }
 
         @Override
+        public void accountGone(UUID portalCase, Email account) {
+            answers.add("gone " + portalCase);
+        }
+
+        @Override
+        public void accountStays(UUID portalCase, Email account) {
+            answers.add("stays " + portalCase);
+        }
+
+        @Override
         public void goodbye(Email to) {
+            if (deletionBreaks) {
+                throw new IllegalStateException("the deletion breaks on its way to the commit");
+            }
             goodbyes.add(to.value());
         }
 
@@ -97,7 +114,6 @@ class AccountDeletionServiceTest {
     };
     private final BeginAccountDeletion beginAccountDeletion = new BeginAccountDeletion(
             sagaRepository, announcer, deleteAccount, users, config, clock);
-    private final FakeTransactions transactions = new FakeTransactions();
 
     private final AccountDeletionService service = new AccountDeletionService(
             new StartAccountDeletion(
@@ -110,7 +126,7 @@ class AccountDeletionServiceTest {
                     elevations),
             new DeleteNeverVerifiedAccount(deleteAccount),
             new OrchestrationRunner(transactions, OrchestrationListener.NONE, new InMemoryInbox(transactions)),
-            new CompletePurge(sagaRepository, deleteAccount, announcer, clock),
+            new CompletePurge(sagaRepository, users, deleteAccount, announcer, clock),
             new CompensatePurge(sagaRepository, users, announcer, clock),
             new CompensateOverduePurges(sagaRepository, users, announcer, config, clock));
 
@@ -274,6 +290,48 @@ class AccountDeletionServiceTest {
                 service.completePurgeOnce("outcome-1", Optional.empty(), Optional.of(OWNER)));
 
         assertEquals(List.of(OWNER), goodbyes, "one goodbye for one outcome");
+    }
+
+    @Test
+    void with_the_content_hidden_the_account_goes_and_the_content_services_hear_it() {
+        aDeletionUnderWayFor(OWNER);
+        UUID portalCase = UUID.randomUUID();
+
+        service.deleteOrKeep("hidden-1", portalCase, Optional.empty(), Optional.of(OWNER));
+
+        assertTrue(users.findBy(Email.of(OWNER)).isEmpty());
+        assertEquals(List.of("gone " + portalCase), answers);
+        assertEquals(List.of(OWNER), goodbyes);
+    }
+
+    @Test
+    void an_account_that_cannot_be_deleted_is_unlocked_and_the_content_services_hear_that_it_stays() {
+        aDeletionUnderWayFor(OWNER);
+        UUID portalCase = UUID.randomUUID();
+        deletionBreaks = true;
+
+        assertInstanceOf(
+                OrchestrationRunner.Attempt.FellBack.class,
+                service.deleteOrKeep("hidden-1", portalCase, Optional.empty(), Optional.of(OWNER)));
+
+        assertTrue(users.findBy(Email.of(OWNER)).isPresent());
+        assertFalse(users.isPendingDeletion(Email.of(OWNER)));
+        assertEquals(List.of("stays " + portalCase), answers);
+        assertEquals(List.of(OWNER), apologies);
+        assertTrue(goodbyes.isEmpty());
+    }
+
+    @Test
+    void content_hidden_after_the_deletion_was_given_up_on_comes_back() {
+        aDeletionUnderWayFor(OWNER);
+        clock.advance(Duration.ofMinutes(13));
+        service.compensateOverdue();
+        UUID portalCase = UUID.randomUUID();
+
+        service.deleteOrKeep("hidden-1", portalCase, Optional.empty(), Optional.of(OWNER));
+
+        assertTrue(users.findBy(Email.of(OWNER)).isPresent());
+        assertEquals(List.of("stays " + portalCase), answers);
     }
 
     @Test

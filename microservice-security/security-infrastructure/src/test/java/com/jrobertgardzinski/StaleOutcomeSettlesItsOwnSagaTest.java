@@ -130,7 +130,7 @@ class StaleOutcomeSettlesItsOwnSagaTest {
                 mock(StartAccountDeletion.class),
                 new com.jrobertgardzinski.security.orchestration.account.DeleteNeverVerifiedAccount(deleteAccount),
                 new OrchestrationRunner(new FakeTransactions(), OrchestrationListener.NONE, messageId -> true),
-                new CompletePurge(sagas, deleteAccount, announcer, clock),
+                new CompletePurge(sagas, users, deleteAccount, announcer, clock),
                 new CompensatePurge(sagas, users, announcer, clock),
                 new CompensateOverduePurges(sagas, users, announcer, config, clock));
     }

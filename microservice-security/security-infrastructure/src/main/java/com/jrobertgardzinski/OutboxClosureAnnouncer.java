@@ -60,6 +60,23 @@ class OutboxClosureAnnouncer implements ClosureAnnouncer {
     }
 
     @Override
+    public void accountGone(UUID portalCase, Email account) {
+        appendAnswer(ClosureMessages.ACCOUNT_GONE, portalCase, account);
+    }
+
+    @Override
+    public void accountStays(UUID portalCase, Email account) {
+        appendAnswer(ClosureMessages.ACCOUNT_STAYS, portalCase, account);
+    }
+
+    /** Keyed like the fact, so one account's facts and answers keep their order; the address is not in the payload. */
+    private void appendAnswer(String type, UUID portalCase, Email account) {
+        outbox.append(FACTS_TOPIC, account.value(), write(Map.<String, Object>of(
+                "id", UUID.randomUUID().toString(), "type", type,
+                ClosureMessages.Field.CASE_ID, portalCase.toString(), "version", 1)));
+    }
+
+    @Override
     public void goodbye(Email to) {
         appendMail("ACCOUNT_DELETED", to.value());
     }

@@ -115,6 +115,19 @@ public class SecurityEventPacts {
         return outbox.only("security-events");
     }
 
+    @PactVerifyProvider("an account gone answer")
+    public String anAccountGoneAnswer() {
+        CapturingOutbox outbox = new CapturingOutbox();
+        new OutboxClosureAnnouncer(outbox, JSON).accountGone(java.util.UUID.randomUUID(), Email.of("leaver@example.com"));
+        return outbox.only("security-events");
+    }
+
+    @PactVerifyProvider("an account stays answer")
+    public String anAccountStaysAnswer() {
+        CapturingOutbox outbox = new CapturingOutbox();
+        new OutboxClosureAnnouncer(outbox, JSON).accountStays(java.util.UUID.randomUUID(), Email.of("leaver@example.com"));
+        return outbox.only("security-events");
+    }
 
     /** The real steps of the saga and their real announcer over a stubbed saga store: outcomes latch, timeouts expire. */
     private static Saga saga(OutboxAppender outbox) {
@@ -149,7 +162,7 @@ public class SecurityEventPacts {
 
         void completePurge(java.util.UUID sagaId, java.util.function.Supplier<Email> email) {
             runner.run(
-                    new CompletePurge(sagas, mock(DeleteAccount.class), announcer, Clock.systemUTC()),
+                    new CompletePurge(sagas, users, mock(DeleteAccount.class), announcer, Clock.systemUTC()),
                     new CompletePurge.Input(Optional.of(sagaId), email));
         }
 

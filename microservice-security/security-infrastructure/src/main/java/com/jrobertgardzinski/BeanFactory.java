@@ -1138,11 +1138,12 @@ public class BeanFactory {
     @Singleton
     com.jrobertgardzinski.security.orchestration.account.CompletePurge completePurge(
             com.jrobertgardzinski.security.usecase.account.AccountDeletionSagaRepository accountDeletionSagaRepository,
+            UserRepository userRepository,
             DeleteAccount deleteAccount,
             com.jrobertgardzinski.security.usecase.account.ClosureAnnouncer closureAnnouncer,
             Clock clock) {
         return new com.jrobertgardzinski.security.orchestration.account.CompletePurge(
-                accountDeletionSagaRepository, deleteAccount, closureAnnouncer, clock);
+                accountDeletionSagaRepository, userRepository, deleteAccount, closureAnnouncer, clock);
     }
 
     @Singleton

@@ -45,9 +45,11 @@ outside the one erasure-aware adapter names the base table. That guard is a sour
 rather than ArchUnit on purpose: ArchUnit reasons about types, and this rule is about the text inside a string constant.
 
 **Erasure is triggered by the saga's state, never by elapsed time.** When the last required
-participant confirms its mark, the orchestrator emits `ERASE_USER_CONTENT` — the closure — and only
-that command destroys anything; when the orchestrator gives up, it emits `RESTORE_USER_CONTENT` and
-the content is public again. A participant never decides on its own clock: a saga stuck for an hour
+participant confirms its mark, identity deletes the account and says so (`ACCOUNT_GONE`); then the
+orchestrator emits `ERASE_USER_CONTENT` — the closure — and only that command destroys anything.
+When the orchestrator gives up, or identity says `ACCOUNT_STAYS`, it emits `RESTORE_USER_CONTENT` and
+the content is public again. (Until 2026-12-26 the closure went out before the account was deleted,
+so an account that could not be deleted lost its content.) A participant never decides on its own clock: a saga stuck for an hour
 because a sibling is down is a saga that may still compensate, and content erased on a timer cannot
 come back, so a local timeout would be a guess that is wrong exactly where it is expensive. The
 reaper is therefore not a scheduler but a query — `WHERE author = ? AND status = 'PENDING_ERASURE'`

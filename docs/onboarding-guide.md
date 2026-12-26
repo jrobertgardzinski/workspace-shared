@@ -538,14 +538,16 @@ PORTAL's process manager):
    and, for an ADMIN's closure only, that admin's purge choices as an opaque map),
 2. **offboarding** opens the saga and publishes `PURGE_USER_CONTENT` on
    `content-commands`,
-3. **the three participants** clean up and confirm (`USER_CONTENT_PURGED`): memes (per
+3. **the three participants** hide the content and confirm (`USER_CONTENT_PURGED`): memes (per
    `ContentPurgePolicy` — DELETE/ANONYMIZE/KEEP), comments (ditto), user-collections
    (wholesale, the refs are opaque),
 4. offboarding collects the full set of confirmations and announces ONE verdict on
    `offboarding-events`: `PORTAL_CONTENT_PURGED` (security deletes the account for good
-   + a farewell mail) or — after a 2-minute timeout — `PORTAL_PURGE_FAILED` (security
+   + a farewell mail, and answers `ACCOUNT_GONE`; or cannot, and answers `ACCOUNT_STAYS`) or — after a 2-minute timeout — `PORTAL_PURGE_FAILED` (security
    unlocks the account + an apology mail). Security also keeps its own safety net:
-   5 minutes of silence (a dead orchestrator) unlocks the account too.
+   12 minutes of silence (a dead orchestrator) unlocks the account too,
+5. offboarding has the hidden content destroyed (`ERASE_USER_CONTENT`) once the account is
+   gone, or given back (`RESTORE_USER_CONTENT`) when it stays.
 
 **Why so (an old debt — PAID OFF 2026-07-11):** previously security knew the three
 participants BY HEART (columns in the saga table!) and the identity domain knew the

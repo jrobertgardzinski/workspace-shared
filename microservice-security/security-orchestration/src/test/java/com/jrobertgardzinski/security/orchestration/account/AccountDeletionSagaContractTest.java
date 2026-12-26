@@ -65,11 +65,22 @@ class AccountDeletionSagaContractTest extends StepByStepContract<AccountClosure,
     private static final class RecordingAnnouncer implements ClosureAnnouncer {
         private final List<UUID> announced = new ArrayList<>();
         private final List<Email> goodbyes = new ArrayList<>();
+        private final List<String> answers = new ArrayList<>();
         private final List<Email> apologies = new ArrayList<>();
 
         @Override
         public void announce(AccountClosure closure, UUID sagaId, Optional<UserId> leaver) {
             announced.add(sagaId);
+        }
+
+        @Override
+        public void accountGone(UUID portalCase, Email account) {
+            answers.add("gone " + portalCase);
+        }
+
+        @Override
+        public void accountStays(UUID portalCase, Email account) {
+            answers.add("stays " + portalCase);
         }
 
         @Override
@@ -103,7 +114,7 @@ class AccountDeletionSagaContractTest extends StepByStepContract<AccountClosure,
                 new FakeMailedLinkRepository(clock));
         private final BeginAccountDeletion beginAccountDeletion =
                 new BeginAccountDeletion(sagas, announcer, deleteAccount, users, config, clock);
-        private final CompletePurge completePurge = new CompletePurge(sagas, deleteAccount, announcer, clock);
+        private final CompletePurge completePurge = new CompletePurge(sagas, users, deleteAccount, announcer, clock);
         private final CompensateOverduePurges compensateOverduePurges =
                 new CompensateOverduePurges(sagas, users, announcer, config, clock);
 
