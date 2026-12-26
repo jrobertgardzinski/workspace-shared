@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.orchestration.test;
 
 import com.jrobertgardzinski.orchestration.AllOrNothing;
-import com.jrobertgardzinski.orchestration.test.Estate.DistributedTransaction;
+import com.jrobertgardzinski.orchestration.test.Architecture.DistributedTransaction;
 import com.jrobertgardzinski.orchestration.test.FakeTransactions.InjectedFailure;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,9 +19,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * One person leaving two parts, identity and comments, written two ways: as one
  * {@code AllOrNothing} over both, and as a saga of two, one per part, joined by an event. The same
- * code under both estates: the first is honest only as a monolith, the second as either.
+ * code under both architectures: the first is honest only as a monolith, the second as either.
  */
-class EstateTest {
+class ArchitectureTest {
 
     private static final String ANNA = "anna";
 
@@ -83,44 +83,44 @@ class EstateTest {
     static final class CloseAccountAndText extends AllOrNothing<String, Void> {
 
         private final InMemoryTable<String, String> accounts;
-        private final Estate estate;
+        private final Architecture architecture;
 
-        CloseAccountAndText(InMemoryTable<String, String> accounts, Estate estate) {
+        CloseAccountAndText(InMemoryTable<String, String> accounts, Architecture architecture) {
             this.accounts = accounts;
-            this.estate = estate;
+            this.architecture = architecture;
         }
 
         @Override
         protected Void execute(String person) {
             accounts.remove(person);
-            estate.remote("sms");
+            architecture.remote("sms");
             return null;
         }
     }
 
-    /** Two parts of one estate, each with Anna's row in its table. */
-    private record World(Estate estate, InMemoryTable<String, String> accounts, InMemoryTable<String, String> comments) {
+    /** Two parts of one architecture, each with Anna's row in its table. */
+    private record World(Architecture architecture, InMemoryTable<String, String> accounts, InMemoryTable<String, String> comments) {
 
-        static World of(Estate estate) {
+        static World of(Architecture architecture) {
             World world = new World(
-                    estate,
-                    new InMemoryTable<>(estate.database("identity")),
-                    new InMemoryTable<>(estate.database("comments")));
+                    architecture,
+                    new InMemoryTable<>(architecture.database("identity")),
+                    new InMemoryTable<>(architecture.database("comments")));
             world.accounts.put(ANNA, "anna@example.com");
             world.comments.put(ANNA, "first!");
             return world;
         }
     }
 
-    static Stream<Estate> estates() {
-        return Stream.of(Estate.monolith(), Estate.microservices());
+    static Stream<Architecture> architectures() {
+        return Stream.of(Architecture.monolith(), Architecture.microservices());
     }
 
     @Test
     @DisplayName("a monolith keeps every part in one database; services keep one each")
     void how_many_databases() {
-        Estate monolith = Estate.monolith();
-        Estate services = Estate.microservices();
+        Architecture monolith = Architecture.monolith();
+        Architecture services = Architecture.microservices();
 
         assertThat(monolith.database("identity")).isSameAs(monolith.database("comments"));
         assertThat(services.database("identity")).isNotSameAs(services.database("comments"));
@@ -130,15 +130,15 @@ class EstateTest {
     @Test
     @DisplayName("as a monolith, an AllOrNothing over two parts is one transaction: both go, or a failure takes back both")
     void across_parts_in_a_monolith() {
-        World world = World.of(Estate.monolith());
+        World world = World.of(Architecture.monolith());
         LeaveAtOnce leave = new LeaveAtOnce(world.accounts, world.comments);
 
-        world.estate.database("identity").failBeforeCommit();
-        assertThatThrownBy(() -> world.estate.runner("identity").run(leave, ANNA)).isInstanceOf(InjectedFailure.class);
+        world.architecture.database("identity").failBeforeCommit();
+        assertThatThrownBy(() -> world.architecture.runner("identity").run(leave, ANNA)).isInstanceOf(InjectedFailure.class);
         assertThat(world.accounts.find(ANNA)).isPresent();
         assertThat(world.comments.find(ANNA)).isPresent();
 
-        world.estate.runner("identity").run(leave, ANNA);
+        world.architecture.runner("identity").run(leave, ANNA);
         assertThat(world.accounts.find(ANNA)).isEmpty();
         assertThat(world.comments.find(ANNA)).isEmpty();
     }
@@ -146,10 +146,10 @@ class EstateTest {
     @Test
     @DisplayName("as services, the same AllOrNothing is a distributed transaction: refused, and nothing changes")
     void across_parts_as_services() {
-        World world = World.of(Estate.microservices());
+        World world = World.of(Architecture.microservices());
         LeaveAtOnce leave = new LeaveAtOnce(world.accounts, world.comments);
 
-        assertThatThrownBy(() -> world.estate.runner("identity").run(leave, ANNA))
+        assertThatThrownBy(() -> world.architecture.runner("identity").run(leave, ANNA))
                 .isInstanceOf(DistributedTransaction.class)
                 .hasMessageContaining("a write to comments while a transaction is open in identity");
         assertThat(world.accounts.find(ANNA)).isPresent();
@@ -157,16 +157,16 @@ class EstateTest {
     }
 
     @ParameterizedTest(name = "as {0}")
-    @MethodSource("estates")
+    @MethodSource("architectures")
     @DisplayName("a saga, one AllOrNothing per part joined by an event, holds under both")
-    void a_saga_holds_under_both(Estate estate) {
-        World world = World.of(estate);
+    void a_saga_holds_under_both(Architecture architecture) {
+        World world = World.of(architecture);
         InMemoryBroker<String> broker = new InMemoryBroker<>(person -> person);
-        InMemoryOutbox<String> identityOutbox = new InMemoryOutbox<>(estate.database("identity"), broker);
+        InMemoryOutbox<String> identityOutbox = new InMemoryOutbox<>(architecture.database("identity"), broker);
         broker.subscribe(String.class, message ->
-                estate.runner("comments").run(new EraseComments(world.comments), message.payload()));
+                architecture.runner("comments").run(new EraseComments(world.comments), message.payload()));
 
-        estate.runner("identity").run(new CloseAccount(world.accounts, identityOutbox), ANNA);
+        architecture.runner("identity").run(new CloseAccount(world.accounts, identityOutbox), ANNA);
         assertThat(world.accounts.find(ANNA)).isEmpty();
         assertThat(world.comments.find(ANNA)).isPresent();
 
@@ -175,29 +175,29 @@ class EstateTest {
     }
 
     @ParameterizedTest(name = "as {0}")
-    @MethodSource("estates")
+    @MethodSource("architectures")
     @DisplayName("a call out of the process inside a transaction is refused under both: a rollback cannot take it back")
-    void a_call_out_inside_a_transaction(Estate estate) {
-        World world = World.of(estate);
+    void a_call_out_inside_a_transaction(Architecture architecture) {
+        World world = World.of(architecture);
 
-        assertThatThrownBy(() -> estate.runner("identity").run(new CloseAccountAndText(world.accounts, estate), ANNA))
+        assertThatThrownBy(() -> architecture.runner("identity").run(new CloseAccountAndText(world.accounts, architecture), ANNA))
                 .isInstanceOf(DistributedTransaction.class)
                 .hasMessageContaining("a call to sms while a transaction is open");
         assertThat(world.accounts.find(ANNA)).isPresent();
 
-        estate.remote("sms");
+        architecture.remote("sms");
     }
 
     @Test
     @DisplayName("between the two: parts deployed as one service share a database, the rest have one each")
     void parts_sharing_a_service() {
-        World together = World.of(Estate.sharing(Set.of("identity", "comments")));
-        together.estate.runner("identity").run(new LeaveAtOnce(together.accounts, together.comments), ANNA);
+        World together = World.of(Architecture.sharing(Set.of("identity", "comments")));
+        together.architecture.runner("identity").run(new LeaveAtOnce(together.accounts, together.comments), ANNA);
         assertThat(together.accounts.find(ANNA)).isEmpty();
         assertThat(together.comments.find(ANNA)).isEmpty();
 
-        World apart = World.of(Estate.sharing(Set.of("comments", "memes")));
-        assertThatThrownBy(() -> apart.estate.runner("identity").run(new LeaveAtOnce(apart.accounts, apart.comments), ANNA))
+        World apart = World.of(Architecture.sharing(Set.of("comments", "memes")));
+        assertThatThrownBy(() -> apart.architecture.runner("identity").run(new LeaveAtOnce(apart.accounts, apart.comments), ANNA))
                 .isInstanceOf(DistributedTransaction.class)
                 .hasMessageContaining("in comments+memes, the rest apart these are two databases");
         assertThat(apart.accounts.find(ANNA)).isPresent();
@@ -206,7 +206,7 @@ class EstateTest {
     @Test
     @DisplayName("a part keeps its rows in one database, so it cannot be in two groups")
     void a_part_in_two_groups() {
-        assertThatThrownBy(() -> Estate.sharing(Set.of("identity", "comments"), Set.of("comments", "memes")))
+        assertThatThrownBy(() -> Architecture.sharing(Set.of("identity", "comments"), Set.of("comments", "memes")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("comments is in two groups");
     }
@@ -216,12 +216,12 @@ class EstateTest {
     void every_arrangement() {
         List<String> holds = new ArrayList<>();
         List<String> all = new ArrayList<>();
-        Estate.everyArrangement("identity", "comments", "memes").forEach(estate -> {
-            all.add(estate.toString());
-            World world = World.of(estate);
+        Architecture.everyArrangement("identity", "comments", "memes").forEach(architecture -> {
+            all.add(architecture.toString());
+            World world = World.of(architecture);
             try {
-                estate.runner("identity").run(new LeaveAtOnce(world.accounts, world.comments), ANNA);
-                holds.add(estate.toString());
+                architecture.runner("identity").run(new LeaveAtOnce(world.accounts, world.comments), ANNA);
+                holds.add(architecture.toString());
             } catch (DistributedTransaction refused) {
                 assertThat(world.accounts.find(ANNA)).isPresent();
             }
@@ -239,19 +239,19 @@ class EstateTest {
     @Test
     @DisplayName("the saga holds in every arrangement")
     void the_saga_holds_in_every_arrangement() {
-        Estate.everyArrangement("identity", "comments", "memes").forEach(this::a_saga_holds_under_both);
+        Architecture.everyArrangement("identity", "comments", "memes").forEach(this::a_saga_holds_under_both);
     }
 
     @Test
     @DisplayName("as services, a transaction opened in one part while another's is open is refused; as a monolith it joins")
     void a_transaction_inside_another() {
-        Estate services = Estate.microservices();
+        Architecture services = Architecture.microservices();
         assertThatThrownBy(() -> services.database("identity").inTransaction(() ->
                 services.database("comments").inTransaction(() -> "nested")))
                 .isInstanceOf(DistributedTransaction.class)
                 .hasMessageContaining("a transaction opened in comments while a transaction is open in identity");
 
-        Estate monolith = Estate.monolith();
+        Architecture monolith = Architecture.monolith();
         assertThat(monolith.database("identity").inTransaction(() ->
                 monolith.database("comments").inTransaction(() -> "nested"))).isEqualTo("nested");
     }

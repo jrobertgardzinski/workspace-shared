@@ -106,14 +106,14 @@ memory: it still takes itself back, but a crash is left to a clean-up.
   `InMemoryTable` (rolls back), `InMemoryOutbox`, `InMemoryBroker`, `InMemoryInbox`,
   `InMemoryProgress`, and the contract
   tests `AllOrNothingContract`, `StepByStepContract`. Test scope only.
-  `Estate` says which part keeps its rows in which database: `Estate.monolith()` gives every part
-  one, `Estate.microservices()` one each, `Estate.sharing(Set.of("memes", "comments"))` anything
+  `Architecture` says which part keeps its rows in which database: `Architecture.monolith()` gives every part
+  one, `Architecture.microservices()` one each, `Architecture.sharing(Set.of("memes", "comments"))` anything
   between (two bounded contexts in one service, the rest apart), and
-  `Estate.everyArrangement("identity", "memes", "comments")` every grouping of the named parts. It refuses what one transaction cannot take back (a write
+  `Architecture.everyArrangement("identity", "memes", "comments")` every grouping of the named parts. It refuses what one transaction cannot take back (a write
   or a transaction in one database while another's transaction is open, a call out of the process
-  while any is open) with `Estate.DistributedTransaction`, so the same scenarios run under both
+  while any is open) with `Architecture.DistributedTransaction`, so the same scenarios run under both
   tell an `AllOrNothing` that only a monolith can keep from a saga that holds under both.
-  The parts talk both ways the arrangement decides: `estate.call(from, to, work)` is a method call
+  The parts talk both ways the arrangement decides: `architecture.call(from, to, work)` is a method call
   inside one service and a network call between two, over a `Link` a test breaks (`down()`,
   `failNext(REFUSED | ANSWER_LOST)`, `unreliable(seed)`); a write in another service's database
   inside the caller's transaction is refused, a read is not. Asynchronously an `InMemoryOutbox`

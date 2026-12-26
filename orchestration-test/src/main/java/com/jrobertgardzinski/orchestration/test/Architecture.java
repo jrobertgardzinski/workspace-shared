@@ -32,7 +32,7 @@ import java.util.stream.Stream;
  * </ul>
  *
  * <p>A database is a {@link FakeTransactions}; a part's tables, outbox and inbox enlist in the one
- * {@link #database(String)} gives them. The estate then refuses, with {@link DistributedTransaction},
+ * {@link #database(String)} gives them. The architecture then refuses, with {@link DistributedTransaction},
  * anything one transaction could not take back: a write to a database while a transaction is open in
  * another, a transaction opened in one database while another's is open, and a call out of the
  * process ({@link #remote(String)}) while any transaction is open. In the monolith the first two
@@ -52,7 +52,7 @@ import java.util.stream.Stream;
  * <p>Not a dependency-injection container: it builds no objects but databases and runners, and the
  * test's own world wires the parts by hand.
  */
-public final class Estate {
+public final class Architecture {
 
     /** Something one transaction cannot take back: it reaches past the database the transaction is open in. */
     public static final class DistributedTransaction extends IllegalStateException {
@@ -68,19 +68,19 @@ public final class Estate {
     private final Map<String, OrchestrationRunner> runners = new LinkedHashMap<>();
     private final Map<String, Link> links = new LinkedHashMap<>();
 
-    private Estate(String name, UnaryOperator<String> databaseOfPart) {
+    private Architecture(String name, UnaryOperator<String> databaseOfPart) {
         this.name = name;
         this.databaseOfPart = databaseOfPart;
     }
 
     /** One database for every part. */
-    public static Estate monolith() {
-        return new Estate("monolith", part -> "the monolith");
+    public static Architecture monolith() {
+        return new Architecture("monolith", part -> "the monolith");
     }
 
     /** A database for each part. */
-    public static Estate microservices() {
-        return new Estate("microservices", part -> part);
+    public static Architecture microservices() {
+        return new Architecture("microservices", part -> part);
     }
 
     /**
@@ -89,7 +89,7 @@ public final class Estate {
      * is memes and comments in one service and every other part alone.
      */
     @SafeVarargs
-    public static Estate sharing(Set<String>... groups) {
+    public static Architecture sharing(Set<String>... groups) {
         Map<String, String> databaseOf = new LinkedHashMap<>();
         List<String> names = new ArrayList<>();
         for (Set<String> group : groups) {
@@ -101,7 +101,7 @@ public final class Estate {
             }
             names.add(database);
         }
-        return new Estate(String.join(", ", names) + ", the rest apart",
+        return new Architecture(String.join(", ", names) + ", the rest apart",
                 part -> databaseOf.getOrDefault(part, part));
     }
 
@@ -110,13 +110,13 @@ public final class Estate {
      * service each, and everything between (for four parts, fifteen). Parts the test asks for
      * beyond these have a database of their own in every arrangement.
      */
-    public static Stream<Estate> everyArrangement(String... parts) {
+    public static Stream<Architecture> everyArrangement(String... parts) {
         return groupings(List.of(parts)).stream().map(groups -> {
             Map<String, String> databaseOf = new LinkedHashMap<>();
             groups.forEach(group -> group.forEach(part -> databaseOf.put(part, String.join("+", group))));
             String name = groups.stream().map(group -> "{" + String.join(", ", group) + "}")
                     .collect(Collectors.joining(" "));
-            return new Estate(name, part -> databaseOf.getOrDefault(part, part));
+            return new Architecture(name, part -> databaseOf.getOrDefault(part, part));
         });
     }
 
@@ -170,7 +170,7 @@ public final class Estate {
     }
 
     /**
-     * Whether these two parts are one service in this estate: then a call between them is a method
+     * Whether these two parts are one service in this architecture: then a call between them is a method
      * call, and their rows lie in one database.
      */
     public boolean sameService(String part, String other) {

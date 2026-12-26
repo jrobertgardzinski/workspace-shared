@@ -20,9 +20,9 @@ import java.util.function.Supplier;
  *       k-th transaction from now commit and then throws (a process dying between two steps of a
  *       {@code StepByStep}), {@link #repeatEachTransaction()} runs every read-write transaction's
  *       work a second time (a redelivered step, for the idempotence check).</li>
- *   <li>One engine is one database. Made by an {@link Estate}, it also refuses what reaches past
- *       it: a write or a transaction here while another database of the estate has a transaction
- *       open ({@link Estate.DistributedTransaction}).</li>
+ *   <li>One engine is one database. Made by an {@link Architecture}, it also refuses what reaches past
+ *       it: a write or a transaction here while another database of the architecture has a transaction
+ *       open ({@link Architecture.DistributedTransaction}).</li>
  * </ul>
  *
  * <p>Single-threaded, like the tests that use it. Races are a real database's job (Testcontainers).
@@ -58,7 +58,7 @@ public final class FakeTransactions implements Transactions {
     }
 
     /** Null for an engine made on its own: then it is the only database there is. */
-    private final Estate estate;
+    private final Architecture architecture;
     private final String name;
     private final List<Participant> participants = new ArrayList<>();
     private int depth;
@@ -73,8 +73,8 @@ public final class FakeTransactions implements Transactions {
         this(null, "the database");
     }
 
-    FakeTransactions(Estate estate, String name) {
-        this.estate = estate;
+    FakeTransactions(Architecture architecture, String name) {
+        this.architecture = architecture;
         this.name = name;
     }
 
@@ -101,12 +101,12 @@ public final class FakeTransactions implements Transactions {
     }
 
     /**
-     * Throws when the open transaction is read-only, or when another database of the estate has a
+     * Throws when the open transaction is read-only, or when another database of the architecture has a
      * transaction open. A write outside any transaction commits alone.
      */
     public void requireWritable() {
-        if (estate != null) {
-            estate.writing(this);
+        if (architecture != null) {
+            architecture.writing(this);
         }
         if (isOpen() && readOnly) {
             throw new WriteInReadOnlyTransaction();
@@ -153,8 +153,8 @@ public final class FakeTransactions implements Transactions {
     }
 
     private <T> T once(Supplier<T> work, boolean readOnlyWork) {
-        if (estate != null) {
-            estate.opening(this, readOnlyWork);
+        if (architecture != null) {
+            architecture.opening(this, readOnlyWork);
         }
         List<Participant> enlisted = List.copyOf(participants);
         depth = 1;
