@@ -83,7 +83,9 @@ test sagi i czy obsługuje asynchroniczność (tak: zestaw `orchestration-test`,
   inwentaryzacja tego, co w security zależy od libki.
 - Części bez użytkownika (`ReadOnly`, `StepByStep`, `ResumableSteps` z `Progress`, ponawianie po
   `VersionConflict`, adapter springowy) zostają. Padła propozycja usunięcia `ResumableSteps`
-  i `Progress` (230 linii, zero użyć); werdyktu o niej nie było.
+  i `Progress` (230 linii, zero użyć); werdyktu o niej nie było. Werdykt zapadł 2026-12-26: usunięte
+  („usuń to co zbędne i uprość”) razem z `InMemoryProgress`. Złośliwy broker i podziały na serwisy
+  (`AnyBroker`, dawne `Architecture`, teraz `Arrangement`) są w `portal-specs`, jedynym użytkowniku.
 - Otwarte zostaje to, od czego zaczął się wieczór: właściciel nie czyta kodu libki swobodnie.
 
 ### 0.3 Pakiety libki i `ResumableSteps` jako czwarty rodzaj (2026-12-05)

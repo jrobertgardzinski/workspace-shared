@@ -20,9 +20,7 @@ import java.util.function.Supplier;
  *       k-th transaction from now commit and then throws (a process dying between two steps of a
  *       {@code StepByStep}), {@link #repeatEachTransaction()} runs every read-write transaction's
  *       work a second time (a redelivered step, for the idempotence check).</li>
- *   <li>One engine is one database. Made by an {@link Architecture}, it also refuses what reaches past
- *       it: a write or a transaction here while another database of the architecture has a transaction
- *       open ({@link Architecture.DistributedTransaction}).</li>
+ *   <li>One engine is one database.</li>
  * </ul>
  *
  * <p>Single-threaded, like the tests that use it. Races are a real database's job (Testcontainers).
@@ -57,9 +55,7 @@ public final class FakeTransactions implements Transactions {
         }
     }
 
-    /** Null for an engine made on its own: then it is the only database there is. */
-    private final Architecture architecture;
-    private final String name;
+    private final Runnable beforeWriting;
     private final List<Participant> participants = new ArrayList<>();
     private int depth;
     private boolean readOnly;
@@ -68,18 +64,16 @@ public final class FakeTransactions implements Transactions {
     private int failAfterCommitNumber;
     private boolean repeatEach;
 
-    /** One database, and nothing else in the test to reach past it into. */
     public FakeTransactions() {
-        this(null, "the database");
+        this(() -> { });
     }
 
-    FakeTransactions(Architecture architecture, String name) {
-        this.architecture = architecture;
-        this.name = name;
-    }
-
-    String name() {
-        return name;
+    /**
+     * @param beforeWriting runs before every write and every read-write transaction, and refuses it by
+     *                      throwing; for a test that watches several databases at once
+     */
+    public FakeTransactions(Runnable beforeWriting) {
+        this.beforeWriting = beforeWriting;
     }
 
     public void enlist(Participant participant) {
@@ -100,14 +94,9 @@ public final class FakeTransactions implements Transactions {
         return depth > 0;
     }
 
-    /**
-     * Throws when the open transaction is read-only, or when another database of the architecture has a
-     * transaction open. A write outside any transaction commits alone.
-     */
+    /** Throws when the open transaction is read-only. A write outside any transaction commits alone. */
     public void requireWritable() {
-        if (architecture != null) {
-            architecture.writing(this);
-        }
+        beforeWriting.run();
         if (isOpen() && readOnly) {
             throw new WriteInReadOnlyTransaction();
         }
@@ -153,8 +142,8 @@ public final class FakeTransactions implements Transactions {
     }
 
     private <T> T once(Supplier<T> work, boolean readOnlyWork) {
-        if (architecture != null) {
-            architecture.opening(this, readOnlyWork);
+        if (!readOnlyWork) {
+            beforeWriting.run();
         }
         List<Participant> enlisted = List.copyOf(participants);
         depth = 1;

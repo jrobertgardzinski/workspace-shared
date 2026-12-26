@@ -1,7 +1,6 @@
 package com.jrobertgardzinski.orchestration.once;
 
 import com.jrobertgardzinski.orchestration.AllOrNothing;
-import com.jrobertgardzinski.orchestration.ResumableSteps;
 
 /**
  * The messages whose step already ran. The outbox delivers at least once, so the same step can
@@ -9,8 +8,7 @@ import com.jrobertgardzinski.orchestration.ResumableSteps;
  * second time.
  *
  * <p>Only {@link AllOrNothing} steps go through it: they have no effects beyond the database, so
- * skipping the duplicate in the database is the whole answer. A {@link ResumableSteps} commits step
- * by step, so it remembers its {@link Progress} instead.
+ * skipping the duplicate in the database is the whole answer.
  */
 @FunctionalInterface
 public interface Inbox {

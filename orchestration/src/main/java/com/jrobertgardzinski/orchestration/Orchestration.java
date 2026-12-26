@@ -4,10 +4,8 @@ import com.jrobertgardzinski.orchestration.transaction.Transactions;
 
 /**
  * One scenario of a service: it calls the use cases and the ports, in an order and with a promise
- * about what commits together. That promise is its kind, and there are exactly four:
- * {@link AllOrNothing}, {@link StepByStep}, {@link ResumableSteps}, {@link ReadOnly}. The kind keeps
- * its promise itself, in
- * a {@code final} {@link #run}: a scenario writes only {@link #execute}, and cannot change what
+ * about what commits together. That promise is its kind, and there are exactly three:
+ * {@link AllOrNothing}, {@link StepByStep}, {@link ReadOnly}. The kind keeps its promise itself, in a {@code final} {@link #run}: a scenario writes only {@link #execute}, and cannot change what
  * happens around it.
  *
  * <p>Nothing calls {@link #run} but {@link OrchestrationRunner}, and nothing calls {@link #execute}
@@ -25,7 +23,7 @@ import com.jrobertgardzinski.orchestration.transaction.Transactions;
  * @param <I> what the scenario is given
  * @param <O> what it answers
  */
-public abstract sealed class Orchestration<I, O> permits AllOrNothing, StepByStep, ResumableSteps, ReadOnly {
+public abstract sealed class Orchestration<I, O> permits AllOrNothing, StepByStep, ReadOnly {
 
     Orchestration() {
     }

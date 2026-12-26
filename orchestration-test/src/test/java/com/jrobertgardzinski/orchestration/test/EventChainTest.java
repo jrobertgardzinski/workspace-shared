@@ -20,7 +20,7 @@ class EventChainTest {
 
     private final FakeTransactions transactions = new FakeTransactions();
     private final InMemoryTable<String, Meme> memes = new InMemoryTable<>(transactions);
-    private final InMemoryBroker<MemeEvent> broker = new InMemoryBroker<>(MemeEvent::memeId);
+    private final InMemoryBroker<MemeEvent> broker = new InMemoryBroker<>();
     private final InMemoryOutbox<MemeEvent> outbox = new InMemoryOutbox<>(transactions, broker);
     private final InMemoryInbox inbox = new InMemoryInbox(transactions);
     private final OrchestrationRunner runner = new OrchestrationRunner(
@@ -31,9 +31,9 @@ class EventChainTest {
 
     {
         // what the Kafka consumer does in infrastructure: ask the runner for the next scenario
-        broker.subscribe(MemePublished.class, message -> {
+        broker.subscribe(MemePublished.class, published -> {
             moderations[0]++;
-            runner.runOnce(message.id(), new Memes.ModerateMeme(memes, outbox), message.payload().memeId());
+            runner.runOnce("moderate " + published.memeId(), new Memes.ModerateMeme(memes, outbox), published.memeId());
         });
     }
 
@@ -55,7 +55,7 @@ class EventChainTest {
     @DisplayName("the same message delivered twice: the second time the step is skipped")
     void a_duplicate_is_skipped() {
         runner.run(new Memes.PublishMeme(memes, outbox), "meme-1");
-        broker.duplicateNext();
+        broker.enqueue(new MemePublished("meme-1"));
 
         broker.deliverAll();
 

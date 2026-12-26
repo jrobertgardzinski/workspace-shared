@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * class PublishMemeContractTest extends AllOrNothingContract<PublishMeme.Input, PublishMeme.Result> {
  *     FakeTransactions transactions = new FakeTransactions();
  *     InMemoryTable<String, Meme> memes = new InMemoryTable<>(transactions);
- *     InMemoryOutbox<MemeEvent> outbox = new InMemoryOutbox<>(transactions, new InMemoryBroker<>(MemeEvent::memeId));
+ *     InMemoryOutbox<MemeEvent> outbox = new InMemoryOutbox<>(transactions, new InMemoryBroker<>());
  *     ...
  *     protected Object state() { return List.of(memes.snapshot(), outbox.sent()); }
  * }

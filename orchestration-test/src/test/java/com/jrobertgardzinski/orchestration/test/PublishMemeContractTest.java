@@ -11,7 +11,7 @@ class PublishMemeContractTest extends AllOrNothingContract<String, String> {
 
     private final FakeTransactions transactions = new FakeTransactions();
     private final InMemoryTable<String, Meme> memes = new InMemoryTable<>(transactions);
-    private final InMemoryBroker<MemeEvent> broker = new InMemoryBroker<>(MemeEvent::memeId);
+    private final InMemoryBroker<MemeEvent> broker = new InMemoryBroker<>();
     private final InMemoryOutbox<MemeEvent> outbox = new InMemoryOutbox<>(transactions, broker);
 
     @Override

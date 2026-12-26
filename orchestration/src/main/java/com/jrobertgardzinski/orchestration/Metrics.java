@@ -44,12 +44,11 @@ final class Metrics {
         }
     }
 
-    /** The sealed hierarchy is the list of kinds: a fifth one breaks this switch's compilation. */
+    /** The sealed hierarchy is the list of kinds: a fourth one breaks this switch's compilation. */
     private static String kindOf(Orchestration<?, ?> orchestration) {
         Class<?> kind = switch (orchestration) {
             case AllOrNothing<?, ?> allOrNothing -> AllOrNothing.class;
             case StepByStep<?, ?> stepByStep -> StepByStep.class;
-            case ResumableSteps<?> resumableSteps -> ResumableSteps.class;
             case ReadOnly<?, ?> readOnly -> ReadOnly.class;
         };
         return kind.getSimpleName();

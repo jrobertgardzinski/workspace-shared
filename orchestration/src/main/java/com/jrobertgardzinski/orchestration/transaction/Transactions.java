@@ -1,7 +1,6 @@
 package com.jrobertgardzinski.orchestration.transaction;
 
 import com.jrobertgardzinski.orchestration.AllOrNothing;
-import com.jrobertgardzinski.orchestration.ResumableSteps;
 import com.jrobertgardzinski.orchestration.StepByStep;
 
 import java.util.function.Supplier;
@@ -21,7 +20,7 @@ import java.util.function.Supplier;
  * </ul>
  *
  * <p>{@link AllOrNothing} never sees this port: the runner calls it on the scenario's behalf.
- * {@link StepByStep} and {@link ResumableSteps} are given it, to commit each step on its own.
+ * {@link StepByStep} is given it, to commit each step on its own.
  */
 public interface Transactions {
 
