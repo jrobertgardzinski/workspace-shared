@@ -3,7 +3,7 @@ package com.jrobertgardzinski.security.application.passwordreset;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;
 import com.jrobertgardzinski.password.policy.CreatePasswordHash;
 import com.jrobertgardzinski.password.policy.PasswordPolicy;

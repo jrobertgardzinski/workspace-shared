@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.security.application.registration;
 
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
 import com.jrobertgardzinski.password.domain.PasswordError;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.config.EmailPolicy;

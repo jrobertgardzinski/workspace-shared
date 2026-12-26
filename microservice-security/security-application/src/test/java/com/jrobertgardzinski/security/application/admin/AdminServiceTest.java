@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.security.application.admin;
 
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
 import com.jrobertgardzinski.config.LiveKey;
 import com.jrobertgardzinski.security.orchestration.settings.SetPasswordMinLength;
 import com.jrobertgardzinski.security.orchestration.settings.ListPasswordPolicy;

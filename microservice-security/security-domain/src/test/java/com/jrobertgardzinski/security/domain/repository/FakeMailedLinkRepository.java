@@ -1,8 +1,8 @@
 package com.jrobertgardzinski.security.domain.repository;
 
 import com.jrobertgardzinski.email.domain.Email;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
-import com.jrobertgardzinski.orchestration.test.InMemoryTable;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.InMemoryTable;
 import com.jrobertgardzinski.security.domain.vo.EmailChange;
 import com.jrobertgardzinski.security.domain.vo.token.PasswordResetToken;
 import com.jrobertgardzinski.security.domain.vo.token.VerificationToken;

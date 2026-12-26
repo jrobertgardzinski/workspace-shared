@@ -71,10 +71,12 @@ other way.
 
 ## Sibling modules
 
-- `orchestration-test`: `FakeTransactions` (joins like the real engine, breaks on request),
-  `InMemoryTable` (rolls back), `InMemoryOutbox`, `InMemoryBroker` (a queue the test delivers by
-  hand), `InMemoryInbox`, and the contract tests `AllOrNothingContract`, `StepByStepContract`. Test
-  scope only.
+- `orchestration-test`, test scope only, in three packages:
+  - `database`: `FakeTransactions` (joins like the real engine, breaks on request) and
+    `InMemoryTable` (rolls back with it);
+  - `messaging`: `InMemoryOutbox`, `InMemoryBroker` (a queue the test delivers by hand),
+    `InMemoryInbox`;
+  - `contract`: `AllOrNothingContract` and `StepByStepContract`, which a scenario's test extends.
 - `infrastructure-spring-transactions`: `SpringTransactions` on `TransactionTemplate`.
 - `infrastructure-micronaut-transactions`: `MicronautTransactions` on `TransactionOperations`.
 - `infrastructure-jdbc-transactions`: `JdbcTransactions` on plain JDBC, for a service with no

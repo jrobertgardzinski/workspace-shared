@@ -30,7 +30,7 @@ public class RegisterSteps {
     private final FakeUserRepository users = new FakeUserRepository();
     private final com.jrobertgardzinski.orchestration.OrchestrationRunner runner =
             new com.jrobertgardzinski.orchestration.OrchestrationRunner(
-                    new com.jrobertgardzinski.orchestration.test.FakeTransactions());
+                    new com.jrobertgardzinski.orchestration.test.database.FakeTransactions());
     private final Register register = new Register(
             users,
             new AdmitEmail(new EmailPolicy()),

@@ -1,8 +1,8 @@
 package com.jrobertgardzinski.security.orchestration;
 
 import com.jrobertgardzinski.email.domain.Email;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
-import com.jrobertgardzinski.orchestration.test.InMemoryOutbox;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.messaging.InMemoryOutbox;
 import com.jrobertgardzinski.password.domain.HashAlgorithmPort;
 import com.jrobertgardzinski.password.domain.HashedPassword;
 import com.jrobertgardzinski.password.domain.PlaintextPassword;

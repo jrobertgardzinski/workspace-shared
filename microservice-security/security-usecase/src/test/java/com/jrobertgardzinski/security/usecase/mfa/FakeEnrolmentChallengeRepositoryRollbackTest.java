@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.security.usecase.mfa;
 
 import com.jrobertgardzinski.email.domain.Email;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
 import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.usecase.mfa.EnrolmentChallengeRepository.PendingEnrolment;
 import io.qameta.allure.Epic;

@@ -56,7 +56,7 @@ public class FederatedSignInSteps {
             new com.jrobertgardzinski.security.usecase.mfa.FakeEnrolmentChallengeRepository();
     private final com.jrobertgardzinski.orchestration.OrchestrationRunner runner =
             new com.jrobertgardzinski.orchestration.OrchestrationRunner(
-                    new com.jrobertgardzinski.orchestration.test.FakeTransactions());
+                    new com.jrobertgardzinski.orchestration.test.database.FakeTransactions());
     /** The seeding step enrols past the gate: it grants itself the step-up the gate asks for. */
     private final com.jrobertgardzinski.security.application.OneShotElevations elevations =
             new com.jrobertgardzinski.security.application.OneShotElevations();

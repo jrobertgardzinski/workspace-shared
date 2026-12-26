@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.security.domain.repository;
 
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
-import com.jrobertgardzinski.orchestration.test.InMemoryTable;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.InMemoryTable;
 import com.jrobertgardzinski.security.domain.entity.AuthenticationBlock;
 import com.jrobertgardzinski.security.domain.vo.Source;
 

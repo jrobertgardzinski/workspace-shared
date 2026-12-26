@@ -1,4 +1,4 @@
-package com.jrobertgardzinski.orchestration.test;
+package com.jrobertgardzinski.orchestration.test.database;
 
 import com.jrobertgardzinski.orchestration.transaction.Transactions;
 
@@ -11,8 +11,8 @@ import java.util.function.Supplier;
  *
  * <ul>
  *   <li>A nested call joins the open transaction, as Spring's does.</li>
- *   <li>Everything that keeps state like a table ({@link InMemoryTable}, {@link InMemoryOutbox},
- *       {@link InMemoryInbox}) is a {@link Participant}: it hears the outermost transaction begin,
+ *   <li>Everything that keeps state like a table ({@link InMemoryTable}, {@code InMemoryOutbox},
+ *       {@code InMemoryInbox}) is a {@link Participant}: it hears the outermost transaction begin,
  *       commit or roll back, and takes its changes back on a rollback.</li>
  *   <li>Inside a read-only transaction every participant's write is refused.</li>
  *   <li>Failures on request: {@link #failBeforeCommit()} breaks the next transaction just before its

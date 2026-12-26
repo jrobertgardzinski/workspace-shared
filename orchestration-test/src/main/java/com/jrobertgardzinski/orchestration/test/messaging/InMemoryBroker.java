@@ -1,4 +1,4 @@
-package com.jrobertgardzinski.orchestration.test;
+package com.jrobertgardzinski.orchestration.test.messaging;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;

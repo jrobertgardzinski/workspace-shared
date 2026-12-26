@@ -1,4 +1,4 @@
-package com.jrobertgardzinski.orchestration.test;
+package com.jrobertgardzinski.orchestration.test.messaging;
 
 /**
  * Where an {@link InMemoryOutbox} lets an event go once its transaction has committed:

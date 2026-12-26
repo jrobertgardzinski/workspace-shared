@@ -3,6 +3,9 @@ package com.jrobertgardzinski.orchestration.test;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
 import com.jrobertgardzinski.orchestration.StepByStep;
 import com.jrobertgardzinski.orchestration.test.Memes.Meme;
+import com.jrobertgardzinski.orchestration.test.contract.StepByStepContract;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.InMemoryTable;
 
 import java.util.List;
 

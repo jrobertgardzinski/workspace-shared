@@ -19,7 +19,7 @@ import com.jrobertgardzinski.security.domain.vo.FactorType;
 import com.jrobertgardzinski.security.domain.vo.RefreshTokenValidityInHours;
 import com.jrobertgardzinski.security.domain.vo.SessionTokensConfig;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
 import com.jrobertgardzinski.security.application.feature.support.SignIns;
 import com.jrobertgardzinski.security.orchestration.authentication.ContinueAuthentication;
 import com.jrobertgardzinski.security.orchestration.authentication.Authentication;

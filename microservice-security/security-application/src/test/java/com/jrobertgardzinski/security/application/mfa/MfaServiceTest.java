@@ -2,7 +2,7 @@ package com.jrobertgardzinski.security.application.mfa;
 
 import com.jrobertgardzinski.security.usecase.mfa.MintRecoveryCodes;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
 import com.jrobertgardzinski.security.domain.entity.EnrolledFactor;
 import com.jrobertgardzinski.clock.AdjustableClock;
 import com.jrobertgardzinski.email.domain.Email;

@@ -1,6 +1,7 @@
-package com.jrobertgardzinski.orchestration.test;
+package com.jrobertgardzinski.orchestration.test.messaging;
 
 import com.jrobertgardzinski.orchestration.once.Inbox;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
 
 import java.util.HashSet;
 import java.util.Set;

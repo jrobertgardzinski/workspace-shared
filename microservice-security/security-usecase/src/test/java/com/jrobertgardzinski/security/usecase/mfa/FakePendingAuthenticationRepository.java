@@ -1,7 +1,7 @@
 package com.jrobertgardzinski.security.usecase.mfa;
 
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
-import com.jrobertgardzinski.orchestration.test.InMemoryTable;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.InMemoryTable;
 
 import java.util.Optional;
 import java.util.UUID;

@@ -22,7 +22,7 @@ public class DisplayNamesSteps {
     private final FakeUserRepository users = new FakeUserRepository();
     private final com.jrobertgardzinski.orchestration.OrchestrationRunner runner =
             new com.jrobertgardzinski.orchestration.OrchestrationRunner(
-                    new com.jrobertgardzinski.orchestration.test.FakeTransactions());
+                    new com.jrobertgardzinski.orchestration.test.database.FakeTransactions());
     private final DisplayNames displayNames = new DisplayNames(
             users,
             // the scenarios ask with ids already in hand: the stranger's window is off

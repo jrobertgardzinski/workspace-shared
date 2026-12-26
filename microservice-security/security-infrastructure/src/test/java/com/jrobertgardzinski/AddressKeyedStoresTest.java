@@ -173,7 +173,7 @@ class AddressKeyedStoresTest {
                     f.links.startChange(new EmailChange(OLD, NEW), CHANGE_TOKEN);
 
                     new com.jrobertgardzinski.orchestration.OrchestrationRunner(
-                            new com.jrobertgardzinski.orchestration.test.FakeTransactions())
+                            new com.jrobertgardzinski.orchestration.test.database.FakeTransactions())
                             .run(f.confirmEmailChange, new ConfirmEmailChange.Input(() -> CHANGE_TOKEN));
 
                     assertEquals(store.followsTheAccount() ? List.of(NEW) : List.of(),

@@ -5,7 +5,7 @@ import com.jrobertgardzinski.email.domain.Email;
 import com.jrobertgardzinski.security.domain.repository.FakeUserRepository;
 import com.jrobertgardzinski.security.usecase.throttle.SourceThrottle;
 import com.jrobertgardzinski.orchestration.OrchestrationRunner;
-import com.jrobertgardzinski.orchestration.test.FakeTransactions;
+import com.jrobertgardzinski.orchestration.test.database.FakeTransactions;
 import com.jrobertgardzinski.security.orchestration.verification.RequestEmailVerification;
 import com.jrobertgardzinski.security.usecase.verification.StartEmailVerification;
 import com.jrobertgardzinski.security.orchestration.verification.VerifyEmail;
