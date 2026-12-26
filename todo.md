@@ -436,6 +436,11 @@ Wspólne, w module testowym (4.3). Każda orkiestracja danego rodzaju musi je pr
       słowo właściciela o pilocie; offboarding dodatkowo na los niezacommitowanej roboty z 28.11
       w portalu (51 plików, outbox przez `SagaAnnouncer`, otwarte „DO DECYZJI” w
       `microservice-offboarding/todo.md`), która zmienia te trzy scenariusze.
+      **STAN 2026-12-26:** offboarding pokryty. W security doszło 5 scenariuszy, które piszą do kilku
+      repozytoriów: `ResetPassword`, `ChangePassword`, `ConfirmEmailChange`, `Register`,
+      `DeleteNeverVerifiedAccount` (`AllOrNothingScenariosContractTest` na `SecurityWorld`).
+      Mutacja: każde repozytorium i outbox po kolei na osobnej bazie czerwieni test. Pozostałych
+      nie przejrzano co do liczby zapisów; te z jednym zapisem świadomie pomijamy.
 
 ### 6.2 Testy scenariuszy (na atrapie)
 
