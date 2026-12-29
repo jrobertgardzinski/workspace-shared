@@ -1,9 +1,9 @@
 package com.jrobertgardzinski;
 
 import com.jrobertgardzinski.security.domain.vo.IpAddress;
+import io.micronaut.context.annotation.Context;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.http.HttpRequest;
-import jakarta.inject.Singleton;
 
 import java.net.InetAddress;
 import java.util.List;
@@ -39,8 +39,12 @@ import java.util.Optional;
  * the domain's validator accepts one of any length — which then does not fit the {@code VARCHAR(64)}
  * the failure log keys on. Two sources that differ only by zone id were also two different keys,
  * which is one throttle bucket each.
+ *
+ * <p>{@code @Context}, not {@code @Singleton}: the list is read when the service starts, so a
+ * malformed entry fails the boot. Built on first use, it left the service up and answering its
+ * probes while every registration and sign-in answered 500.
  */
-@Singleton
+@Context
 public class ClientIpResolver {
 
     private final List<Network> trustedProxies;

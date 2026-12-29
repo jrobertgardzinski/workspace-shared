@@ -1,6 +1,5 @@
 package com.jrobertgardzinski.security.infrastructure;
 
-import com.jrobertgardzinski.ClientIpResolver;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpStatus;
@@ -22,6 +21,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Trusted proxies named by their network, the only stable name a Kubernetes pod has. */
 @Epic("Throttling")
@@ -64,7 +64,19 @@ class TrustedProxyNetworkTest {
     @ValueSource(strings = {"10.42.0.0/33", "10.42.0.0/-1", "10.42.0.0/", "10.42.0.0/sixteen", "ingress.local"})
     @DisplayName("an entry that means nothing refuses the start instead of trusting nobody quietly")
     void a_malformed_entry_is_refused(String entry) {
-        assertThrows(IllegalArgumentException.class, () -> new ClientIpResolver(List.of(entry)));
+        RuntimeException refused = assertThrows(RuntimeException.class, () -> ApplicationContext
+                .run(EmbeddedServer.class, Map.of("security.trusted-proxies", entry), "test").close());
+        assertTrue(said(refused).contains(
+                "security.trusted-proxies: '" + entry + "' is neither an address nor a CIDR block"), said(refused));
+    }
+
+    /** Every message down to the cause: the framework wraps what the resolver said. */
+    private static String said(Throwable refused) {
+        StringBuilder all = new StringBuilder();
+        for (Throwable cause = refused; cause != null; cause = cause.getCause()) {
+            all.append(cause.getMessage()).append('\n');
+        }
+        return all.toString();
     }
 
     private HttpStatus register(String email, String forwardedFor) {
