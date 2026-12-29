@@ -65,8 +65,8 @@ players and its `infra` pulls live game state from the instances.
 - The compose project name is pinned to `security` in all three workspaces —
   one dev stack, shared volumes, no port fights when both products are up.
 - Products' up-scripts (`../portal/infra-up.sh`, `../formula/formula-up.sh`)
-  build the kernel themselves; `./infra-smoke.sh` HERE proves the whole estate
-  end to end (both products must be up).
+  build the kernel themselves; `./infra-smoke.sh` HERE proves the portal
+  end to end (`--observability` and `--formula` add those worlds).
 
 ## Working in the estate — important
 

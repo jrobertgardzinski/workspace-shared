@@ -1,11 +1,23 @@
 #!/bin/bash
-# End-to-end smoke test of the running stack — BOTH products on the shared identity kernel
-# (../portal/infra-up.sh and ../formula/formula-up.sh first): registration mails a verification
+# End-to-end smoke test of the running portal stack (../portal/infra-up.sh first):
+# registration mails a verification
 # link through microservice-email into Mailpit, the token from that mail unlocks sign-in, the
 # session works against /me, the meme service serves an optimised upload, the deletion saga
-# purges all three portal axes, and the formula world races behind its JWT gate.
+# purges all three portal axes.
+#   --observability   also Prometheus and Grafana (../portal/infra-up.sh --observability first)
+#   --formula         also the F1 game, a separate product (../formula/formula-up.sh first)
 set -euo pipefail
 cd "$(dirname "$0")"
+
+WITH_OBSERVABILITY=""
+WITH_FORMULA=""
+for arg in "$@"; do
+    case "$arg" in
+        --observability) WITH_OBSERVABILITY=1 ;;
+        --formula) WITH_FORMULA=1 ;;
+        *) echo "unknown argument: $arg (known: --observability, --formula)" >&2; exit 2 ;;
+    esac
+done
 
 SEC=http://localhost:8080
 MAIL_UI=http://localhost:8025
@@ -17,6 +29,15 @@ USER_MAIL="smoke-$(date +%s)@example.com"
 PASSWORD="StrongPassword1!"
 
 step() { echo "== $*"; }
+# a bare `curl -sf` that is refused ends the script without a word: say where it stopped
+trap 'echo "FAIL: unexpected refusal at line $LINENO"' ERR
+# elevate <access token> <action>: re-proves with the password, for an account without factors
+elevate() {
+    local status
+    status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SEC/account/step-up" -H "Authorization: Bearer $1" \
+        -H 'Content-Type: application/json' -d "{\"action\":\"$2\",\"password\":\"$PASSWORD\"}")
+    [ "$status" = 200 ] || { echo "FAIL: step-up for $2 expected 200, got $status"; exit 1; }
+}
 
 step "resetting brute-force state (manual clicking may have tripped the source block)"
 docker compose -p security exec -T postgres psql -q -U postgres -d security \
@@ -64,14 +85,17 @@ ACCESS=$(curl -sf -X POST "$SEC/authenticate" -H 'Content-Type: application/json
 ME=$(curl -sf "$SEC/me" -H "Authorization: Bearer $ACCESS")
 echo "$ME" | grep -q "$USER_MAIL" || { echo "FAIL: /me did not return the user, got: $ME"; exit 1; }
 
+# the dance is bound to the browser that started it, so start and callback share a cookie jar
+BROWSER=$(mktemp)
+trap 'rm -f "$BROWSER"' EXIT
 step "social login: the OAuth dance against the stub IdP opens a session"
 OAUTH_MAIL="smoke-oauth-$(date +%s)@example.com"
-AUTH_URL=$(curl -s -o /dev/null -w '%{redirect_url}' "$SEC/oauth/google/start?return=http://localhost:8083/")
+AUTH_URL=$(curl -s -o /dev/null -w '%{redirect_url}' -c "$BROWSER" "$SEC/oauth/google/start?return=http://localhost:8000/")
 case "$AUTH_URL" in http://localhost:8091/authorize*) ;; *) echo "FAIL: /oauth/google/start did not redirect to the IdP ($AUTH_URL)"; exit 1;; esac
 # the stub's automation convenience: an &email= on /authorize signs in headlessly
 CALLBACK_URL=$(curl -s -o /dev/null -w '%{redirect_url}' "$AUTH_URL&email=$OAUTH_MAIL")
 case "$CALLBACK_URL" in "$SEC/oauth/callback"*) ;; *) echo "FAIL: the stub did not send the browser back ($CALLBACK_URL)"; exit 1;; esac
-FINAL_URL=$(curl -s -o /dev/null -w '%{redirect_url}' "$CALLBACK_URL")
+FINAL_URL=$(curl -s -o /dev/null -w '%{redirect_url}' -b "$BROWSER" "$CALLBACK_URL")
 case "$FINAL_URL" in *"#accessToken="*) ;; *) echo "FAIL: the callback handed back no token ($FINAL_URL)"; exit 1;; esac
 OTOKEN=${FINAL_URL#*#accessToken=}
 OME=$(curl -sf "$SEC/me" -H "Authorization: Bearer $OTOKEN")
@@ -83,10 +107,10 @@ PROVIDERS=$(curl -sf "$SEC/oauth/providers")
 echo "$PROVIDERS" | grep -q '"github"' \
     || { echo "FAIL: /oauth/providers does not list github, got: $PROVIDERS"; exit 1; }
 UINFO_MAIL="smoke-userinfo-$(date +%s)@example.com"
-AUTH_URL=$(curl -s -o /dev/null -w '%{redirect_url}' "$SEC/oauth/github/start?return=http://localhost:8083/")
+AUTH_URL=$(curl -s -o /dev/null -w '%{redirect_url}' -c "$BROWSER" "$SEC/oauth/github/start?return=http://localhost:8000/")
 case "$AUTH_URL" in http://localhost:8091/authorize*) ;; *) echo "FAIL: /oauth/github/start did not redirect to the IdP ($AUTH_URL)"; exit 1;; esac
 CALLBACK_URL=$(curl -s -o /dev/null -w '%{redirect_url}' "$AUTH_URL&email=$UINFO_MAIL")
-FINAL_URL=$(curl -s -o /dev/null -w '%{redirect_url}' "$CALLBACK_URL")
+FINAL_URL=$(curl -s -o /dev/null -w '%{redirect_url}' -b "$BROWSER" "$CALLBACK_URL")
 case "$FINAL_URL" in *"#accessToken="*) ;; *) echo "FAIL: the USERINFO callback handed back no token ($FINAL_URL)"; exit 1;; esac
 UTOKEN=${FINAL_URL#*#accessToken=}
 UME=$(curl -sf "$SEC/me" -H "Authorization: Bearer $UTOKEN")
@@ -137,7 +161,8 @@ latest_code() {
         sleep 1
     done
 }
-# enrol: start sends a code, confirm seals it
+# enrol is step-up; start sends a code, confirm seals it
+elevate "$MFA_ACCESS" enrol-factor
 curl -sf -X POST "$SEC/account/factors/EMAIL_CODE/enroll/start" -H "Authorization: Bearer $MFA_ACCESS" \
     -H 'Content-Type: application/json' -d '{}' >/dev/null
 ENROL_CODE=$(latest_code "$MFA_MAIL")
@@ -183,6 +208,7 @@ o = h[-1] & 0x0f
 print("%06d" % ((struct.unpack(">I", h[o:o+4])[0] & 0x7fffffff) % 1000000))
 PY
 }
+elevate "$TOTP_ACCESS" enrol-factor
 OTPAUTH=$(curl -sf -X POST "$SEC/account/factors/TOTP/enroll/start" -H "Authorization: Bearer $TOTP_ACCESS" \
     -H 'Content-Type: application/json' -d '{}' | python3 -c 'import json,sys; print(json.load(sys.stdin).get("display",""))')
 SECRET=$(echo "$OTPAUTH" | python3 -c 'import sys,re; print(re.search(r"secret=([A-Z2-7]+)", sys.stdin.read()).group(1))')
@@ -191,8 +217,11 @@ TOTP_ENROLLED=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SEC/account/fac
     -H "Authorization: Bearer $TOTP_ACCESS" -H 'Content-Type: application/json' -d "{\"code\":\"$(totp_code "$SECRET")\"}")
 [ "$TOTP_ENROLLED" = 200 ] || { echo "FAIL: TOTP enrolment ($TOTP_ENROLLED)"; exit 1; }
 # a code is good once: the confirmation spent this 30-second step, so the sign-in waits for the next
-TOTP_STEP=$(( $(date +%s) / 30 ))
-while [ $(( $(date +%s) / 30 )) -eq "$TOTP_STEP" ]; do sleep 1; done
+next_totp_step() {
+    local spent=$(( $(date +%s) / 30 ))
+    while [ $(( $(date +%s) / 30 )) -eq "$spent" ]; do sleep 1; done
+}
+next_totp_step
 TOTP_TICKET=$(curl -sf -X POST "$SEC/authenticate" -H 'Content-Type: application/json' \
     -d "{\"email\":\"$TOTP_MAIL\",\"password\":\"$PASSWORD\"}" | python3 -c 'import json,sys; b=json.load(sys.stdin); print(b.get("mfaTicket",""))')
 [ -n "$TOTP_TICKET" ] || { echo "FAIL: TOTP sign-in did not require the factor"; exit 1; }
@@ -203,6 +232,16 @@ curl -sf "$SEC/me" -H "Authorization: Bearer $TOTP_SESSION" | grep -q "$TOTP_MAI
     || { echo "FAIL: /me does not know the TOTP user after sign-in"; exit 1; }
 
 step "MFA: a recovery code stands in for the factor once (generated, spent, dead on replay)"
+# generating them is step-up, and this account has a factor to re-prove with
+RC_STEP_UP=$(curl -sf -X POST "$SEC/account/step-up" -H "Authorization: Bearer $TOTP_SESSION" \
+    -H 'Content-Type: application/json' -d "{\"action\":\"generate-recovery-codes\",\"password\":\"$PASSWORD\"}" \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin).get("stepUpTicket",""))')
+[ -n "$RC_STEP_UP" ] || { echo "FAIL: step-up before recovery codes did not ask for the factor"; exit 1; }
+next_totp_step
+ELEV=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$SEC/account/step-up/factor" \
+    -H "Authorization: Bearer $TOTP_SESSION" -H 'Content-Type: application/json' \
+    -d "{\"stepUpTicket\":\"$RC_STEP_UP\",\"proof\":\"$(totp_code "$SECRET")\"}")
+[ "$ELEV" = 200 ] || { echo "FAIL: step-up with the TOTP code expected 200, got $ELEV"; exit 1; }
 RC_CODES=$(curl -sf -X POST "$SEC/account/recovery-codes" -H "Authorization: Bearer $TOTP_SESSION")
 RC_FIRST=$(echo "$RC_CODES" | python3 -c 'import json,sys; print(json.load(sys.stdin)["codes"][0])')
 [ -n "$RC_FIRST" ] || { echo "FAIL: no recovery codes generated, got: $RC_CODES"; exit 1; }
@@ -249,13 +288,16 @@ curl -sf "$MEMES/memes/$MEME_ID" | head -c 4 | grep -q PNG \
 curl -sf "$MEMES/memes" | grep -q "$MEME_ID" || { echo "FAIL: meme missing from the public gallery"; exit 1; }
 
 step "the image bytes live in object storage (MinIO), not in the meme row"
-docker compose -p security exec -T minio ls "/data/memes/$MEME_ID" >/dev/null 2>&1 \
+docker compose -p security exec -T minio ls "/bitnami/minio/data/memes/$MEME_ID" >/dev/null 2>&1 \
     || { echo "FAIL: meme $MEME_ID has no object in the MinIO bucket"; exit 1; }
 COMMENT_ID=$(curl -sf -X POST "$COMMENTS/memes/$MEME_ID/comments" -H "Authorization: Bearer $ACCESS" \
     -H 'Content-Type: application/json' -d '{"text":"smoke says hi"}' | python3 -c \
     'import json,sys; print(json.load(sys.stdin)["id"])')
-curl -sf "$COMMENTS/memes/$MEME_ID/comments" | grep -q "$USER_MAIL" \
-    || { echo "FAIL: comment not signed by $USER_MAIL"; exit 1; }
+# a public thread signs with the masked address, never the whole one
+THREAD=$(curl -sf "$COMMENTS/memes/$MEME_ID/comments")
+echo "$THREAD" | grep -qF "${USER_MAIL:0:1}***@example.com" \
+    || { echo "FAIL: comment not signed by the masked $USER_MAIL, got: $THREAD"; exit 1; }
+if echo "$THREAD" | grep -qF "$USER_MAIL"; then echo "FAIL: the thread shows the whole address"; exit 1; fi
 
 step "votes are a toggle: up-vote counts, repeating it retracts (memes and comments)"
 vote() { curl -sf -X POST "$1" -H "Authorization: Bearer $ACCESS" \
@@ -271,7 +313,7 @@ R=$(vote "$COMMENTS/memes/$MEME_ID/comments/$COMMENT_ID/votes" | python3 -c 'imp
 [ "$R" = 0 ] || { echo "FAIL: repeated comment up-vote should retract (0), got '$R'"; exit 1; }
 curl -sf "$MEMES/memes/hot" | grep -q "$MEME_ID" || { echo "FAIL: meme missing from /memes/hot"; exit 1; }
 
-step "account-deletion SAGA: memes purged, comments anonymised, collections cleared, account gone"
+step "account-deletion SAGA: memes, comments and collections purged, account gone"
 LEAVER="smoke-leaver-$(date +%s)@example.com"
 curl -sf -X POST "$SEC/register" -H 'Content-Type: application/json' \
     -d "{\"email\":\"$LEAVER\",\"password\":\"$PASSWORD\"}" >/dev/null
@@ -287,7 +329,7 @@ curl -sf -X POST "$SEC/verify-email" -H 'Content-Type: application/json' -d "{\"
 LACCESS=$(curl -sf -X POST "$SEC/authenticate" -H 'Content-Type: application/json' \
     -d "{\"email\":\"$LEAVER\",\"password\":\"$PASSWORD\"}" | python3 -c \
     'import json,sys; print(json.load(sys.stdin)["accessToken"])')
-# the leaver comments on someone else's meme (stays, anonymised) and uploads their own (goes away)
+# the leaver comments on someone else's meme and uploads their own; both go away
 curl -sf -X POST "$COMMENTS/memes/$MEME_ID/comments" -H "Authorization: Bearer $LACCESS" \
     -H 'Content-Type: application/json' -d '{"text":"Lorem ipsum"}' >/dev/null
 TMP2=$(mktemp --suffix=.bmp)
@@ -325,15 +367,15 @@ done
 SAGA_OK=""
 for i in $(seq 1 30); do
     MEME_GONE=$(curl -s -o /dev/null -w '%{http_code}' "$MEMES/memes/$LEAVER_MEME")
-    ANON=$(curl -sf "$COMMENTS/memes/$MEME_ID/comments" | python3 -c \
-        'import json,sys; cs=json.load(sys.stdin); print(any(c["author"]=="deleted account" and c["text"]=="Lorem ipsum" for c in cs))')
+    COMMENT_GONE=$(curl -sf "$COMMENTS/memes/$MEME_ID/comments" | python3 -c \
+        'import json,sys; cs=json.load(sys.stdin); print(not any(c["text"]=="Lorem ipsum" for c in cs))')
     # the token still verifies offline (until exp), so we can read the now-empty collection
     COLL_GONE=$(curl -sf "$COLLECTIONS/collections/favourites/items" -H "Authorization: Bearer $LACCESS" \
         | python3 -c 'import json,sys; print(len(json.load(sys.stdin)) == 0)')
-    if [ "$MEME_GONE" = 404 ] && [ "$ANON" = True ] && [ "$COLL_GONE" = True ]; then SAGA_OK=yes; break; fi
+    if [ "$MEME_GONE" = 404 ] && [ "$COMMENT_GONE" = True ] && [ "$COLL_GONE" = True ]; then SAGA_OK=yes; break; fi
     sleep 2
 done
-[ -n "$SAGA_OK" ] || { echo "FAIL: purge incomplete (meme:$MEME_GONE anon:$ANON coll:$COLL_GONE)"; exit 1; }
+[ -n "$SAGA_OK" ] || { echo "FAIL: purge incomplete (meme:$MEME_GONE comment gone:$COMMENT_GONE collection gone:$COLL_GONE)"; exit 1; }
 # register answers 201 whether the email is taken or not (anti-enumeration), so a status probe
 # can no longer detect the freed email. The goodbye mail is sent in the same transaction that
 # deletes the user row, so once it shows up the email IS free — prove it by re-registering and
@@ -461,6 +503,40 @@ for i in $(seq 1 45); do
 done
 [ -n "$FOUND" ] || { echo "FAIL: outbox event did not reach the mail service after restart"; exit 1; }
 
+step "one address: the page and every service behind it answer on the portal's port"
+PORTAL=http://localhost:8000
+curl -sf "$PORTAL/" | grep -q '<div id="root">' \
+    || { echo "FAIL: portal-ui is not serving its page"; exit 1; }
+for probe in "200 memes/hot" "200 memes/warmup/comments" "200 oauth/providers" \
+             "401 collections/favourites/items" "404 metrics"; do
+    read -r EXPECTED ROUTE <<<"$probe"
+    GOT=$(curl -s -o /dev/null -w '%{http_code}' "$PORTAL/api/$ROUTE")
+    [ "$GOT" = "$EXPECTED" ] || { echo "FAIL: $PORTAL/api/$ROUTE answered $GOT, expected $EXPECTED"; exit 1; }
+done
+
+if [ -n "$WITH_OBSERVABILITY" ]; then
+step "observability: Prometheus scrapes containers, Grafana serves the dashboard"
+for i in $(seq 1 30); do
+    UP=$(curl -sf "http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22cadvisor%22%7D" \
+        | python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else "0")' 2>/dev/null || echo 0)
+    [ "$UP" = 1 ] && break
+    [ "$i" = 30 ] && { echo "FAIL: Prometheus never saw cAdvisor up"; exit 1; }
+    sleep 2
+done
+curl -sf http://localhost:3000/api/health | grep -q '"database": *"ok"' \
+    || { echo "FAIL: Grafana health not ok"; exit 1; }
+curl -sf "http://localhost:3000/api/dashboards/uid/stack-containers" >/dev/null \
+    || { echo "FAIL: the provisioned dashboard is missing"; exit 1; }
+TRACED=""
+for i in $(seq 1 30); do
+    TRACED=$(curl -s "http://localhost:3000/api/datasources/proxy/uid/tempo/api/search/tag/service.name/values")
+    echo "$TRACED" | grep -q security && break
+    [ "$i" = 30 ] && { echo "FAIL: no traces from security in Tempo, got: $TRACED"; exit 1; }
+    sleep 2
+done
+fi
+
+if [ -n "$WITH_FORMULA" ]; then
 step "formula: the Python race module simulates, the backend streams state over SSE"
 FORMULA=http://localhost:8084
 for i in $(seq 1 30); do curl -sf "$FORMULA/drivers" >/dev/null && break; sleep 2; done
@@ -503,32 +579,7 @@ CARD=$(curl -sf --max-time 930 -X POST "$FORMULA/broadcast/team/drivers/$BOT_DRI
     -H "Authorization: Bearer $ACCESS" -H 'Content-Type: application/json' -d "$UPLOAD")
 echo "$CARD" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("grade"), d' \
     || { echo "FAIL: bot upload did not come back with an exam grade"; exit 1; }
-
-step "collections UI on its own origin: page served, both CORS edges answer the preflight"
-curl -sf http://localhost:8093/ | grep -q "My collections" \
-    || { echo "FAIL: collections-ui is not serving its page"; exit 1; }
-# what the browser does before the UI's first authorized call — one preflight per service
-curl -sf -X OPTIONS "http://localhost:8092/collections/favourites/items" \
-    -H "Origin: http://localhost:8093" -H "Access-Control-Request-Method: GET" -o /dev/null -D - \
-    | grep -qi "^Access-Control-Allow-Origin: http://localhost:8093" \
-    || { echo "FAIL: user-collections does not allow the UI origin"; exit 1; }
-curl -sf -X OPTIONS "http://localhost:8080/authenticate" \
-    -H "Origin: http://localhost:8093" -H "Access-Control-Request-Method: POST" -o /dev/null -D - \
-    | grep -qi "^Access-Control-Allow-Origin: http://localhost:8093" \
-    || { echo "FAIL: security does not allow the collections-ui origin"; exit 1; }
-
-step "observability: Prometheus scrapes containers, Grafana serves the dashboard"
-for i in $(seq 1 30); do
-    UP=$(curl -sf "http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22cadvisor%22%7D" \
-        | python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(r[0]["value"][1] if r else "0")' 2>/dev/null || echo 0)
-    [ "$UP" = 1 ] && break
-    [ "$i" = 30 ] && { echo "FAIL: Prometheus never saw cAdvisor up"; exit 1; }
-    sleep 2
-done
-curl -sf http://localhost:3000/api/health | grep -q '"database": *"ok"' \
-    || { echo "FAIL: Grafana health not ok"; exit 1; }
-curl -sf "http://localhost:3000/api/dashboards/uid/stack-containers" >/dev/null \
-    || { echo "FAIL: the provisioned dashboard is missing"; exit 1; }
+fi
 
 echo
 echo "SMOKE PASS: register -> mail(Mailpit via Kafka) -> verify -> sign-in -> /me, mail auth,"
@@ -539,8 +590,14 @@ echo "            MFA: enrol TOTP (authenticator app), password -> ticket -> com
 echo "            MFA: recovery code stands in for the factor once (batch shown once; replay refused),"
 echo "            memes gated by security (401 anon; public reads; toggle votes on memes and comments),"
 echo "            outbox survives a mail-service outage,"
-echo "            delete-account SAGA: memes purged, comments anonymised, goodbye mail, email freed,"
+echo "            delete-account SAGA: memes, comments and collections purged, goodbye mail, email freed,"
 echo "            wizard override honoured: popular meme kept anonymised, chosen comments deleted,"
-echo "            formula race simulated in Python and streamed as SSE state,"
-echo "            collections UI served on its own origin; CORS preflights pass on both edges,"
-echo "            observability: Prometheus scrapes cAdvisor, Grafana provisioned with the stack dashboard"
+echo "            the portal on one address: the page and every service behind it"
+if [ -n "$WITH_OBSERVABILITY" ]; then
+    echo "            observability: Prometheus scrapes cAdvisor, Grafana has its dashboard, Tempo has the traces"
+else
+    echo "NOT CHECKED: observability (--observability)"
+fi
+if [ -n "$WITH_FORMULA" ]; then
+    echo "            formula race simulated in Python and streamed as SSE state"
+fi
