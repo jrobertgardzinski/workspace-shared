@@ -4,9 +4,9 @@
 Hand-drawn architecture diagrams drift the moment the system changes, so this script derives
 them from the two machine-readable sources of truth the workspace already maintains:
 
-- docker-compose.yml — the runtime topology: which containers exist, who calls whom over HTTP
+- the compose files of the three workspaces (shared, ../portal, ../formula) — the runtime topology: which containers exist, who calls whom over HTTP
   (service-to-service env URLs), who owns which datastore, who is attached to Kafka;
-- the committed Pact files (<consumer>/pacts*/​*.json) — the contract-pinned interactions, which
+- the committed Pact files of the same three (<consumer>/pacts*/​*.json) — the contract-pinned interactions, which
   carry what compose cannot: the DIRECTION and semantics of the asynchronous flows (who produces
   which event, who consumes it) plus the verified HTTP contracts.
 
@@ -27,6 +27,13 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "docs" / "c4-architecture.md"
+WORKSPACES = [ROOT, ROOT.parent / "portal", ROOT.parent / "formula"]
+COMPOSE_FILES = [
+    ROOT / "docker-compose.identity.yml",
+    ROOT / "docker-compose.observability.yml",
+    ROOT.parent / "portal" / "docker-compose.yml",
+    ROOT.parent / "formula" / "docker-compose.yml",
+]
 
 # ---------------------------------------------------------------- curated knowledge
 
@@ -39,7 +46,7 @@ FLAVOURS = {
     "user-collections": "Helidon SE",
     "offboarding": "Helidon SE (process manager)",
     "formula": "JDK HttpServer",
-    "collections-ui": "React Native Web + nginx",
+    "portal-ui": "React + nginx (the gateway)",
     "idp": "Python (stub OIDC)",
     "image-encoder": "Python + Pillow",
     "sms": "Python (stub)",
@@ -57,6 +64,10 @@ EDGE_LABELS = {
     "SMS_URL": "SMS (best-effort)",
     "PUSH_URL": "push (best-effort)",
     "SECURITY_SMS_URL": "MFA codes",
+    "SECURITY_UPSTREAM": "/api: accounts",
+    "MEMES_UPSTREAM": "/api: memes",
+    "COMMENTS_UPSTREAM": "/api: comments",
+    "COLLECTIONS_UPSTREAM": "/api: favourites",
     "QUARKUS_MAILER_HOST": "SMTP",
     "MEMES_S3_ENDPOINT": "image bytes (S3)",
 }
@@ -64,12 +75,10 @@ OIDC_KEY = re.compile(r"OAUTH_PROVIDERS_.*_(TOKEN|USERINFO)_URL$")
 
 # Browser-facing entry points (not derivable: UIs bake their API URLs at build time).
 BROWSER_EDGES = [
-    ("memes", "gallery UI"),
-    ("collections-ui", "favourites UI"),
+    ("portal-ui", "the portal: page and /api"),
     ("paddock", "paddock PWA"),
     ("formula", "race viewer (SSE)"),
-    ("security", "API + OAuth callback"),
-    ("user-collections", "favourites API (CORS)"),
+    ("security", "OAuth callback, the game's sign-in"),
     ("idp", "stub sign-in form"),
     ("mailpit", "dev inbox"),
 ]
@@ -79,11 +88,11 @@ BROWSER_EDGES = [
 def topic_for(description: str, producer: str) -> str:
     if "mail request" in description:
         return "mail-requests"
-    if "deletion requested fact" in description:
+    if "deletion requested fact" in description or description in ("an account gone answer", "an account stays answer"):
         return "security-events"
     if "portal content purged" in description or "portal purge failed" in description:
         return "offboarding-events"
-    if "purge user content command" in description:
+    if "user content command" in description:
         return "content-commands"
     if "purged confirmation" in description:
         return {
@@ -91,30 +100,33 @@ def topic_for(description: str, producer: str) -> str:
             "microservice-comments": "comments-events",
             "microservice-user-collections": "usercollections-events",
         }[producer]
+    if "meme deleted announcement" in description:
+        return "memes-events"
+    if "comments deleted announcement" in description:
+        return "comments-events"
     raise ValueError(f"unknown message description: {description!r}")
 
 # Async flows that exist in code but are not pinned by a pact (yet) — surfaced, not hidden.
-EXTRA_ASYNC = [
-    ("memes", "comments", "memes-events", "MEME_DELETED"),
-]
+EXTRA_ASYNC = []
 
-# TWO PRODUCTS, not one (the owner's verdict, 2026-07-11): the social PORTAL and the F1 GAME
-# share ONLY identity. Containers are grouped accordingly; everything unlisted is the portal
-# (incl. the shared notification channels — the portal side is their home, identity reaches
-# them across the boundary). render() FAILS if a derived edge ever joins game↔portal directly:
-# the diagram would then be exposing product conflation, not documenting architecture.
-GAME = {"formula", "race-sim", "formula-postgres"}
-IDENTITY = {"security", "idp", "postgres"}
+# TWO PRODUCTS, not one (the owner's verdict, 2026-07-11, amended 2026-07-12: the paddock is the
+# GAME's hub). They share only the kernel: identity and the notification channels, both of which
+# live in this workspace. Everything unlisted is the portal. render() FAILS if a derived edge ever
+# joins game↔portal directly: the diagram would then be exposing product conflation.
+GAME = {"formula", "race-sim", "formula-postgres", "paddock", "paddock-postgres"}
+KERNEL = {"security", "idp", "postgres", "email", "sms", "push", "mailpit"}
 
 
 def product_of(name: str) -> str:
     if name in GAME:
         return "game"
-    if name in IDENTITY:
-        return "identity"
+    if name in KERNEL:
+        return "kernel"
     return "portal"
 
-OBSERVABILITY = {"prometheus", "grafana", "loki", "promtail", "tempo", "cadvisor", "node-exporter"}
+# left out of the diagrams: they watch or set up the system and are no part of it
+OBSERVABILITY = {"prometheus", "grafana", "loki", "promtail", "tempo", "cadvisor", "node-exporter",
+                 "adminer", "kafka-topics-init"}
 
 # ---------------------------------------------------------------- derivation
 
@@ -127,13 +139,25 @@ def node_id(name: str) -> str:
 
 
 def load_compose():
-    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
-    return compose["services"]
+    services = {}
+    for file in COMPOSE_FILES:
+        services.update(yaml.safe_load(file.read_text())["services"])
+    return services
+
+
+def host_ports(services):
+    """Published port -> service: services dial each other through host.docker.internal."""
+    ports = {}
+    for name, spec in services.items():
+        for mapping in spec.get("ports") or []:
+            ports[str(mapping).split(":")[-2]] = name
+    return ports
 
 
 def derive_sync_edges(services):
     """(src, dst, label) edges from service-to-service env URLs; datastore edges separately."""
     names = set(services)
+    published = host_ports(services)
     sync, stores, kafka_attached = [], [], set()
     for svc, spec in services.items():
         if svc in OBSERVABILITY:
@@ -147,9 +171,11 @@ def derive_sync_edges(services):
             if key == "KAFKA_BOOTSTRAP_SERVERS":
                 kafka_attached.add(svc)
                 continue
-            m = re.search(r"(?:https?|jdbc:postgresql)://([a-z0-9-]+):\d+", sval)
+            m = re.search(r"(?:^|://)([a-z0-9.-]+):(\d+)", sval)
             target = None
-            if m and m.group(1) in names:
+            if m and m.group(1) == "host.docker.internal":
+                target = published.get(m.group(2))
+            elif m and m.group(1) in names:
                 target = m.group(1)
             elif key == "QUARKUS_MAILER_HOST" and sval in names:
                 target = sval
@@ -170,7 +196,8 @@ def derive_sync_edges(services):
 
 def load_pacts():
     contracts = []
-    for f in sorted(glob(str(ROOT / "*" / "pacts*" / "*.json"))):
+    files = [f for w in WORKSPACES for depth in ("*", "*/*") for f in glob(str(w / depth / "pacts*" / "*.json"))]
+    for f in sorted(files):
         d = json.loads(Path(f).read_text())
         kind = "message" if "messages" in d else "http"
         descriptions = [m["description"] for m in d.get("messages", [])] + [
@@ -181,7 +208,7 @@ def load_pacts():
             "provider": d["provider"]["name"],
             "kind": kind,
             "descriptions": descriptions,
-            "file": str(Path(f).relative_to(ROOT)),
+            "file": str(Path(f).relative_to(ROOT.parent)),
         })
     return contracts
 
@@ -209,8 +236,8 @@ def render(services, sync, stores, kafka_attached, contracts, async_edges):
     w("# Architecture — C4 diagrams (generated)")
     w("")
     w("> **DO NOT EDIT BY HAND.** Generated by `./build_c4.py` from two sources of truth:")
-    w("> `docker-compose.yml` (the runtime topology: HTTP edges, datastores, who sits on Kafka)")
-    w("> and the committed pacts `*/pacts*/*.json` (event direction and semantics, HTTP contracts).")
+    w("> the compose files of the three workspaces (the runtime topology: HTTP edges, datastores, who")
+    w("> sits on Kafka) and their committed pacts (event direction and semantics, HTTP contracts).")
     w("> Stack changed → run `python3 build_c4.py` and the diagrams catch up on their own.")
     w("")
 
@@ -218,21 +245,20 @@ def render(services, sync, stores, kafka_attached, contracts, async_edges):
     # The owner's verdict (2026-07-11): the workspace ships TWO products, not one — the
     # social portal and the F1 game are SEPARATE beings that only share identity (and this
     # dev compose). The compose edges agree: formula talks to race-sim, security and its
-    # own Postgres — never to memes/comments/Kafka. "paddock" is the PORTAL's social hub
-    # (servers/people/events), F1-flavoured in name only.
+    # own Postgres — never to memes/comments/Kafka. "paddock" is the GAME's hub (2026-07-12).
     w("## C1 — system context")
     w("")
     w("**Two products, not one** (the owner's verdict, 2026-07-11): the social portal"
-      " and the F1 game are separate beings. They share ONLY IDENTITY (one account + MFA)"
-      " and this dev compose; the game has not a single edge to memes/comments/Kafka, and"
+      " and the F1 game are separate beings. They share ONLY THE KERNEL (one account + MFA, and"
+      " the e-mail/SMS/push channels) and one dev compose project; the game has not a single edge to memes/comments/Kafka, and"
       " in production it ships separately (hosting/ per league).")
     w("")
     w("```mermaid")
     w("flowchart LR")
     w('  member(["👤 User<br/>(guest / member / moderator / admin)"])')
-    w('  subgraph portfolio ["This workspace — two products on shared accounts"]')
-    w('    portal["The social PORTAL:<br/>meme gallery, comments, favourites,<br/>the paddock hub (servers/people/events)"]')
-    w('    game["The F1 GAME (a separate being):<br/>manager + authoritative simulation,<br/>private leagues / group servers"]')
+    w('  subgraph portfolio ["Two products on shared accounts"]')
+    w('    portal["The social PORTAL:<br/>meme gallery, comments, favourites"]')
+    w('    game["The F1 GAME (a separate being):<br/>manager + authoritative simulation,<br/>private leagues / group servers,<br/>the paddock hub (servers/people/events)"]')
     w('    idp["Shared identity:<br/>accounts + MFA<br/>(microservice-security)"]')
     w("  end")
     w('  oauth["External OIDC providers<br/>(Google/GitHub… — in dev: the idp stub)"]')
@@ -249,9 +275,9 @@ def render(services, sync, stores, kafka_attached, contracts, async_edges):
     # ---- C2 sync
     w("## C2 — containers: synchronous edges (HTTP) and datastores")
     w("")
-    w("Service→service edges are derived from the environment variables in `docker-compose.yml`;")
+    w("Service→service edges are derived from the environment variables in the compose files;")
     w("the label = the intent of the call. **The product boundary is a generator invariant**: the")
-    w("only edges leaving the GAME lead to the shared identity — should a game↔portal edge ever")
+    w("only edges leaving the GAME lead to the shared kernel — should a game↔portal edge ever")
     w("appear, `build_c4.py` aborts with an error instead of drawing it. Observability")
     w("(Prometheus/Grafana/Loki/Promtail/Tempo) is deliberately collapsed — it sees every")
     w("container and would be spaghetti on the diagram.")
@@ -262,7 +288,7 @@ def render(services, sync, stores, kafka_attached, contracts, async_edges):
         if {product_of(src), product_of(dst)} == {"game", "portal"}:
             raise SystemExit(
                 f"PRODUCT BOUNDARY VIOLATED: {src} -> {dst} ({label}) joins the F1 game "
-                f"to the portal — the two products may share identity only (CLAUDE.md)")
+                f"to the portal — the two products may share the kernel only (CLAUDE.md)")
     w("```mermaid")
     w("flowchart LR")
     w('  browser(["👤 Browser"])')
@@ -275,7 +301,7 @@ def render(services, sync, stores, kafka_attached, contracts, async_edges):
     all_nodes = sorted(app_services) + store_targets + ["mailpit"]
     groups = [
         ("portal", "The social PORTAL"),
-        ("identity", "Shared IDENTITY (the products' only link)"),
+        ("kernel", "The shared KERNEL: identity and the notification channels"),
         ("game", "The F1 GAME — a separate product"),
     ]
     for gid, gtitle in groups:
@@ -301,18 +327,17 @@ def render(services, sync, stores, kafka_attached, contracts, async_edges):
         w(f'  {node_id(src)} --> {node_id(dst)}')
     w("```")
     w("")
-    w("Notes not derivable from env vars (curated in the script): the browser edges — the UIs")
-    w("bake their API URLs at build time; `race-sim` has no host port (only formula talks to it);")
-    w("collections-ui calls security and user-collections **cross-origin** (CORS).")
-    w("The notification channels (email/sms/push) live on the portal side; identity reaches them")
-    w("across the boundary (MFA codes, account mail) — see ADR 0005.")
+    w("Notes not derivable from env vars (curated in the script): the browser edges;")
+    w("`race-sim` has no host port (only formula talks to it);")
+    w("the portal's page reaches every service through portal-ui, under one origin.")
+    w("Calls through `host.docker.internal:<port>` are drawn to the service that publishes the port.")
     w("")
 
     # ---- C2 async
     w("## C2 — containers: the event backbone (Kafka)")
     w("")
     w("Flow directions come from the **message pacts** (producer = the pact's provider) — which")
-    w("`docker-compose.yml` cannot know (env only says \"sits on Kafka\"). 📜 = an edge pinned by")
+    w("the compose files cannot know (env only says \"sits on Kafka\"). 📜 = an edge pinned by")
     w("a contract, ×N = the number of message shapes in the pact.")
     w("")
     w("```mermaid")
@@ -367,8 +392,7 @@ def render(services, sync, stores, kafka_attached, contracts, async_edges):
         w(f"| {short(c['consumer'])} | {short(c['provider'])} | {c['kind']} | {descs} | `{c['file']}` |")
     w("")
     w("Gaps visible from this table (as of generation): paddock (the email/sms/push fan-out),")
-    w("formula↔race-sim and memes→image-encoder have no pacts — those diagram edges then come")
-    w("from compose alone; the `MEME_DELETED` cascade is marked \"no pact\".")
+    w("formula↔race-sim and memes→image-encoder have no pacts — those edges come from compose alone.")
     w("")
     w("---")
     w("*Generated by `build_c4.py`. C1 and the \"curated\" entries live in the script —*")

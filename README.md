@@ -39,7 +39,7 @@ its history, next to what ties them together:
 
 **A kernel and a product:** the **shared kernel** (identity, mail chain, stub IdP, notification
 channels, every shared library) lives here; the social **PORTAL** (memes gallery, comments,
-favourites, the paddock hub) lives in the sibling workspace
+favourites) lives in the sibling workspace
 [`workspace-portal`](https://github.com/jrobertgardzinski/workspace-portal) and consumes the
 kernel through `~/.m2` and the identity compose file. The generated
 [C4 diagrams](docs/c4-architecture.md) draw that boundary and the generator enforces it.
@@ -86,9 +86,9 @@ dependency order is:
 | `offline-jwt` | Offline verification of security's tokens (JWKS + EdDSA), shared by the consumer services |
 | `microservice-security` | The shared identity: hexagonal on Micronaut (16 executable specs: register, authenticate, sessions, MFA/passkeys, OAuth, deletion saga, …) |
 | `microservice-email` | Mail microservice, BCE on Quarkus (`POST /mails*`, Qute templates) |
-| `microservice-memes` | Meme microservice, layered modules on Spring Boot (upload/thumbnails/votes, gallery UI) |
+| `microservice-memes` | Meme microservice, layered modules on Spring Boot (upload/thumbnails/votes) |
 | `microservice-comments` | Comment threads + comment votes; Spring Boot with its own Postgres |
-| `microservice-paddock` | The portal's social hub (servers, people, events; PWA), vertical slices on Javalin |
+| `microservice-paddock` | The F1 game's social hub (servers, people, events; PWA; lives in the formula workspace), vertical slices on Javalin |
 | `microservice-user-collections` | A user's saved refs (favourites), Helidon 4 SE on virtual threads |
 | `microservice-offboarding` | The portal's account-deletion process manager (the saga orchestration, extracted from security); participants are configuration |
 
@@ -120,19 +120,19 @@ stateful one with its own Postgres), **Kafka** as the portal's event backbone
 the `MEME_DELETED` cascade), MinIO for the gallery's image bytes,
 [Mailpit](https://mailpit.axllent.org/) as the dev inbox, the stub OIDC provider,
 and the observability stack
-(Prometheus/Grafana/Loki/Tempo). The **gallery UI** lives at
-http://localhost:8083/ (browsing is public; sign-up/sign-in goes through
+(Prometheus/Grafana/Loki/Tempo). The **portal** lives at
+http://localhost:8000/ (browsing is public; sign-up/sign-in goes through
 security; signed-in users upload, vote and star favourites).
 
 ```bash
 ./infra-up.sh      # package the jars, build the images, start the SYSTEM
 ./infra-up.sh --observability   # ...plus the monitoring context (a compose profile) and the OTel agent
 ./infra-smoke.sh   # end-to-end proof: register -> mail -> verify -> sign-in,
-                   # meme upload, deletion saga, favourites CORS
+                   # meme upload, deletion saga, the portal's one address
 ./infra-down.sh    # stop (add -v to drop the database volumes)
 ```
 
-Ports: security 8080, email 8082, memes 8083 (gallery UI), comments 8085, paddock 8086, user-collections 8092, collections-ui 8093,
+Ports: the portal 8000 (page and `/api`), security 8080, email 8082, memes 8083, comments 8085, paddock 8086, user-collections 8092,
 offboarding 8094, Mailpit UI 8025, Grafana 3000. The internal wiring is published
 too (security's Postgres 5433, Kafka's host listener 29092, Mailpit SMTP 1025,
 sms 18088, push 8089) so that ONE service can run from the IDE against the rest:
@@ -147,7 +147,7 @@ security` brings the container back. Same script for the portal services from
 
 | Script | Purpose |
 |--------|---------|
-| `build_c4.py` | Generate C4 diagrams (`docs/c4-architecture.md`) from docker-compose.yml + the Pact files |
+| `build_c4.py` | Generate C4 diagrams (`docs/c4-architecture.md`) from the compose files + the Pact files of the three workspaces |
 | `aggregate_allure.py` | Merge Allure results across projects |
 | `allure-serve.sh` | Serve the aggregated Allure report |
 | `create-documentation.sh` | Generate project documentation |

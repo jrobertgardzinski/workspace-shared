@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WORKSPACES = [("shared", HERE),
               ("portal", os.path.join(HERE, "..", "portal")),
               ("formula", os.path.join(HERE, "..", "formula"))]
-SKIP_DIRS = {"target", "node_modules", ".git", "site"}
+SKIP_DIRS = {"target", "node_modules", ".git", ".claude", "site"}
 # the retired glossary generator's per-feature legends: strip them from descriptions
 LEGEND_RE = re.compile(r"^\s*(Nouns|Verbs)\s*:\s*$", re.IGNORECASE)
 

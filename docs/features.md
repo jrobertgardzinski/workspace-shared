@@ -1,6 +1,6 @@
 # The estate's behavior, in its own words
 
-Every `.feature` across the three workspaces — collected 2026-09-27 by
+Every `.feature` across the three workspaces — collected 2026-12-29 by
 `build_features.py`. Titles and scenario names only: the steps live with
 their repos, this page is the spec surface you can diff in one glance.
 
@@ -121,10 +121,12 @@ their repos, this page is the spec surface you can diff in one glance.
 
 **Changing the password** — `shared/microservice-security/specs/change-password.feature`
 
-> A signed-in USER changes their password by proving the current one. Afterwards they AUTHENTICATE with the new password; the old one no longer works. A wrong current password is rejected.
+> A signed-in USER changes their password by proving the current one. Afterwards they AUTHENTICATE with the new password; the old one no longer works. A wrong current password is rejected. A new password that breaks the PASSWORD POLICY is rejected too, saying which rules it broke.
 
 - The correct current password lets the USER CHANGE it
 - A wrong current password is rejected
+- An account deleted from under a live session is told so, not "wrong password"
+- A new password that breaks the PASSWORD POLICY is rejected, saying which rules it broke
 
 **Closing the account** — `shared/microservice-security/specs/delete-account.feature`
 
@@ -227,10 +229,11 @@ their repos, this page is the spec surface you can diff in one glance.
 
 **Resetting a forgotten password** — `shared/microservice-security/specs/reset-password.feature`
 
-> A USER who forgot their password requests a reset link, then sets a new password with the RESET TOKEN from the link. Afterwards they AUTHENTICATE with the new password; the old one no longer works. An unknown token is rejected.
+> A USER who forgot their password requests a reset link, then sets a new password with the RESET TOKEN from the link. Afterwards they AUTHENTICATE with the new password; the old one no longer works. An unknown token is rejected. A new password that breaks the PASSWORD POLICY is rejected too, saying which rules it broke, and the link survives it.
 
 - A valid RESET TOKEN sets a new password
 - An unknown RESET TOKEN is rejected
+- A new password that breaks the PASSWORD POLICY is rejected, saying which rules it broke
 
 **Refresh token theft detection** — `shared/microservice-security/specs/reuse-detection.feature`
 
@@ -301,6 +304,12 @@ their repos, this page is the spec surface you can diff in one glance.
 
 - When the favourites service stays away too long, the account is handed back *(@outage)*
 
+**An account that cannot be deleted — it is handed back with everything in it** — `portal/e2e/features/undeletable-account.feature`
+
+> The portal hides a leaver's content first and destroys it only when the account is really gone. This is the scenario that order exists for. Every content service does its part: the meme, the comment and the favourite are hidden. Then the last step fails, the deletion of the account itself. Nothing has been destroyed yet, so nothing is lost: the portal hears that the account stays and gives everything back. A participant's outage (participant-outage.feature) ends the same way for the person, by another road: there the PORTAL gives up, after minutes of waiting for a silent service. Here nobody waits for a timeout. The verdict comes as soon as the deletion has failed, and what brings the content back is security's answer that the account stays, a message no other scenario sends over the real broker. The failure is staged where it would happen: in security's own database, where a trigger holds the deletion of this one account for half a minute and then refuses it. The hold is what lets the scenario SEE the content hidden before it comes back. This changes real infrastructure, so like @outage this feature stays out of the default suite and runs only through ../e2e-saga-outage.sh.
+
+- When the account itself cannot be deleted, it is handed back with its content *(@undeletable-account)*
+
 ### microservice-comments
 
 **What a leaver's words are owed** — `portal/microservice-comments/specs/account-erasure.feature`
@@ -324,7 +333,7 @@ their repos, this page is the spec surface you can diff in one glance.
 
 **Deleting a COMMENT** — `portal/microservice-comments/specs/delete-comment.feature`
 
-> A COMMENT belongs to its author: the author may take their own words down, a stranger may not, and a MODERATOR may take down anyone's. A single deletion is nobody else's business: no cascade is announced for it.
+> A COMMENT belongs to its author: the author may take their own words down, a stranger may not, and a MODERATOR may take down anyone's. Whoever saved the COMMENT is told that it is gone, so that nobody's list points at nothing.
 
 - The author takes their own COMMENT down; a stranger cannot
 - A MODERATOR takes down anyone's COMMENT
@@ -361,50 +370,13 @@ their repos, this page is the spec surface you can diff in one glance.
 
 ### microservice-memes
 
-**Leaving — deleting the account, content and all** — `portal/microservice-memes/memes-ui/e2e/features/account-deletion.feature`
-
-> The danger zone in the panel is the RODO exit, and it is deliberately not a single click: the visitor proves it is really them (step-up — a stolen session must not be able to end an account). What they posted is NOT a choice they are offered: a closure somebody requests for themselves destroys everything they wrote, and only an ADMIN closing SOMEBODY ELSE's account may attach conditions. What follows is a SAGA across the whole portal: security announces the deletion, offboarding orders every participant to purge, memes, comments and collections do it and confirm, and only then is the account gone for good. These scenarios drive that entire road in a real browser against real services on a real broker — no member of the chain stubbed out, because an end-to-end missing a member proves nothing about the member it skipped.
-
-- Leaving takes the account AND the memes with it
-- What they wrote under someone else's meme goes with them
-- The wrong password does not end an account
-- Second thoughts leave everything alone
-- A second factor is asked for on the way out too
-
-**Favourites — the gallery integrated with user-collections** — `portal/microservice-memes/memes-ui/e2e/features/favourites.feature`
-
-> A signed-in visitor stars memes; the refs live in microservice-user-collections (opaque ids, saved cross-origin straight from the browser) and the gallery hydrates them back into tiles. A ref outlives its meme only until the deletion cascade catches up: collections stores opaque ids and never checks back, so for a moment the wall shows an unavailable keepsake — and then MEME_DELETED reaches user-collections and the ref is swept for good.
-
-- A starred meme lands on the favourites wall
-- Unstarring lets the favourite go
-- A favourite whose meme is deleted is swept off the wall by the cascade
-
-**The meme gallery in a real browser** — `portal/microservice-memes/memes-ui/e2e/features/gallery.feature`
-
-> The gallery is public to browse; uploading, voting and commenting need a signed-in identity from microservice-security. These scenarios drive the React UI with Playwright against the LIVE compose stack — real services on real Postgres, real Kafka, real mailbox — which run-e2e.sh brings up. The header used to say "(in-memory stores)", a leftover from the old four-jar harness; the sibling features already describe the live stack correctly, and overstating or understating what a suite proves is the one thing living documentation must not do.
-
-- An anonymous visitor browses the gallery
-- Signing in through the panel
-- An upload appears on the wall
-- A vote is a toggle
-- A comment lands in the thread
-
-**Getting into the gallery — every door the panel offers** — `portal/microservice-memes/memes-ui/e2e/features/identity.feature`
-
-> The gallery's sign-in panel is the portal's front door, and it has more than one lock: a fresh account made right here and confirmed by the mailed link, a plain password, a password plus a mailed sign-in code when the account carries a second factor — and, when the code cannot reach you, a recovery code in its place. These scenarios drive the real panel in a real browser against real security; only the mailbox is a test-environment backdoor, because a browser cannot read e-mail.
-
-- A visitor makes an account here and the mailed link lets them in
-- The wrong password does not open the door
-- An unverified account is sent back to its mailbox, not let in
-- A second factor adds the code step to the same password
-- A recovery code stands in for the mailed one
-
 **What a leaver's pictures are owed** — `portal/microservice-memes/specs/account-erasure.feature`
 
 > Anything this service holds of a person who is leaving has to go. Until somebody says the decision is final, it has to be possible to give it all back — so the MEMES first leave the gallery, the whole of what the leaver asked to see, and only later leave the disk. Being out of sight is not a courtesy here. Every other service holding that person's things is deciding at the same time, and any one of them may fail. This is not a theoretical worry: a service that shredded the pictures the moment it was asked left nothing to give back, and the leaver got their account restored without their memes and an e-mail apologising for a deletion that had not, in fact, been cancelled. The image leaving object storage is the point past which nothing can be taken back, so nothing may reach it before the decision is final. Being asked twice is normal and changes nothing — the second request finds the work already done.
 
 - Nothing is destroyed until the decision is final
 - Once it is final, the pictures are gone for good
+- While the SAGA holds a MEME, nobody takes it down
 - Being asked twice is the same as being asked once
 
 **The purge-policy default is an ADMIN's dial** — `portal/microservice-memes/specs/admin-purge-policy.feature`
@@ -472,25 +444,32 @@ their repos, this page is the spec surface you can diff in one glance.
 
 **Collecting the CONFIRMATIONS — the last one settles the CASE** — `portal/microservice-offboarding/specs/record-confirmation.feature`
 
-> Each content participant answers the PURGE with a CONFIRMATION. One early answer settles nothing; the last one does two things in strict order: commands the ERASURE — the closure, the point of no return — and only then announces the single OUTCOME security waits for. A CONFIRMATION that fits no open CASE — a stray, or a late echo of a CASE the portal already gave up on — changes nothing: an announced OUTCOME is never rewritten.
+> Each content participant answers the PURGE with a CONFIRMATION. One early answer settles nothing; the last one announces the single OUTCOME security waits for: everything is hidden, the account may go. Nothing is erased yet — that waits for security's word on the ACCOUNT (settle-content.feature). A CONFIRMATION that fits no open CASE never rewrites an announced OUTCOME: a stray changes nothing, and a late echo of a CASE the portal gave up on has the content restored once more.
 
 - An early CONFIRMATION announces nothing yet
 - The last CONFIRMATION announces the portal purged
-- The last CONFIRMATION also commands the ERASURE — that is what closes the CASE
+- The last CONFIRMATION erases nothing — the account may still turn out to stay
 - A CONFIRMATION may echo the PURGE command it answers
 - A CONFIRMATION for nobody's CASE is a stray, not an error
 - A late CONFIRMATION cannot rewrite an announced failure
 - A CONFIRMATION from a closed CASE does not touch a new one
 
+**Settling the CONTENT — it follows the ACCOUNT** — `portal/microservice-offboarding/specs/settle-content.feature`
+
+> With everything hidden, security deletes the account and says that it is gone, or could not and says that it stays. The hidden content follows: ERASURE when the account is gone, RESTORATION when it stays. Nothing is erased before that word, so an account that could not be deleted never loses its content.
+
+- The account is gone, so the content is erased
+- The account stays, so the content comes back
+- The first word on the ACCOUNT is final
+
 **The SWEEP — silence has a deadline** — `portal/microservice-offboarding/specs/sweep-overdue.feature`
 
-> Nobody is allowed to keep the leaver waiting forever. When a participant stays silent past the deadline, the SWEEP re-sends the PURGE command; when every retry is exhausted, the portal gives up honestly — it commands the RESTORE (the compensation that makes the apology true), and only then announces the failure, naming who had already purged. The SWEEP is also the safety net for the portal's own promises: an OUTCOME that never left is announced at the next round, and one that reached security is never announced twice.
+> Nobody is allowed to keep the leaver waiting forever. When a participant stays silent past the deadline, the SWEEP re-sends the PURGE command; when every retry is exhausted, the portal gives up honestly — it commands the RESTORE (the compensation that makes the apology true), and only then announces the failure, naming who had already purged. What the SWEEP decides it says in the same breath: the re-sent command, the RESTORE and the OUTCOME are written with the decision itself, so none of them can be lost after it or said for a decision undone. And a settled case is never announced twice.
 
 - Silence past the deadline retries the PURGE command before giving up
 - The leaver's choices survive the retry
 - Silence outlasting every retry announces the failure, naming the partial purge
 - Giving up restores what it had reserved, and only then apologises
-- An OUTCOME the portal failed to announce is announced at the next SWEEP
 - An OUTCOME that reached security is not announced twice
 
 ### microservice-user-collections
@@ -529,6 +508,59 @@ their repos, this page is the spec surface you can diff in one glance.
 - Saving twice is not an error — the caller is told it was already there
 - A REFERENCE too long to be real is refused at the door
 
+### portal-ui
+
+**Leaving — deleting the account, content and all** — `portal/portal-ui/e2e/features/account-deletion.feature`
+
+> The danger zone in the panel is the RODO exit, and it is deliberately not a single click: the visitor proves it is really them (step-up — a stolen session must not be able to end an account). What they posted is NOT a choice they are offered: a closure somebody requests for themselves destroys everything they wrote, and only an ADMIN closing SOMEBODY ELSE's account may attach conditions. What follows is a SAGA across the whole portal: security announces the deletion, offboarding orders every participant to purge, memes, comments and collections do it and confirm, and only then is the account gone for good. These scenarios drive that entire road in a real browser against real services on a real broker — no member of the chain stubbed out, because an end-to-end missing a member proves nothing about the member it skipped.
+
+- Leaving takes the account AND the memes with it
+- What they wrote under someone else's meme goes with them
+- The wrong password does not end an account
+- Second thoughts leave everything alone
+- A second factor is asked for on the way out too
+
+**Favourites — the gallery integrated with user-collections** — `portal/portal-ui/e2e/features/favourites.feature`
+
+> A signed-in visitor stars memes; the refs live in microservice-user-collections (opaque ids, saved straight from the browser) and the gallery hydrates them back into tiles. A ref outlives its meme only until the deletion cascade catches up: collections stores opaque ids and never checks back, so for a moment the wall shows an unavailable keepsake — and then MEME_DELETED reaches user-collections and the ref is swept for good.
+
+- A starred meme lands on the favourites wall
+- Unstarring lets the favourite go
+- A favourite whose meme is deleted is swept off the wall by the cascade
+
+**The meme gallery in a real browser** — `portal/portal-ui/e2e/features/gallery.feature`
+
+> The gallery is public to browse; uploading, voting and commenting need a signed-in identity from microservice-security. These scenarios drive the React UI with Playwright against the LIVE compose stack — real services on real Postgres, real Kafka, real mailbox — which run-e2e.sh brings up. The header used to say "(in-memory stores)", a leftover from the old four-jar harness; the sibling features already describe the live stack correctly, and overstating or understating what a suite proves is the one thing living documentation must not do.
+
+- An anonymous visitor browses the gallery
+- Signing in through the panel
+- An upload appears on the wall
+- A vote is a toggle
+- A comment lands in the thread
+
+**One address — and only the portal's own paths behind it** — `portal/portal-ui/e2e/features/gateway.feature`
+
+> Everything a browser needs is under /api on the page's own address. What the services keep for each other and for the operator (metrics, health, lookups) has no public path.
+
+- <path> is not reachable from outside
+
+**Getting into the gallery — every door the panel offers** — `portal/portal-ui/e2e/features/identity.feature`
+
+> The gallery's sign-in panel is the portal's front door, and it has more than one lock: a fresh account made right here and confirmed by the mailed link, a plain password, a password plus a mailed sign-in code when the account carries a second factor — and, when the code cannot reach you, a recovery code in its place. These scenarios drive the real panel in a real browser against real security; only the mailbox is a test-environment backdoor, because a browser cannot read e-mail.
+
+- A visitor makes an account here and the mailed link lets them in
+- The wrong password does not open the door
+- An unverified account is sent back to its mailbox, not let in
+- A second factor adds the code step to the same password
+- A recovery code stands in for the mailed one
+
+**Part of the portal is down — the rest stays open** — `portal/portal-ui/e2e/features/partial-outage.feature`
+
+> What several services buy over one process: when the comments or the favourites stop answering, people still browse the gallery, and the page says what is missing instead of looking empty.
+
+- Memes are still there when the comments are down *(@microservices)*
+- The wall still opens when the favourites are down
+
 ### specs
 
 **Closing an account — what becomes of everything the leaver left behind** — `portal/specs/account-closure.feature`
@@ -547,6 +579,22 @@ their repos, this page is the spec surface you can diff in one glance.
 - a self-closure carrying conditions destroys anyway
 - An administrator's closure is a business decision, so its conditions are honoured
 - the words stay in the thread, signed by nobody
+- A popularity condition is answered by the community, and splits each part from within
+- what the readers liked survives without its author, the rest goes
+- The leaver's memes take other people's threads and pointers with them
+- a thread written by other people goes with the meme it hangs under
+- the count security is given is the leaver's rows, and only those
+- The cascade starts after the pivot, so the portal reports done before it has run
+- security is told the content is purged while the cascade is still on the wire
+- What the readers keep, keeps its thread
+- one closure, and only the thread of the meme that went
+- A cascade can take a row the saga had already reserved, and the saga must survive it
+- the thread goes while the saga is still collecting answers
+- the thread goes before the comments part has reserved anything
+- what the cascade took does not come back when the portal gives up
+- A comment the closure destroys is announced, so nobody is left pointing at it
+- a stranger's saved pointer goes with the comment it points at
+- a comment the readers kept keeps the pointers at it
 - A saved reference has no conditions to honour
 - conditions stated for the favourites part change nothing
 
@@ -592,16 +640,6 @@ their repos, this page is the spec surface you can diff in one glance.
 
 ### microservice-paddock
 
-**The paddock PWA in a real browser** — `formula/microservice-paddock/e2e/features/paddock.feature`
-
-> The social hub around the game: browsing servers is public, everything else — registering a server, joining an open one, planning an event, answering an RSVP — needs the one identity shared with the game and the gallery. Playwright drives the PWA against a real security (test environment) and a real paddock on in-memory H2.
-
-- An anonymous visitor sees an empty registry and no controls
-- Signing in through the dialog
-- Registering a server puts the organizer on its roster
-- Joining an open server from the registry
-- An organizer plans an event and a member answers the call
-
 **The paddock — servers, people and what's coming up** — `formula/microservice-paddock/src/test/resources/features/paddock.feature`
 
 > A racer signs in once and finds the servers they play on, who is on each, and the events and live signals around them. Identity is the security service's; game state stays on the servers.
@@ -622,4 +660,14 @@ their repos, this page is the spec surface you can diff in one glance.
 - only the author ships a new version
 - a rulebook that is not JSON is turned away at the door
 
-*290 scenarios in total.*
+**The paddock PWA in a real browser** — `formula/microservice-paddock/e2e/features/paddock.feature`
+
+> The social hub around the game: browsing servers is public, everything else — registering a server, joining an open one, planning an event, answering an RSVP — needs the one identity shared with the game and the gallery. Playwright drives the PWA against a real security (test environment) and a real paddock on in-memory H2.
+
+- An anonymous visitor sees an empty registry and no controls
+- Signing in through the dialog
+- Registering a server puts the organizer on its roster
+- Joining an open server from the registry
+- An organizer plans an event and a member answers the call
+
+*316 scenarios in total.*
