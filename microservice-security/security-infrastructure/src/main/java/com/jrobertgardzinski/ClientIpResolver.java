@@ -5,10 +5,9 @@ import io.micronaut.context.annotation.Value;
 import io.micronaut.http.HttpRequest;
 import jakarta.inject.Singleton;
 
+import java.net.InetAddress;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * Resolves the {@link IpAddress} that brute-force protection treats as the request's source.
@@ -31,9 +30,9 @@ import java.util.stream.Collectors;
  * {@code unknown} used to reach the {@code IpAddress} constructor and answer 500 on every throttled
  * endpoint).
  *
- * <p>Entries are compared as exact addresses: a CIDR block in {@code security.trusted-proxies}
- * matches nothing. A deployment behind Kubernetes must therefore name the ingress pod addresses,
- * not the pod network.
+ * <p>An entry is an address or a CIDR block ({@code 10.42.0.0/16}): behind Kubernetes the proxies are
+ * pods, and only their network has a stable name. Everything inside a trusted block can choose the
+ * source of its own requests, so a block must hold nothing but our infrastructure.
  *
  * <p>An address is also CANONICALISED before it becomes anybody's key: the IPv6 zone id (the
  * {@code %eth0} part) is a hint about the local machine's interfaces, not about who is calling, and
@@ -44,14 +43,15 @@ import java.util.stream.Collectors;
 @Singleton
 public class ClientIpResolver {
 
-    private final Set<String> trustedProxies;
+    private final List<Network> trustedProxies;
 
     public ClientIpResolver(@Value("${security.trusted-proxies:}") List<String> trustedProxies) {
-        this.trustedProxies = trustedProxies == null ? Set.of()
+        this.trustedProxies = trustedProxies == null ? List.of()
                 : trustedProxies.stream()
-                        .filter(proxy -> !proxy.isBlank())
                         .map(String::trim)
-                        .collect(Collectors.toUnmodifiableSet());
+                        .filter(proxy -> !proxy.isEmpty())
+                        .map(Network::of)
+                        .toList();
     }
 
     /** The width of every column an address is stored in ({@code VARCHAR(64)}, V1 and V9). */
@@ -59,7 +59,7 @@ public class ClientIpResolver {
 
     public IpAddress resolve(HttpRequest<?> request) {
         String remoteAddress = canonical(request.getRemoteAddress().getAddress().getHostAddress());
-        if (!trustedProxies.contains(remoteAddress)) {
+        if (!trusted(remoteAddress)) {
             return IpAddress.of(remoteAddress);   // the peer spoke for itself
         }
         String forwardedFor = request.getHeaders().get("X-Forwarded-For");
@@ -69,12 +69,57 @@ public class ClientIpResolver {
         String[] hops = forwardedFor.split(",");
         for (int hop = hops.length - 1; hop >= 0; hop--) {
             String candidate = canonical(hops[hop].trim());
-            if (trustedProxies.contains(candidate)) {
+            if (trusted(candidate)) {
                 continue;   // our own hop: keep walking left
             }
             return parsed(candidate).orElseGet(() -> IpAddress.of(remoteAddress));
         }
         return IpAddress.of(remoteAddress);   // nothing but our own proxies in the list
+    }
+
+    private boolean trusted(String address) {
+        InetAddress literal;
+        try {
+            literal = InetAddress.ofLiteral(address);   // never a DNS lookup: the caller writes this
+        } catch (IllegalArgumentException notAnAddress) {
+            return false;
+        }
+        return trustedProxies.stream().anyMatch(proxy -> proxy.contains(literal));
+    }
+
+    /** A block of addresses; a single address is a block of one. */
+    private record Network(byte[] address, int prefix) {
+
+        /** A malformed entry stops the service: skipped, it would quietly put every visitor behind one address. */
+        static Network of(String entry) {
+            int slash = entry.indexOf('/');
+            try {
+                byte[] address = InetAddress.ofLiteral(slash < 0 ? entry : entry.substring(0, slash)).getAddress();
+                int width = address.length * Byte.SIZE;
+                int prefix = slash < 0 ? width : Integer.parseInt(entry.substring(slash + 1));
+                if (prefix < 0 || prefix > width) {
+                    throw new IllegalArgumentException("a prefix is 0 to " + width);
+                }
+                return new Network(address, prefix);
+            } catch (IllegalArgumentException malformed) {
+                throw new IllegalArgumentException(
+                        "security.trusted-proxies: '" + entry + "' is neither an address nor a CIDR block", malformed);
+            }
+        }
+
+        boolean contains(InetAddress candidate) {
+            byte[] other = candidate.getAddress();
+            if (other.length != address.length) {
+                return false;
+            }
+            for (int bit = 0; bit < prefix; bit++) {
+                int mask = 0x80 >> bit % Byte.SIZE;
+                if (((address[bit / Byte.SIZE] ^ other[bit / Byte.SIZE]) & mask) != 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
     }
 
     /** The address, or empty when the element is not one — the caller writes this header. */

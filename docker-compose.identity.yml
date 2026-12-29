@@ -81,12 +81,12 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-secret}
       # mails leave as events: transactional outbox -> Kafka -> microservice-email
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      # links as they appear in the mails: the verify link opens the gallery UI, which POSTs the
+      # links as they appear in the mails: the verify link opens the portal, which POSTs the
       # token to /verify-email (a bare GET on the API would be 405 — and side effects on GET invite
       # mail-client prefetchers to consume tokens). No reset UI yet, so that link stays raw.
-      # (Dev convenience: the link points into the PORTAL product's gallery; without the portal
+      # (Dev convenience: the link points into the PORTAL product; without the portal
       # up, verify by POSTing the token straight to /verify-email — infra-smoke does exactly that.)
-      VERIFY_LINK_BASE: http://localhost:8083/?verify=
+      VERIFY_LINK_BASE: http://localhost:8000/?verify=
       RESET_LINK_BASE: http://localhost:8080/reset-password?token=
       # the per-IP registration throttle (default 5/15min) would trip on the smoke test, which
       # registers a handful of accounts from one host in minutes — keep the guard on, but roomy
@@ -128,10 +128,8 @@ services:
       SECURITY_OAUTH_PROVIDERS_GITHUB_REDIRECT_URI: http://localhost:8080/oauth/callback
       SECURITY_OAUTH_PROVIDERS_GITHUB_LABEL: GitHub
       # Where a federated sign-in may send the browser back to: the two PRODUCT UIs that share this
-      # identity — the portal's gallery (8083) and the formula game (8084). It used to name 8088,
-      # which since 2c4b320 is the Adminer database console, and to omit 8084 entirely: the one
-      # place a returning player actually needs was refused, and a database console was allowed.
-      SECURITY_OAUTH_ALLOWED_RETURN_PREFIXES: http://localhost:8083/,http://localhost:8084/
+      # identity — the portal (8000) and the formula game (8084).
+      SECURITY_OAUTH_ALLOWED_RETURN_PREFIXES: http://localhost:8000/,http://localhost:8084/
       # MFA SMS factor delivers codes through the shared SMS channel service (internal)
       SECURITY_SMS_URL: http://sms:8088
       # ... and authenticates to it when a key is configured. Harmless when none is: the header is

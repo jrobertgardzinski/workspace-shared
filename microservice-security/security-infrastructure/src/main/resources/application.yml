@@ -12,10 +12,8 @@ micronaut:
     cors:
       enabled: true
       configurations:
-        # the meme gallery UI (served by microservice-memes) signs users in against this service;
-        # 4200 is security's own UI on its dev server (the specs' third entry point); 8093 is the
-        # collections UI (react-native-web — its separate origin is what exercises CORS) and 5173
-        # its Vite dev server
+        # the UIs that live on an origin of their own: the F1 game (8084) and security's own UI on
+        # its dev server (4200). The portal is not here: its gateway serves page and API together.
         ui:
           # EXPLICIT since Micronaut 5, which flipped the default from true to false. Every one of
           # these origins sends its sign-in with credentials: 'include' (the refresh cookie), and a
@@ -33,7 +31,7 @@ micronaut:
           # sets SECURITY_CORS_ORIGINS to its own comma-separated list. Hard-coding the list made
           # the service un-deployable anywhere but this laptop, and the failure it produces is the
           # silent client-side one this file's comment above describes.
-          allowed-origins: ${SECURITY_CORS_ORIGINS:`http://localhost:8083,http://localhost:8084,http://localhost:4200,http://localhost:8093,http://localhost:5173`}
+          allowed-origins: ${SECURITY_CORS_ORIGINS:`http://localhost:8084,http://localhost:4200`}
 security:
   # The configuration ladder (shared/config): a security_settings database row (runtime — live,
   # written through the admin API) beats a property set here (deployment — needs a restart) beats
@@ -124,7 +122,7 @@ security:
   # change-password.max-per-window: 10  / change-password.window-minutes: 15
   # display-names.max-per-window: 120   / display-names.window-minutes: 1     # GET /users?ids=
   #
-  # oauth.allowed-return-prefixes: http://localhost:8083/   # where a federated sign-in may send the
+  # oauth.allowed-return-prefixes: http://localhost:8000/   # where a federated sign-in may send the
   #   browser back to. The ACCESS TOKEN travels in that URL's fragment, so this list is what keeps
   #   it from travelling somewhere else: every entry is compared as a path prefix and normalised to
   #   end with "/", because "http://app.example" as a raw string prefix also matches
@@ -153,9 +151,12 @@ security:
   #   answers {"status":"UP"} and a probe that needs credentials fails during the incidents it
   #   exists for.
   #
-  # trusted-proxies: 10.42.0.7,10.42.0.8   # EXACT addresses (no CIDR): X-Forwarded-For is honoured
-  #                                          only when the peer is one of these, and the source is
-  #                                          then the rightmost element that is not one of them
+  # oauth.cookie.path: /oauth   # the callback's path as the BROWSER sees it: /api/oauth when the
+  #   provider sends people back through a gateway that adds /api
+  #
+  # trusted-proxies: 10.42.0.0/16,192.168.1.7   # addresses or CIDR blocks: X-Forwarded-For is
+  #                                          honoured only when the peer is one of these, and the source
+  #                                          is then the rightmost element that is not one of them
   saga:
     # The saga-listener lamp's stall tolerance, wired to an environment variable ON PURPOSE rather
     # than left to the @Value default. OffboardingListenerHealth refuses to start on a value below

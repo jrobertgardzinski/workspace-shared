@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * The preflight answer a browser needs before it will send a sign-in — the one header whose absence
  * is completely silent on this side of the wire.
  *
- * <p><strong>Why this test exists.</strong> Every UI in the estate lives on a different origin from
- * this service (the gallery on 8083, collections on 8093, security's own on 4200) and signs in with
+ * <p><strong>Why this test exists.</strong> The F1 game (8084) and security's own UI (4200) live on a
+ * different origin from this service — the portal does not, its gateway sees to that — and sign in with
  * {@code credentials: 'include'}, because the refresh token is an HttpOnly cookie. A browser refuses
  * such a response unless the preflight carries {@code Access-Control-Allow-Credentials: true} — and
  * refuses it CLIENT-SIDE: the request is never sent, so this service logs nothing, returns nothing,
@@ -44,8 +44,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @Feature("CORS")
 class CorsPreflightTest {
 
-    /** One of the shipped origins — the meme gallery, which is what the browser e2e drives. */
-    private static final String GALLERY = "http://localhost:8083";
+    /** One of the shipped origins: the game. */
+    private static final String GAME = "http://localhost:8084";
 
     private EmbeddedServer server;
     private BlockingHttpClient client;
@@ -73,10 +73,10 @@ class CorsPreflightTest {
     @Test
     @DisplayName("the preflight allows credentials, without which no browser sends the sign-in at all")
     void the_preflight_allows_credentials() {
-        HttpResponse<?> response = preflight(GALLERY);
+        HttpResponse<?> response = preflight(GAME);
 
-        assertEquals(GALLERY, response.header("Access-Control-Allow-Origin"),
-                "the gallery's origin has to be recognised before anything else matters");
+        assertEquals(GAME, response.header("Access-Control-Allow-Origin"),
+                "the game's origin has to be recognised before anything else matters");
         assertEquals("true", response.header("Access-Control-Allow-Credentials"),
                 "the sign-in travels with credentials: 'include' for the refresh cookie; without this"
                         + " header the browser discards the response and the service never learns of it");
@@ -88,7 +88,7 @@ class CorsPreflightTest {
         // the shipped defaults are compose's localhost ports; a cluster serves the same UIs from
         // ingress host names, and CORS is judged on the ORIGIN the browser reports, not on where the
         // request lands. Without this being configurable the service only works on a laptop.
-        String ingress = "http://memes.portal.localhost:9080";
+        String ingress = "http://game.localhost:9080";
         HttpResponse<?> response = preflight(ingress,
                 Map.of("micronaut.server.cors.configurations.ui.allowed-origins", ingress));
 

@@ -228,13 +228,13 @@ the best catalogue of "what this service can do".
 |---|---|---|---|
 | `microservice-security` | **Micronaut** (hexagonal, 6 layers) | 8080 | Accounts, sign-in, JWT, MFA, OAuth, sessions; on account deletion it announces a FACT and awaits one portal verdict (saga orchestration extracted to `microservice-offboarding`, 2026-07-11) |
 | `microservice-email` | **Quarkus** (BCE, Qute templates) | 8082 | Mail delivery (`POST /mails*`, X-Api-Key), consumer of `mail-requests` |
-| `microservice-memes` | **Spring Boot** (multi-module, layered) | 8083 | The meme gallery: upload, thumbnails, votes, moderation/NSFW, UI at `/` |
+| `microservice-memes` | **Spring Boot** (multi-module, layered) | 8083 | The meme gallery: upload, thumbnails, votes, moderation/NSFW |
 | `microservice-comments` | **Spring Boot** (single-module) | 8085 | Comment threads under memes + votes |
 | `microservice-paddock` | **Javalin** (vertical slices, PWA) | 8086 | The social hub: game servers, memberships, events with RSVP |
 | `formula-simulator` | **no framework** (JDK HttpServer) | 8084 | The F1 manager with autonomous drivers; SSE; a SEPARATE PRODUCT outside the reactor (builds standalone) — section 16 |
 | `microservice-user-collections` | **Helidon 4 SE** (virtual threads) | 8092 | Generic collections of a user's refs (favourites); 3rd saga participant |
 | `microservice-offboarding` | **Helidon 4 SE** (process manager) | 8094 | The PORTAL-side orchestrator of the account-deletion saga (extracted from security); participants = configuration |
-| `collections-ui` | React Native Web + nginx | 8093 | The favourites UI on its OWN origin (deliberately, to exercise CORS) |
+| `portal-ui` | React + nginx | **8000** | The portal's one address: the page at `/`, the services under `/api` |
 | `microservice-idp` | Python | 8091 | The **OIDC stub** — "Sign in with Google" without Google (dev/tests) |
 | `microservice-image` | Python + Pillow | internal (8087) | PNG→WebP conversion for memes |
 | `microservice-sms` / `-push` | Python | internal (8088/8089) | The paddock's notification channels (stub-send) |
@@ -292,7 +292,7 @@ Follow one user, in order (you can literally click this through — section 17):
    against it but never recover the original) and sends a verification mail. In dev all
    mail lands in **Mailpit** (http://localhost:8025) — a fake inbox for the whole stack.
 2. **Verify the address**: alice clicks the link in the mail. Subtlety: the link opens
-   the **gallery page** (`:8083/?verify=...`), and the page then POSTs the token to
+   the **portal's page** (`:8000/?verify=...`), and the page then POSTs the token to
    security. Why not a simple GET link straight into the API? Because corporate mail
    scanners and preview **prefetchers** open links automatically — a GET that verifies
    on open would get "clicked" by a robot before alice ever sees the mail.
@@ -667,11 +667,12 @@ startup.
 |---|---|
 | 8080 | security (API) |
 | 8082 | email (API, X-Api-Key) |
-| 8083 | **the meme gallery** (UI; also the Google button and the favourite stars) |
+| **8000** | **the portal** (portal-ui: the page and `/api`; the only address a browser needs) |
+| 8083 | memes (API) |
 | 8084 | formula-simulator (race viewer) |
 | 8085 / 8086 | comments / paddock (PWA) |
 | 8091 | the stub IdP (the "Google sign-in" form) |
-| 8092 / 8093 | user-collections (API) / collections-ui (favourites UI) |
+| 8092 | user-collections (API) |
 | 8094 | offboarding (health/metrics; the saga lives on Kafka) |
 | 8025 | **Mailpit** — the dev inbox (all mail lands here) |
 | 3000 / 9090 | Grafana / Prometheus |
@@ -685,23 +686,18 @@ inside the compose network. `race-sim` **deliberately has no host port** (sectio
 
 > 🏷️ **Tags:**
 > **React** — the component UI library; **TypeScript** — JavaScript with types; **Vite** — the frontend bundler/dev-server;
-> **Material UI** — ready-made components (the gallery); **React Native Web** — React Native components rendered in the browser;
-> **nginx** — the static-file server (serves collections-ui); **CORS** — the browser mechanism controlling cross-origin requests; **preflight** — the trial OPTIONS request before the real one;
+> **Material UI** — ready-made components (the gallery);
+> **nginx** — the web server in front of the portal (serves the page, routes `/api`); **CORS** — the browser mechanism controlling cross-origin requests; **preflight** — the trial OPTIONS request before the real one;
 > **Expo / React Native** — the formula's mobile app; **PWA** — the paddock's installable page.
 
 - **security-ui** (in the security repo) — React + TS (rewritten from Angular;
   preference: React). Account, MFA and session screens; split into presentational
   components + state in `App`.
-- **memes-ui** (a memes module) — React + TS + Material UI, built by Vite through
-  frontend-maven-plugin and **packed into the jar** (Spring serves it at `/`). Dev:
-  `cd memes-ui && npm run dev`.
-- **collections-ui** (in the user-collections repo) — React Native **Web** + Vite,
-  served by nginx on **its own origin :8093 on purpose**: the browser calls security
-  and collections **cross-origin**, so real CORS gets exercised (a hand-rolled
-  `CorsFilter` in Helidon, an origin allowlist, preflight 204). The star on a gallery
-  tile saves a favourite straight into collections; the "Favourites" wall hydrates the
-  refs, and a deleted meme shows an "unavailable" tile — **silent degradation**: with
-  collections down, the gallery works without stars.
+- **portal-ui** (in the portal repo) — React + TS + Material UI, built by Vite, served by nginx,
+  which is also the **gateway**: the page calls `/api` on its own address, and
+  `gateway.conf.template` decides which service answers. The page never learns how many
+  services there are, and none of them needs CORS for it. With collections or comments down
+  the gallery still works and says what is missing. Dev: `cd portal-ui && npm run dev`.
 - **paddock** — a mobile-first PWA served by the service itself.
 - **formula-simulator/app** — the mobile app (Expo/React Native); the race viewer at
   :8084 is a separate, built-in front (SVG + SSE).
@@ -723,7 +719,7 @@ The floors (bottom up):
    database.
 4. **Contract (Pact)** — section 9.
 5. **E2E through the browser** (cucumber-js + Playwright) — security-ui 36 scenarios,
-   memes-ui, the gallery e2e with favourites; **the same Gherkin specifications as the
+   portal-ui (the whole portal through its one address); **the same Gherkin specifications as the
    floors below**, just a different entrance.
 6. **Live-stack smoke** — `./infra-smoke.sh`.
 
@@ -897,7 +893,7 @@ Then, in this order:
 - **Smoke test** — a quick end-to-end test of the live stack.
 - **Reactor** — Maven's multi-module build in dependency order.
 - **Virtual threads (Loom)** — cheap JVM threads (Helidon SE, formula).
-- **CORS / preflight** — the browser's cross-origin request control (collections-ui exercises it for real).
+- **CORS / preflight** — the browser's cross-origin request control (the game signs in to security this way; the portal's page shares an origin with its API).
 
 ---
 
@@ -927,7 +923,6 @@ you're likely to hear.
 | `memes-image` | `WebImageOptimizer`: re-encoding any image to PNG within limits | pure JDK (`java.desktop`) |
 | `memes-tags` | The `Tag` VO (normalisation: lowercase/trim, 2–30 chars `[a-z0-9-]`) | pure Java |
 | `memes-application` | Use cases (`PublishMeme`, `ServeMeme`, `MakeThumbnail`, `CastVote`, `RankMemes`, `TagMeme`, `SearchMemesByTag`, `FlagMeme`, `PurgeUserContent`) + ports (`MemeRepository`, `VoteRepository`, `MemeContentIndex`, `ObjectStore`, `ImageEncoder`, `PublicationLog`, `PurgePolicyOverride`) | framework-free |
-| `memes-ui` | The gallery: React + TS + Material UI, Vite; the dist in the jar as `META-INF/resources` | frontend-maven-plugin |
 | `memes-infrastructure` | The Spring Boot application: controllers, the sign-in gate, JDBC/S3/HTTP adapters, Flyway, Kafka | Spring Boot 3.5 |
 
 **The interview punchline:** the framework appears in ONE module of seven. The domain,

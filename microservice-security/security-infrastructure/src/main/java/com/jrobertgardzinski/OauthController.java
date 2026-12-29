@@ -63,14 +63,18 @@ class OauthController {
     private final RefreshCookies refreshCookies;
     private final List<String> allowedReturnPrefixes;
     private final boolean secureCookies;
+    /** Where the BROWSER sees the callback: behind a gateway that adds a prefix, not {@code /oauth}. */
+    private final String stateCookiePath;
     private final ClientIpResolver clientIpResolver;
 
     OauthController(List<OauthProviderSettings> providers, OauthFlowStore flows, OidcClient oidc,
                     FederationService federationService, RefreshCookies refreshCookies,
                     ClientIpResolver clientIpResolver,
-                    @Value("${security.oauth.allowed-return-prefixes:http://localhost:8083/}")
+                    @Value("${security.oauth.allowed-return-prefixes:http://localhost:8000/}")
                     List<String> allowedReturnPrefixes,
-                    @Value("${security.cookie.secure:true}") boolean secureCookies) {
+                    @Value("${security.cookie.secure:true}") boolean secureCookies,
+                    @Value("${security.oauth.cookie.path:/oauth}") String stateCookiePath) {
+        this.stateCookiePath = stateCookiePath;
         this.secureCookies = secureCookies;
         this.providers = providers.stream()
                 .collect(java.util.stream.Collectors.toMap(OauthProviderSettings::name, p -> p));
@@ -236,13 +240,13 @@ class OauthController {
                 .httpOnly(true)
                 .secure(secureCookies)
                 .sameSite(io.micronaut.http.cookie.SameSite.Lax)
-                .path("/oauth")
+                .path(stateCookiePath)
                 .maxAge(java.time.Duration.ofMinutes(10));
     }
 
-    private static Cookie clearedStateCookie() {
+    private Cookie clearedStateCookie() {
         return Cookie.of(STATE_COOKIE, "").httpOnly(true).sameSite(io.micronaut.http.cookie.SameSite.Lax)
-                .path("/oauth").maxAge(0);
+                .path(stateCookiePath).maxAge(0);
     }
 
     private static String s256(String verifier) {
